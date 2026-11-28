@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -63,14 +64,18 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.isSpecified
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
@@ -84,6 +89,7 @@ import com.simohypers.limusic.Platform
 import com.simohypers.limusic.expect.ui.DeviceVolumeController
 import com.simohypers.limusic.expect.ui.MediaPlayerView
 import com.simohypers.limusic.expect.ui.MediaPlayerViewWithSubtitle
+import com.simohypers.limusic.expect.ui.isLyricsBlurSupported
 import com.simohypers.limusic.expect.ui.rememberDeviceVolumeController
 import com.simohypers.limusic.expect.ui.toImageBitmap
 import com.simohypers.limusic.extension.smoothScrimBrush
@@ -866,26 +872,34 @@ internal fun BoxScope.ImmersiveArtworkBackdrop(
     //
     // The heavy blur radius is safe because the whole style is gated behind Android 12 for
     // exactly this reason (isLyricsBlurSupported), and Crop + fillMaxSize means the artwork is
-    // scaled far past its own resolution — at this blur that costs nothing visually.
+    // scaled far past its own resolution — at this blur that costs nothing visually. For the same
+    // reason it is blurred at an eighth of the screen's size (LowResBlur).
     if (!backdropUrl.isNullOrBlank()) {
-        AsyncImage(
-            model =
-                ImageRequest
-                    .Builder(LocalPlatformContext.current)
-                    .data(backdropUrl)
-                    .diskCachePolicy(CachePolicy.ENABLED)
-                    .build(),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            onSuccess = { actions.onArtworkBitmap(it.result.image.toImageBitmap()) },
-            // Same fallback the artwork pager carries: maxresdefault is missing for plenty of
-            // videos, and without this the page would simply stay black.
-            onError = {
-                val fallback = backdropUrl?.replace("maxresdefault", "hqdefault")
-                if (fallback != null && fallback != backdropUrl) backdropUrl = fallback
-            },
-            modifier = Modifier.fillMaxSize().blur(BACKDROP_BLUR_RADIUS, BlurredEdgeTreatment.Unbounded),
-        )
+        LowResBlur(
+            radius = BACKDROP_BLUR_RADIUS,
+            downscale = BACKDROP_BLUR_DOWNSCALE,
+            modifier = Modifier.fillMaxSize(),
+            edgeTreatment = BlurredEdgeTreatment.Unbounded,
+        ) {
+            AsyncImage(
+                model =
+                    ImageRequest
+                        .Builder(LocalPlatformContext.current)
+                        .data(backdropUrl)
+                        .diskCachePolicy(CachePolicy.ENABLED)
+                        .build(),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                onSuccess = { actions.onArtworkBitmap(it.result.image.toImageBitmap()) },
+                // Same fallback the artwork pager carries: maxresdefault is missing for plenty of
+                // videos, and without this the page would simply stay black.
+                onError = {
+                    val fallback = backdropUrl?.replace("maxresdefault", "hqdefault")
+                    if (fallback != null && fallback != backdropUrl) backdropUrl = fallback
+                },
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
     }
     // The tint still rides on top, but as a translucent wash rather than the whole background:
     // it keeps the vertical darkening that makes the controls readable at the bottom, while the
@@ -1455,6 +1469,11 @@ private fun BoxScope.AnimatedArtworkFrame(
  * glyphs. A Modifier.blur copy of the picture, solid down to [solidTo] and gone by [fadeTo] — the
  * artist page's technique. Below Android 12 blur is a no-op, the copy is then pixel-identical to
  * the picture under it, and only the page's dark wash remains. Nothing when [fadeTo] is zero.
+ *
+ * Where blur works, the blurred copy is only as tall as the band (plus the reach of the blur below
+ * it, so the last visible rows still blur over real picture rather than a clamped edge) instead of
+ * the whole picture, and is drawn at half size (LowResBlur): the picture is laid out at its full
+ * size inside it, so it is cropped exactly as the sharp one under it.
  */
 @Composable
 private fun TopBandBlur(
@@ -1464,15 +1483,129 @@ private fun TopBandBlur(
     modifier: Modifier = Modifier,
 ) {
     if (fadeTo <= 0.dp) return
-    AsyncImage(
-        model = model,
-        contentDescription = null,
-        contentScale = ContentScale.Crop,
+    if (!isLyricsBlurSupported()) {
+        AsyncImage(
+            model = model,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier =
+                modifier
+                    .fillMaxSize()
+                    .immersiveFadeBetween(transparentAt = fadeTo, opaqueAt = solidTo)
+                    .blur(TOP_BAND_BLUR),
+        )
+        return
+    }
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val pictureHeight = maxHeight
+        val band = (fadeTo + TOP_BAND_BLUR * 2).coerceAtMost(pictureHeight)
+        LowResBlur(
+            radius = TOP_BAND_BLUR,
+            downscale = TOP_BAND_BLUR_DOWNSCALE,
+            modifier = modifier.fillMaxWidth().height(band),
+            fadeTransparentAt = fadeTo,
+            fadeOpaqueAt = solidTo,
+        ) {
+            AsyncImage(
+                model = model,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                // The picture's own height, hanging past the band's bottom: cut off there by the blur.
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .wrapContentHeight(align = Alignment.Top, unbounded = true)
+                        .height(pictureHeight),
+            )
+        }
+    }
+}
+
+/**
+ * [content] blurred by [radius] — and, when both are given, faded by
+ * [immersiveFadeBetween] ([fadeTransparentAt], [fadeOpaqueAt], in this box's coordinates) — as
+ * [Modifier.blur] would, but rendered at 1/[downscale] of the box's size and stretched back up.
+ *
+ * Each blur and each fade mask is an offscreen buffer the size of its box, and with two or three
+ * pager pages on screen mid-swipe, full-size ones (a cover is ~6 MB) were reallocated frame after
+ * frame. A blur this wide leaves nothing that a 1/[downscale] buffer cannot hold, so:
+ *  - the outer layer (a plain scale, which needs no buffer) stretches a small box back over the full one;
+ *  - the small box carries the fade and the blur, with every distance divided by [downscale], so both
+ *    buffers are 1/[downscale]² of the size;
+ *  - [content] is laid out at the FULL size and only drawn shrunk, so images are cropped and loaded
+ *    exactly as before.
+ * The box's size must be fixed by [modifier] (all callers fill a bounded parent).
+ *
+ * Where blur is not drawn (below Android 12) the stretched copy would be a pixelated, unblurred
+ * picture, so there it is the plain full-size Modifier.blur, as before.
+ */
+@Composable
+private fun LowResBlur(
+    radius: Dp,
+    downscale: Int,
+    modifier: Modifier = Modifier,
+    edgeTreatment: BlurredEdgeTreatment = BlurredEdgeTreatment.Rectangle,
+    fadeTransparentAt: Dp = Dp.Unspecified,
+    fadeOpaqueAt: Dp = Dp.Unspecified,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val faded = fadeTransparentAt.isSpecified && fadeOpaqueAt.isSpecified
+    if (downscale <= 1 || !isLyricsBlurSupported()) {
+        Box(
+            modifier =
+                modifier
+                    .then(if (faded) Modifier.immersiveFadeBetween(transparentAt = fadeTransparentAt, opaqueAt = fadeOpaqueAt) else Modifier)
+                    .blur(radius, edgeTreatment),
+            content = content,
+        )
+        return
+    }
+    Box(
         modifier =
             modifier
-                .fillMaxSize()
-                .immersiveFadeBetween(transparentAt = fadeTo, opaqueAt = solidTo)
-                .blur(TOP_BAND_BLUR),
+                // The small box's constraints carry both sizes down to the inner layout below: its
+                // size as the minimum, the full one as the maximum (the fade and the blur in between
+                // pass constraints through untouched).
+                .layout { measurable, constraints ->
+                    require(constraints.hasBoundedWidth && constraints.hasBoundedHeight) { "LowResBlur needs a bounded size" }
+                    val width = constraints.maxWidth
+                    val height = constraints.maxHeight
+                    val smallWidth = ((width + downscale - 1) / downscale).coerceAtLeast(1)
+                    val smallHeight = ((height + downscale - 1) / downscale).coerceAtLeast(1)
+                    val small =
+                        measurable.measure(
+                            Constraints(
+                                minWidth = smallWidth,
+                                maxWidth = maxOf(width, smallWidth),
+                                minHeight = smallHeight,
+                                maxHeight = maxOf(height, smallHeight),
+                            ),
+                        )
+                    layout(width, height) {
+                        small.placeWithLayer(0, 0) {
+                            scaleX = width.toFloat() / small.width
+                            scaleY = height.toFloat() / small.height
+                            transformOrigin = TransformOrigin(0f, 0f)
+                        }
+                    }
+                }.then(
+                    if (faded) {
+                        Modifier.immersiveFadeBetween(transparentAt = fadeTransparentAt / downscale, opaqueAt = fadeOpaqueAt / downscale)
+                    } else {
+                        Modifier
+                    },
+                ).blur(radius / downscale, edgeTreatment)
+                .layout { measurable, constraints ->
+                    val full = measurable.measure(Constraints.fixed(constraints.maxWidth, constraints.maxHeight))
+                    layout(constraints.minWidth, constraints.minHeight) {
+                        full.placeWithLayer(0, 0) {
+                            scaleX = constraints.minWidth.toFloat() / full.width
+                            scaleY = constraints.minHeight.toFloat() / full.height
+                            transformOrigin = TransformOrigin(0f, 0f)
+                        }
+                    }
+                },
+        content = content,
     )
 }
 
@@ -1488,13 +1621,13 @@ private fun CoverBlurLayers(
 ) {
     val bleed = height * COVER_BLEED_FRACTION
     Box(modifier = modifier.fillMaxWidth().height(height + bleed)) {
-        Box(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .immersiveFadeBetween(transparentAt = height + bleed, opaqueAt = height * COVER_HEAVY_UNTIL)
-                    // Clips to this box, which is what cuts the mirror image off at the bleed.
-                    .blur(COVER_HEAVY_BLUR),
+        // The blur clips to this box, which is what cuts the mirror image off at the bleed.
+        LowResBlur(
+            radius = COVER_HEAVY_BLUR,
+            downscale = COVER_HEAVY_BLUR_DOWNSCALE,
+            modifier = Modifier.fillMaxSize(),
+            fadeTransparentAt = height + bleed,
+            fadeOpaqueAt = height * COVER_HEAVY_UNTIL,
         ) {
             AsyncImage(
                 model = model,
@@ -1514,17 +1647,20 @@ private fun CoverBlurLayers(
                         .graphicsLayer { scaleY = -1f },
             )
         }
-        AsyncImage(
-            model = model,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .height(height)
-                    .immersiveFadeBetween(transparentAt = height * COVER_SOFT_GONE, opaqueAt = height * COVER_SOFT_UNTIL)
-                    .blur(COVER_SOFT_BLUR),
-        )
+        LowResBlur(
+            radius = COVER_SOFT_BLUR,
+            downscale = COVER_SOFT_BLUR_DOWNSCALE,
+            modifier = Modifier.fillMaxWidth().height(height),
+            fadeTransparentAt = height * COVER_SOFT_GONE,
+            fadeOpaqueAt = height * COVER_SOFT_UNTIL,
+        ) {
+            AsyncImage(
+                model = model,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
     }
 }
 
@@ -1586,6 +1722,15 @@ private const val COVER_HEAVY_UNTIL = 0.86f
 private const val COVER_BLEED_FRACTION = 0.35f
 private val COVER_SOFT_BLUR = 12.dp
 private val COVER_HEAVY_BLUR = 40.dp
+
+// How much smaller each blur is drawn than it shows (LowResBlur). A blur keeps nothing finer than
+// a fraction of its radius, so the wide ones lose nothing at a coarse buffer; the narrow ones
+// (12-16dp) stop at half size, where the blur is still well over ten buffer pixels wide and no
+// buffer pixel can show as a block.
+private const val BACKDROP_BLUR_DOWNSCALE = 8
+private const val COVER_HEAVY_BLUR_DOWNSCALE = 4
+private const val COVER_SOFT_BLUR_DOWNSCALE = 2
+private const val TOP_BAND_BLUR_DOWNSCALE = 2
 
 // The cover's height as a share of the page (the main view's cover, cropped to fill).
 private const val ARTWORK_HEIGHT_FRACTION = 0.6f
