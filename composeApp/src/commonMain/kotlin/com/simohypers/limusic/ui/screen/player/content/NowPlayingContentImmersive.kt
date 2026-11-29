@@ -61,6 +61,7 @@ import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -117,6 +118,7 @@ import com.simohypers.limusic.ui.screen.player.content.immersive.ImmersiveOutput
 import com.simohypers.limusic.ui.screen.player.content.immersive.ImmersiveQueueView
 import com.simohypers.limusic.ui.screen.player.content.immersive.ImmersiveTypography
 import com.simohypers.limusic.ui.screen.player.content.immersive.ImmersiveView
+import com.simohypers.limusic.ui.screen.player.content.immersive.PreBlurredCover
 import com.simohypers.limusic.ui.screen.player.content.immersive.immersiveFadeBetween
 import com.simohypers.limusic.ui.screen.player.content.immersive.immersiveGradientColorAt
 import com.simohypers.limusic.ui.screen.player.content.immersive.immersiveVerticalFadeEdges
@@ -469,7 +471,7 @@ private fun ImmersiveMainView(
         // An animated artwork keeps the mesh, which its overlay below has to match.
         val coverPage = meshPage && !showsClip
         if (coverPage) {
-            PagerFrostedCover(state, wash = Color.Black, washFrom = COVER_PAGE_WASH_TOP, washTo = COVER_PAGE_WASH_BOTTOM)
+            PagerFrostedCover(state, wash = Color.Black, washFrom = COVER_PAGE_WASH_TOP, washTo = COVER_PAGE_WASH_BOTTOM, preBlurred = true)
         } else if (meshPage) {
             ImmersiveMeshBackdrop(
                 mesh = mesh,
@@ -873,32 +875,50 @@ internal fun BoxScope.ImmersiveArtworkBackdrop(
     // The heavy blur radius is safe because the whole style is gated behind Android 12 for
     // exactly this reason (isLyricsBlurSupported), and Crop + fillMaxSize means the artwork is
     // scaled far past its own resolution — at this blur that costs nothing visually. For the same
-    // reason it is blurred at an eighth of the screen's size (LowResBlur).
+    // reason it is blurred at an eighth of the screen's size, once, when it loads (PreBlurredCover),
+    // with the live blur at that size (LowResBlur) standing in until then.
     if (!backdropUrl.isNullOrBlank()) {
-        LowResBlur(
+        val backdropRequest =
+            ImageRequest
+                .Builder(LocalPlatformContext.current)
+                .data(backdropUrl)
+                .diskCachePolicy(CachePolicy.ENABLED)
+                .build()
+        // The sharp picture, loaded for the palette and the url fallback only and never drawn: the
+        // page shows the blurred copy, which may well be ready (cached) before this, or instead of it.
+        AsyncImage(
+            model = backdropRequest,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            onSuccess = { actions.onArtworkBitmap(it.result.image.toImageBitmap()) },
+            // Same fallback the artwork pager carries: maxresdefault is missing for plenty of
+            // videos, and without this the page would simply stay black.
+            onError = {
+                val fallback = backdropUrl?.replace("maxresdefault", "hqdefault")
+                if (fallback != null && fallback != backdropUrl) backdropUrl = fallback
+            },
+            modifier = Modifier.fillMaxSize().drawWithContent {},
+        )
+        PreBlurredCover(
+            request = backdropRequest,
             radius = BACKDROP_BLUR_RADIUS,
             downscale = BACKDROP_BLUR_DOWNSCALE,
             modifier = Modifier.fillMaxSize(),
-            edgeTreatment = BlurredEdgeTreatment.Unbounded,
+            decal = true,
         ) {
-            AsyncImage(
-                model =
-                    ImageRequest
-                        .Builder(LocalPlatformContext.current)
-                        .data(backdropUrl)
-                        .diskCachePolicy(CachePolicy.ENABLED)
-                        .build(),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                onSuccess = { actions.onArtworkBitmap(it.result.image.toImageBitmap()) },
-                // Same fallback the artwork pager carries: maxresdefault is missing for plenty of
-                // videos, and without this the page would simply stay black.
-                onError = {
-                    val fallback = backdropUrl?.replace("maxresdefault", "hqdefault")
-                    if (fallback != null && fallback != backdropUrl) backdropUrl = fallback
-                },
+            LowResBlur(
+                radius = BACKDROP_BLUR_RADIUS,
+                downscale = BACKDROP_BLUR_DOWNSCALE,
                 modifier = Modifier.fillMaxSize(),
-            )
+                edgeTreatment = BlurredEdgeTreatment.Unbounded,
+            ) {
+                AsyncImage(
+                    model = backdropRequest,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
         }
     }
     // The tint still rides on top, but as a translucent wash rather than the whole background:
@@ -1056,7 +1076,7 @@ private fun ImmersiveArtworkPage(
                             .alpha(coverAlpha)
                             .then(sharpMask),
                 )
-                TopBandBlur(model = coverRequest, solidTo = topBandSolid, fadeTo = topBand, modifier = Modifier.alpha(coverAlpha))
+                TopBandBlur(model = coverRequest, solidTo = topBandSolid, fadeTo = topBand, modifier = Modifier.alpha(coverAlpha), preBlur = true)
             }
             if (pageShowsClip && animatedArtwork != null) {
                 AnimatedArtworkFrame(
@@ -1301,7 +1321,7 @@ private fun ImmersiveArtworkPage(
                     modifier = Modifier.fillMaxSize().then(sharpMask),
                 )
                 // Blurred like the current page's, or its top band would turn sharp mid-swipe.
-                TopBandBlur(model = thumbRequest, solidTo = topBandSolid, fadeTo = topBand)
+                TopBandBlur(model = thumbRequest, solidTo = topBandSolid, fadeTo = topBand, preBlur = true)
             }
         }
     }
@@ -1474,13 +1494,18 @@ private fun BoxScope.AnimatedArtworkFrame(
  * it, so the last visible rows still blur over real picture rather than a clamped edge) instead of
  * the whole picture, and is drawn at half size (LowResBlur): the picture is laid out at its full
  * size inside it, so it is cropped exactly as the sharp one under it.
+ *
+ * With [preBlur] (the picture is a static cover) that half-size blurred band is blurred once when
+ * the cover loads and drawn as a plain bitmap (PreBlurredCover), the live one standing in until
+ * then. Without it (the animated artwork's still, whose band sits over the clip) it stays live.
  */
 @Composable
 private fun TopBandBlur(
-    model: Any?,
+    model: ImageRequest,
     solidTo: Dp,
     fadeTo: Dp,
     modifier: Modifier = Modifier,
+    preBlur: Boolean = false,
 ) {
     if (fadeTo <= 0.dp) return
     if (!isLyricsBlurSupported()) {
@@ -1499,24 +1524,41 @@ private fun TopBandBlur(
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val pictureHeight = maxHeight
         val band = (fadeTo + TOP_BAND_BLUR * 2).coerceAtMost(pictureHeight)
-        LowResBlur(
-            radius = TOP_BAND_BLUR,
-            downscale = TOP_BAND_BLUR_DOWNSCALE,
-            modifier = modifier.fillMaxWidth().height(band),
-            fadeTransparentAt = fadeTo,
-            fadeOpaqueAt = solidTo,
-        ) {
-            AsyncImage(
-                model = model,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                // The picture's own height, hanging past the band's bottom: cut off there by the blur.
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .wrapContentHeight(align = Alignment.Top, unbounded = true)
-                        .height(pictureHeight),
-            )
+        val live: @Composable (Modifier) -> Unit = { boxModifier ->
+            LowResBlur(
+                radius = TOP_BAND_BLUR,
+                downscale = TOP_BAND_BLUR_DOWNSCALE,
+                modifier = boxModifier,
+                fadeTransparentAt = fadeTo,
+                fadeOpaqueAt = solidTo,
+            ) {
+                AsyncImage(
+                    model = model,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    // The picture's own height, hanging past the band's bottom: cut off there by the blur.
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .wrapContentHeight(align = Alignment.Top, unbounded = true)
+                            .height(pictureHeight),
+                )
+            }
+        }
+        if (preBlur) {
+            PreBlurredCover(
+                request = model,
+                radius = TOP_BAND_BLUR,
+                downscale = TOP_BAND_BLUR_DOWNSCALE,
+                modifier = modifier.fillMaxWidth().height(band),
+                pictureHeight = pictureHeight,
+                fadeTransparentAt = fadeTo,
+                fadeOpaqueAt = solidTo,
+            ) {
+                live(Modifier.fillMaxSize())
+            }
+        } else {
+            live(modifier.fillMaxWidth().height(band))
         }
     }
 }
@@ -1613,53 +1655,77 @@ private fun LowResBlur(
 // lower than the layer above it, so the cover goes gradually soft. The heavy layer runs past the
 // cover's bottom edge by COVER_BLEED_FRACTION, over a mirror image of the cover: the blur carries
 // the cover's own bottom colours down into the page, and the picture never ends on a line.
+//
+// The cover is a static picture, so both layers are blurred (and faded) once when it loads and drawn
+// as plain bitmaps (PreBlurredCover), mirror image and fade baked in; the live blurs at the same
+// size (LowResBlur) stand in until then.
 @Composable
 private fun CoverBlurLayers(
-    model: Any?,
+    model: ImageRequest,
     height: Dp,
     modifier: Modifier = Modifier,
 ) {
     val bleed = height * COVER_BLEED_FRACTION
     Box(modifier = modifier.fillMaxWidth().height(height + bleed)) {
         // The blur clips to this box, which is what cuts the mirror image off at the bleed.
-        LowResBlur(
+        PreBlurredCover(
+            request = model,
             radius = COVER_HEAVY_BLUR,
             downscale = COVER_HEAVY_BLUR_DOWNSCALE,
             modifier = Modifier.fillMaxSize(),
+            pictureHeight = height,
+            mirrored = true,
             fadeTransparentAt = height + bleed,
             fadeOpaqueAt = height * COVER_HEAVY_UNTIL,
         ) {
-            AsyncImage(
-                model = model,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxWidth().height(height),
-            )
-            AsyncImage(
-                model = model,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier =
-                    Modifier
-                        .offset(y = height)
-                        .fillMaxWidth()
-                        .height(height)
-                        .graphicsLayer { scaleY = -1f },
-            )
+            LowResBlur(
+                radius = COVER_HEAVY_BLUR,
+                downscale = COVER_HEAVY_BLUR_DOWNSCALE,
+                modifier = Modifier.fillMaxSize(),
+                fadeTransparentAt = height + bleed,
+                fadeOpaqueAt = height * COVER_HEAVY_UNTIL,
+            ) {
+                AsyncImage(
+                    model = model,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxWidth().height(height),
+                )
+                AsyncImage(
+                    model = model,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier =
+                        Modifier
+                            .offset(y = height)
+                            .fillMaxWidth()
+                            .height(height)
+                            .graphicsLayer { scaleY = -1f },
+                )
+            }
         }
-        LowResBlur(
+        PreBlurredCover(
+            request = model,
             radius = COVER_SOFT_BLUR,
             downscale = COVER_SOFT_BLUR_DOWNSCALE,
             modifier = Modifier.fillMaxWidth().height(height),
             fadeTransparentAt = height * COVER_SOFT_GONE,
             fadeOpaqueAt = height * COVER_SOFT_UNTIL,
         ) {
-            AsyncImage(
-                model = model,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
+            LowResBlur(
+                radius = COVER_SOFT_BLUR,
+                downscale = COVER_SOFT_BLUR_DOWNSCALE,
                 modifier = Modifier.fillMaxSize(),
-            )
+                fadeTransparentAt = height * COVER_SOFT_GONE,
+                fadeOpaqueAt = height * COVER_SOFT_UNTIL,
+            ) {
+                AsyncImage(
+                    model = model,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
         }
     }
 }
