@@ -151,6 +151,17 @@ fun CookieItem.toNetScapeString(): String =
                 acc.append(cookie.toNetscapeFormat()).append("\n")
             }.toString()
 
+
+private fun codePointToString(cp: Int): String? = when {
+    cp in 0..0xFFFF && cp !in 0xD800..0xDFFF -> Char(cp).toString()
+    cp in 0x10000..0x10FFFF -> {
+        val v = cp - 0x10000
+        charArrayOf(Char(0xD800 + (v shr 10)), Char(0xDC00 + (v and 0x3FF))).concatToString()
+    }
+    else -> null
+}
+
+
 /**
  * Decodes HTML entities in a string to their corresponding characters.
  * Handles both named entities (e.g. &amp;) and numeric entities (e.g. &#39; &#x27;).
@@ -183,7 +194,7 @@ fun decodeHtmlEntities(text: String): String {
         Regex("""&#x([0-9a-fA-F]+);?""").replace(result) { match ->
             val codePoint = match.groupValues[1].toIntOrNull(16)
             if (codePoint != null) {
-                Char(codePoint).toString()
+                codePointToString(codePoint) ?: match.value
             } else {
                 match.value
             }
@@ -194,7 +205,7 @@ fun decodeHtmlEntities(text: String): String {
         Regex("""&#(\d+);?""").replace(result) { match ->
             val codePoint = match.groupValues[1].toIntOrNull()
             if (codePoint != null) {
-                Char(codePoint).toString()
+                codePointToString(codePoint) ?: match.value
             } else {
                 match.value
             }
