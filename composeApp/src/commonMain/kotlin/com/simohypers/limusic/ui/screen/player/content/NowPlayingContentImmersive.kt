@@ -1582,7 +1582,7 @@ private fun TopBandBlur(
  * picture, so there it is the plain full-size Modifier.blur, as before.
  */
 @Composable
-private fun LowResBlur(
+internal fun LowResBlur(
     radius: Dp,
     downscale: Int,
     modifier: Modifier = Modifier,

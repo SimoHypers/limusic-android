@@ -526,8 +526,8 @@ private fun NowPlayingSongHeader(
  * swipe or a skip. Each cover keeps its layer as the pager moves on, so none reloads mid-slide.
  *
  * With [preBlurred] (the Immersive style) each cover is blurred once when it loads, at an eighth of
- * the box's size, and drawn as a plain bitmap stretched back up (PreBlurredCover), with the live blur
- * standing in until then: the same full-size blur, without a full-screen RenderEffect layer per cover.
+ * the box's size, and drawn as a plain bitmap stretched back up (PreBlurredCover), with a live blur at
+ * that size (LowResBlur) standing in until then: no full-screen RenderEffect layer per cover.
  * Classic leaves it off and keeps the live blur.
  */
 @Composable
@@ -584,7 +584,7 @@ private fun FrostLayer(
             // Blurred this hard, a small decode looks the same and spares a full-screen bitmap.
             .size(FROST_DECODE_PX)
             .build()
-    val live: @Composable (Modifier) -> Unit = { liveModifier ->
+    val cover: @Composable (Modifier) -> Unit = { coverModifier ->
         AsyncImage(
             model = request,
             contentDescription = null,
@@ -593,24 +593,26 @@ private fun FrostLayer(
                 val fallback = url?.replace("maxresdefault", "hqdefault")
                 if (fallback != null && fallback != url) url = fallback
             },
-            modifier = liveModifier.fillMaxSize().blur(FROST_BLUR, BlurredEdgeTreatment.Rectangle),
+            modifier = coverModifier,
         )
     }
     if (preBlurred) {
-        // The blur of the full-size layer (fullSizeSigma), from the same small decode. When the
-        // blurred copy fails, the live layer stands in and its onError moves on to the fallback url.
+        // From the same small decode. Until the blurred copy is ready (or when it fails) the live blur
+        // at the same small size stands in, not a full-screen one mid-swipe, and its onError moves on
+        // to the fallback url.
         PreBlurredCover(
             request = request,
             radius = FROST_BLUR,
             downscale = FROST_PRE_BLUR_DOWNSCALE,
             modifier = modifier.fillMaxSize(),
-            fullSizeSigma = true,
             decodeAtBlurSize = false,
         ) {
-            live(Modifier)
+            LowResBlur(radius = FROST_BLUR, downscale = FROST_PRE_BLUR_DOWNSCALE, modifier = Modifier.fillMaxSize()) {
+                cover(Modifier.fillMaxSize())
+            }
         }
     } else {
-        live(modifier)
+        cover(modifier.fillMaxSize().blur(FROST_BLUR, BlurredEdgeTreatment.Rectangle))
     }
 }
 

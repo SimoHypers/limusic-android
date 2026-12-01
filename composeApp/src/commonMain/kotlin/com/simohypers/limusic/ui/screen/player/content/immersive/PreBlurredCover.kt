@@ -34,9 +34,7 @@ import kotlin.math.ceil
  * [mirrored], an upside-down copy below it; drawn into a box 1/[downscale] the size; blurred there
  * by radius / [downscale], clamped at the edges or, when [decal], transparent beyond them; faded at
  * the fade positions / [downscale]; stretched back up — pixel for pixel but for the blur itself, a
- * close CPU approximation of the same Gaussian (CoverPreBlur). With [fullSizeSigma] the sigma is
- * instead that of [radius] at full size, divided by [downscale]: the look of a plain full-size
- * Modifier.blur rather than of LowResBlur's.
+ * close CPU approximation of the same Gaussian (CoverPreBlur).
  *
  * The box's size must be fixed by [modifier]. The picture is decoded at the blurred bitmap's size
  * unless [decodeAtBlurSize] is false, in which case [request]'s own size is kept.
@@ -56,7 +54,6 @@ internal fun PreBlurredCover(
     decal: Boolean = false,
     fadeTransparentAt: Dp = Dp.Unspecified,
     fadeOpaqueAt: Dp = Dp.Unspecified,
-    fullSizeSigma: Boolean = false,
     decodeAtBlurSize: Boolean = true,
     fallback: @Composable BoxScope.() -> Unit,
 ) {
@@ -73,7 +70,7 @@ internal fun PreBlurredCover(
             val density = LocalDensity.current
             val faded = fadeTransparentAt.isSpecified && fadeOpaqueAt.isSpecified
             val spec =
-                remember(width, height, density, radius, downscale, pictureHeight, mirrored, decal, fadeTransparentAt, fadeOpaqueAt, fullSizeSigma) {
+                remember(width, height, density, radius, downscale, pictureHeight, mirrored, decal, fadeTransparentAt, fadeOpaqueAt) {
                     with(density) {
                         // LowResBlur's small box, and the full-size layout scaled into it.
                         val smallWidth = ((width + downscale - 1) / downscale).coerceAtLeast(1)
@@ -86,12 +83,7 @@ internal fun PreBlurredCover(
                             pictureWidth = smallWidth.toFloat(),
                             pictureHeight = picture * scaleY,
                             mirrored = mirrored,
-                            sigma =
-                                if (fullSizeSigma) {
-                                    CoverPreBlur.sigmaForRadius(radius.toPx()) / downscale
-                                } else {
-                                    CoverPreBlur.sigmaForRadius((radius / downscale).toPx())
-                                },
+                            sigma = CoverPreBlur.sigmaForRadius((radius / downscale).toPx()),
                             decal = decal,
                             fadeTransparentAt = if (faded) (fadeTransparentAt / downscale).toPx() else null,
                             fadeOpaqueAt = if (faded) (fadeOpaqueAt / downscale).toPx() else null,
