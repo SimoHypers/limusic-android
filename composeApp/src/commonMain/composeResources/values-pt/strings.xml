@@ -553,7 +553,7 @@
     <string name="lastfm_connect">Ligar ao Last.fm</string>
     <string name="lastfm_connect_hint">Abre o Last.fm no teu navegador para aprovares o Limusic.</string>
     <string name="lastfm_approve_in_browser">Aprova o Limusic no Last.fm no teu navegador e depois volta</string>
-    <string name="lastfm_scrobble">Scrobble</string>
+    <string name="lastfm_scrobble">Registar</string>
     <string name="lastfm_scrobble_hint">Desativado pausa o scrobble sem desligar.</string>
     <string name="lastfm_not_connected">Sem ligação</string>
     <string name="lastfm_paused">O scrobble está desativado</string>
