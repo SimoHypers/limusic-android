@@ -66,4 +66,16 @@
     <string name="downloaded_songs">Canciones descargadas</string>
     <string name="downloads_waiting_wifi">Esperando al Wi-Fi: %1$d de %2$d</string>
     <string name="downloads_waiting_network">Esperando por una conexión: %1$d de %2$d</string>
+    <plurals name="downloads_failed_now">
+        <item quantity="one">%1$d fallida</item>
+        <item quantity="many">%1$d fallidas</item>
+        <item quantity="other">%1$d fallidas</item>
+    </plurals>
+    <string name="keep_library_downloaded">Mantener la biblioteca descargada</string>
+    <string name="keep_library_downloaded_description">Tus me gusta, playlists y álbumes guardados. Adiciones nuevas también se descargan, así como las canciones añadidas a cualquier playlist descargada, se revisa una vez al día.</string>
+    <string name="checking_library">Revisando tu biblioteca…</string>
+    <string name="download_wifi_only">Descargar solo con Wi-Fi</string>
+    <string name="download_wifi_only_description">Las descargas esperan a que haya Wi-Fi u otra red sin límite de datos.</string>
+    <string name="download_liked">Descargar mis me gusta</string>
+    <string name="download_liked_description">Cada canción a la que le des Me gusta a partir de ahora se descargará. Las que ya tenían Me gusta se quedan como están.</string>
 </resources>
