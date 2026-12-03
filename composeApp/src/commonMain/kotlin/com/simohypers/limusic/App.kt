@@ -56,6 +56,8 @@ import com.simohypers.limusic.expect.Orientation
 import com.simohypers.limusic.expect.currentOrientation
 import com.simohypers.limusic.ui.component.LimusicNavigationRail
 import com.simohypers.limusic.ui.component.BusyPill
+import com.simohypers.limusic.ui.component.SharedLinkBanner
+import com.simohypers.limusic.ui.component.SharedLinkPrompt
 import com.simohypers.limusic.ui.component.UpdateBanner
 import com.simohypers.limusic.ui.icon.ArrowForwardIos
 import com.simohypers.limusic.ui.icon.LimusicIcons
@@ -110,6 +112,7 @@ fun App(
     val sleepTimerState by viewModel.sleepTimerState.collectAsStateWithLifecycle()
     val nowPlayingData by viewModel.nowPlayingState.collectAsStateWithLifecycle()
     val intent by viewModel.intent.collectAsStateWithLifecycle()
+    val sharedLinkNotice by viewModel.sharedLinkNotice.collectAsStateWithLifecycle()
 
     // Mix for you comes from the signed-in YouTube account, so its tab follows the session — the
     // same condition that used to hide the chip inside Library.
@@ -202,7 +205,7 @@ fun App(
                 when (appPath) {
                     "watch" -> {
                         data.getQueryParameter("v")?.let { videoId ->
-                            viewModel.loadSharedMediaItem(videoId)
+                            viewModel.onSharedSongLink(videoId)
                         }
                     }
 
@@ -333,7 +336,8 @@ fun App(
                             data.host == "youtu.be" -> path
                             else -> null
                         }?.let { videoId ->
-                            viewModel.loadSharedMediaItem(videoId)
+                            viewModel.setIntent(null)
+                            viewModel.onSharedSongLink(videoId)
                         }
                     }
                 }
@@ -552,6 +556,11 @@ fun App(
                     ) {
                         BusyPill()
                         UpdateBanner()
+                        SharedLinkBanner(
+                            notice = sharedLinkNotice,
+                            onPlayNow = viewModel::playSharedLinkNow,
+                            onDismiss = viewModel::dismissSharedLinkNotice,
+                        )
                     }
                 }
 
@@ -562,6 +571,8 @@ fun App(
                         isShowNowPlaylistScreen = false
                     }
                 }
+
+                SharedLinkPrompt()
 
                 // Desktop's quiet update check: on open, then every six hours while the app stays up.
                 LaunchedEffect(Unit) {
