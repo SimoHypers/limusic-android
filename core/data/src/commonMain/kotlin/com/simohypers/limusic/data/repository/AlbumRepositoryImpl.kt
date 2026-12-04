@@ -152,6 +152,14 @@ internal class AlbumRepositoryImpl(
             }
         }.flowOn(Dispatchers.IO)
 
+    override suspend fun albumBrowseIdOf(playlistId: String): String? =
+        withContext(Dispatchers.IO) {
+            youTube
+                .albumBrowseIdOf(playlistId)
+                .onFailure { Logger.d(TAG, "albumBrowseIdOf -> error: ${it.message}") }
+                .getOrNull()
+        }
+
     override fun getAlbumMore(
         browseId: String,
         params: String,
