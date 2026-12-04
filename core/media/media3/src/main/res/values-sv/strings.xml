@@ -5,4 +5,9 @@
     <string name="like">Gilla</string>
     <string name="download">Ladda ned</string>
     <string name="downloaded">Nedladdade</string>
+    <string name="search">Söka</string>
+    <string name="songs">Låtar</string>
+    <string name="playlists">Spellistor</string>
+    <string name="library">Bibliotek</string>
+    <string name="home">Hem</string>
 </resources>
