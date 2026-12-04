@@ -806,6 +806,23 @@ class YouTube {
         }
 
     /**
+     * Resolves an album's `OLAK5uy_…` playlist id to its `MPREb_…` browse id, from the album most of
+     * the playlist's tracks link to. Null when none do.
+     */
+    suspend fun albumBrowseIdOf(playlistId: String): Result<String?> =
+        runCatching {
+            ytMusic
+                .browse(WEB_REMIX, "VL$playlistId")
+                .body<BrowseResponse>()
+                .fromPlaylistToTrack()
+                .mapNotNull { song -> song.album?.id?.takeIf { it.startsWith("MPREb") } }
+                .groupingBy { it }
+                .eachCount()
+                .maxByOrNull { it.value }
+                ?.key
+        }
+
+    /**
      * Get the playlist page data from YouTube Music
      * @param playlistId the playlistId
      * @return a [Result]<[PlaylistPage]> object
