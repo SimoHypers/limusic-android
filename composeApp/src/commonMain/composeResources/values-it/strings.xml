@@ -821,7 +821,6 @@
     <string name="lyrics_sources_reset">Ripristina l'ordine</string>
     <string name="lyrics_sources_none">Tutte le fonti sono disattivate, quindi non verranno trovati testi.</string>
     <string name="lyrics_about_limusic">I testi di Limusic, sempre parola per parola, sincronizzati sul video esatto.</string>
-    <string name="lyrics_about_boidu">Il database di Better Lyrics. Parola per parola, per i brani che qualcuno ha già cercato.</string>
     <string name="lyrics_about_unison">I testi della community di Better Lyrics, per lo più parola per parola, sincronizzati sul video esatto.</string>
     <string name="lyrics_about_lyricsplus">Testi di Apple Music, parola per parola.</string>
     <string name="lyrics_about_lrclib">Libreria aperta di testi sincronizzati. La copertura più ampia.</string>

@@ -851,7 +851,6 @@
     <string name="lyrics_sources_reset">Reiniciar orden</string>
     <string name="lyrics_sources_none">Todas las fuentes están desactivadas, así que no se encontrará ninguna letra.</string>
     <string name="lyrics_about_limusic">Letras propias de Limusic, siempre palabra por palabra, sincronizadas para el video exacto.</string>
-    <string name="lyrics_about_boidu">La base de datos Better Lyrics. Palabra por palabra, para canciones buscadas anteriormente.</string>
     <string name="lyrics_about_unison">Letras de la comunidad de Better Lyrics, en su mayoría palabra por palabra y sincronizadas con el vídeo exacto.</string>
     <string name="lyrics_about_lyricsplus">Letras de Apple Music, palabra por palabra.</string>
     <string name="lyrics_about_lrclib">Biblioteca abierta de letras sincronizadas. La cobertura mas amplia.</string>
