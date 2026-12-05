@@ -68,6 +68,11 @@ interface DataStoreManager {
 
     suspend fun setNormalizeVolume(normalize: Boolean)
 
+    /** One of [NORMALIZE_LEVEL_QUIET], [NORMALIZE_LEVEL_NORMAL], [NORMALIZE_LEVEL_LOUD]. */
+    val normalizeVolumeLevel: Flow<String>
+
+    suspend fun setNormalizeVolumeLevel(level: String)
+
     val skipSilent: Flow<String>
 
     suspend fun setSkipSilent(skip: Boolean)
@@ -497,6 +502,10 @@ interface DataStoreManager {
 
         const val EQUALIZER_TYPE_BUILT_IN = "BUILT_IN"
         const val EQUALIZER_TYPE_SYSTEM = "SYSTEM"
+
+        const val NORMALIZE_LEVEL_QUIET = "QUIET"
+        const val NORMALIZE_LEVEL_NORMAL = "NORMAL"
+        const val NORMALIZE_LEVEL_LOUD = "LOUD"
 
         const val PROXY_TYPE_HTTP = "http"
         const val PROXY_TYPE_SOCKS = "socks"

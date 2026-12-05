@@ -295,6 +295,11 @@ import limusic.composeapp.generated.resources.sign_in_hint
 import limusic.composeapp.generated.resources.developer_name
 import limusic.composeapp.generated.resources.monthly
 import limusic.composeapp.generated.resources.never
+import limusic.composeapp.generated.resources.normalize_level
+import limusic.composeapp.generated.resources.normalize_level_loud
+import limusic.composeapp.generated.resources.normalize_level_loud_description
+import limusic.composeapp.generated.resources.normalize_level_normal
+import limusic.composeapp.generated.resources.normalize_level_quiet
 import limusic.composeapp.generated.resources.normalize_volume
 import limusic.composeapp.generated.resources.not_available_while_casting
 import limusic.composeapp.generated.resources.ok
@@ -526,6 +531,7 @@ fun SettingScreen(
     val loggedIn by viewModel.loggedIn.collectAsStateWithLifecycle()
     val equalizerEnabled by viewModel.equalizerEnabled.collectAsStateWithLifecycle()
     val equalizerType by viewModel.equalizerType.collectAsStateWithLifecycle()
+    val normalizeVolumeLevel by viewModel.normalizeVolumeLevel.collectAsStateWithLifecycle()
     val lastfmLoggedIn by viewModel.lastfmLoggedIn.collectAsStateWithLifecycle()
     val lastfmUsername by viewModel.lastfmUsername.collectAsStateWithLifecycle()
     val richPresenceEnabled by viewModel.richPresenceEnabled.collectAsStateWithLifecycle()
@@ -1121,6 +1127,45 @@ fun SettingScreen(
                                     subtitle = stringResource(Res.string.balance_media_loudness),
                                     switch = (normalizeVolume to { viewModel.setNormalizeVolume(it) }),
                                 )
+                                AnimatedVisibility(visible = normalizeVolume) {
+                                    val normalizeLevelLabels =
+                                        listOf(
+                                            DataStoreManager.NORMALIZE_LEVEL_QUIET to stringResource(Res.string.normalize_level_quiet),
+                                            DataStoreManager.NORMALIZE_LEVEL_NORMAL to stringResource(Res.string.normalize_level_normal),
+                                            DataStoreManager.NORMALIZE_LEVEL_LOUD to stringResource(Res.string.normalize_level_loud),
+                                        )
+                                    SettingItem(
+                                        title = stringResource(Res.string.normalize_level),
+                                        subtitle =
+                                            if (normalizeVolumeLevel == DataStoreManager.NORMALIZE_LEVEL_LOUD) {
+                                                stringResource(Res.string.normalize_level_loud_description)
+                                            } else {
+                                                ""
+                                            },
+                                        smallSubtitle = true,
+                                        navigates = true,
+                                        value = normalizeLevelLabels.firstOrNull { it.first == normalizeVolumeLevel }?.second ?: "",
+                                        onClick = {
+                                            viewModel.setAlertData(
+                                                SettingAlertState(
+                                                    title = runBlocking { getString(Res.string.normalize_level) },
+                                                    selectOne =
+                                                        SettingAlertState.SelectData(
+                                                            listSelect = normalizeLevelLabels.map { (it.first == normalizeVolumeLevel) to it.second },
+                                                        ),
+                                                    confirm =
+                                                        runBlocking { getString(Res.string.change) } to { state ->
+                                                            val selected = state.selectOne?.getSelected()
+                                                            normalizeLevelLabels.firstOrNull { it.second == selected }?.first?.let {
+                                                                viewModel.setNormalizeVolumeLevel(it)
+                                                            }
+                                                        },
+                                                    dismiss = runBlocking { getString(Res.string.cancel) },
+                                                ),
+                                            )
+                                        },
+                                    )
+                                }
                                 SettingItem(
                                     title = stringResource(Res.string.skip_silent),
                                     subtitle = stringResource(Res.string.skip_no_music_part),

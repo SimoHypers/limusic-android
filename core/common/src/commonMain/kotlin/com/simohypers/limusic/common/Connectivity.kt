@@ -19,6 +19,8 @@ object Connectivity {
         val validated: Boolean = true,
         /** Bumped when the default network changes or gains validation: a connection opened before may be dead. */
         val generation: Int = 0,
+        /** The network may charge for data (cellular, a metered hotspot). Background fetching waits for one that does not. */
+        val metered: Boolean = false,
     )
 
     // Online until Android says otherwise: a wrong "offline" would stop the app from even trying.
@@ -27,15 +29,22 @@ object Connectivity {
 
     private var network: Long? = null
 
-    /** The default network is now [network] (null: none), validated or not. */
+    /** The default network is now [network] (null: none), validated or not, [metered] or not. */
     fun update(
         network: Long?,
         validated: Boolean,
+        metered: Boolean = false,
     ) = synchronized(this) {
         val old = _state.value
         val fresh = network != null && (network != this.network || (validated && !old.validated))
         this.network = network
-        _state.value = State(network != null, network != null && validated, if (fresh) old.generation + 1 else old.generation)
+        _state.value =
+            State(
+                network != null,
+                network != null && validated,
+                if (fresh) old.generation + 1 else old.generation,
+                metered = network != null && metered,
+            )
     }
 
     /** [network] went away. Only the default one's loss matters; an old one dropping after a switch does not. */

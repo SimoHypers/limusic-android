@@ -2,6 +2,7 @@ package com.simohypers.limusic.domain.repository
 
 import com.simohypers.limusic.domain.data.entities.NewFormatEntity
 import com.simohypers.limusic.domain.data.model.browse.album.Track
+import com.simohypers.limusic.domain.data.player.TrackLoudness
 import com.simohypers.limusic.domain.manager.DataStoreManager
 import com.simohypers.limusic.domain.utils.Resource
 import kotlinx.coroutines.flow.Flow
@@ -13,6 +14,9 @@ interface StreamRepository {
 
     suspend fun getFormatFlow(videoId: String): Flow<NewFormatEntity?>
 
+    /** Everything stored about [videoId]'s loudness. Null when nothing is. */
+    suspend fun getLoudnessFacts(videoId: String): TrackLoudness.Entry?
+
     fun getStream(
         dataStoreManager: DataStoreManager,
         videoId: String,
@@ -20,6 +24,18 @@ interface StreamRepository {
         isVideo: Boolean,
         muxed: Boolean = false, // m3u8 or mp4 (both contain audio and video)
     ): Flow<String?>
+
+    /**
+     * Fetches [videoId]'s player response in the background to learn its loudness, as [getStream]
+     * does for plain audio playback, storing the same format row. Prefetching must never block
+     * playback: unlike [getStream] it records nothing about refusals, unreachable streams, live
+     * broadcasts or HLS fallbacks, and a failure is only logged. False when the request failed; for a
+     * live broadcast or HLS fallback only the loudness is kept, with no format row.
+     */
+    suspend fun prefetchLoudness(
+        dataStoreManager: DataStoreManager,
+        videoId: String,
+    ): Boolean
 
     /**
      * The watch-history ping for a play; emits the HTTP status, 0 on failure. With [params] it is

@@ -10,9 +10,12 @@ fun watchConnectivity(context: Context) {
     val manager = context.getSystemService(ConnectivityManager::class.java) ?: return
     fun validated(capabilities: NetworkCapabilities?) =
         capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+    fun metered(capabilities: NetworkCapabilities?) =
+        capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) == false
     // Seeded now, so nothing reads the optimistic default once the app is running.
     val active = manager.activeNetwork
-    Connectivity.update(active?.networkHandle, validated(manager.getNetworkCapabilities(active)))
+    val activeCapabilities = manager.getNetworkCapabilities(active)
+    Connectivity.update(active?.networkHandle, validated(activeCapabilities), metered(activeCapabilities))
     manager.registerDefaultNetworkCallback(
         object : ConnectivityManager.NetworkCallback() {
             private var blocked = false
@@ -21,7 +24,7 @@ fun watchConnectivity(context: Context) {
                 network: Network,
                 networkCapabilities: NetworkCapabilities,
             ) {
-                if (!blocked) Connectivity.update(network.networkHandle, validated(networkCapabilities))
+                if (!blocked) Connectivity.update(network.networkHandle, validated(networkCapabilities), metered(networkCapabilities))
             }
 
             // Android cuts a background app off the network on some phones (battery saver, data saver,
@@ -35,7 +38,8 @@ fun watchConnectivity(context: Context) {
                 if (blocked) {
                     Connectivity.update(null, false)
                 } else {
-                    Connectivity.update(network.networkHandle, validated(manager.getNetworkCapabilities(network)))
+                    val capabilities = manager.getNetworkCapabilities(network)
+                    Connectivity.update(network.networkHandle, validated(capabilities), metered(capabilities))
                 }
             }
 

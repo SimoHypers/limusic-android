@@ -190,6 +190,11 @@
     <string name="playlist">Playlist</string>
     <string name="balance_media_loudness">Even out how loud tracks play, so a quiet master is not buried by the one after it.</string>
     <string name="normalize_volume">Volume normalization</string>
+    <string name="normalize_level">Normalization level</string>
+    <string name="normalize_level_quiet">Quiet</string>
+    <string name="normalize_level_normal">Normal</string>
+    <string name="normalize_level_loud">Loud</string>
+    <string name="normalize_level_loud_description">Also turns up quiet songs. A limiter keeps them from clipping.</string>
     <string name="audio">Audio</string>
     <string name="no_equalizer">Your device doesn't have equalizer</string>
     <string name="open_system_equalizer">Open system equalizer</string>

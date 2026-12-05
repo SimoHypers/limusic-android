@@ -1077,6 +1077,19 @@ class SettingsViewModel(
         }
     }
 
+    val normalizeVolumeLevel: StateFlow<String> =
+        dataStoreManager.normalizeVolumeLevel.stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5_000),
+            DataStoreManager.NORMALIZE_LEVEL_LOUD,
+        )
+
+    fun setNormalizeVolumeLevel(level: String) {
+        viewModelScope.launch {
+            dataStoreManager.setNormalizeVolumeLevel(level)
+        }
+    }
+
     fun getSendBackToGoogle() {
         viewModelScope.launch {
             dataStoreManager.sendBackToGoogle.collect { sendBackToGoogle ->
