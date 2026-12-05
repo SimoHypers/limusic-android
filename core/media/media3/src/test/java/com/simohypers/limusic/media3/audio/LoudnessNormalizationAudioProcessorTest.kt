@@ -21,7 +21,13 @@ class LoudnessNormalizationAudioProcessorTest {
 
     private var settings = LoudnessNormalization(enabled = true)
     private val tracks = mutableMapOf<String, TrackLoudness.Entry>()
-    private val processor = LoudnessNormalizationAudioProcessor({ settings }, { tracks[it] })
+    private val albums = mutableMapOf<String, TrackLoudness.Entry>()
+    private var albumLookups = 0
+    private val processor =
+        LoudnessNormalizationAudioProcessor({ settings }, {
+            albumLookups++
+            albums[it]
+        }, { tracks[it] })
 
     init {
         processor.configure(AudioProcessor.AudioFormat(rate, channels, C.ENCODING_PCM_16BIT))
@@ -125,6 +131,14 @@ class LoudnessNormalizationAudioProcessorTest {
     }
 
     @Test
+    fun theAlbumEntryBeatsTheTracks() {
+        tracks["a"] = loud(-7f)
+        albums["a"] = loud(-1f)
+        val out = play(metadataFor("a"), constant(3_000))
+        assertTrue(out.all { abs(it - 5_012) <= 1 })
+    }
+
+    @Test
     fun anEndOfStreamRightAfterAFlushEmitsNothing() {
         tracks["a"] = loud(-7f)
         play(metadataFor("a"), constant(3_000))
@@ -199,6 +213,21 @@ class LoudnessNormalizationAudioProcessorTest {
         assertTrue(out.copyOfRange(0, 480 * channels).all { it == 10_000.toShort() })
         val end = (480 + rate / 20) * channels
         assertTrue(out.copyOfRange(end, out.size).all { abs(it - 5_012) <= 1 })
+    }
+
+    @Test
+    fun theAlbumIsOnlyAskedOnceNormalizationIsOn() {
+        settings = LoudnessNormalization.OFF
+        tracks["a"] = loud(-7f)
+        albums["a"] = loud(-1f)
+        val out =
+            play(metadataFor("a"), constant(rate / 2), chunk = 480) {
+                assertEquals(0, albumLookups)
+                settings = LoudnessNormalization(enabled = true)
+            }
+        val end = (480 + rate / 20) * channels
+        assertTrue(out.copyOfRange(end, out.size).all { abs(it - 5_012) <= 1 })
+        assertEquals(1, albumLookups)
     }
 
     @Test

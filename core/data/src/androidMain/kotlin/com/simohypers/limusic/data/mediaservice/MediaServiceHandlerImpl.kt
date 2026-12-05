@@ -17,6 +17,7 @@ import com.simohypers.limusic.common.Config.PLAYLIST_CLICK
 import com.simohypers.limusic.common.Config.RADIO_CLICK
 import com.simohypers.limusic.common.Config.RECOVER_TRACK_QUEUE
 import com.simohypers.limusic.common.AppVisible
+import com.simohypers.limusic.common.Connectivity
 import com.simohypers.limusic.common.LOCAL_PLAYLIST_ID
 import com.simohypers.limusic.common.MERGING_DATA_TYPE
 import com.simohypers.limusic.data.lastfm.LastfmScrobbler
@@ -33,6 +34,7 @@ import com.simohypers.limusic.domain.data.player.LiveStreamRegistry
 import com.simohypers.limusic.domain.data.player.LoudnessNormalization
 import com.simohypers.limusic.domain.data.player.PlayerConstants
 import com.simohypers.limusic.domain.data.player.PlaybackRefusals
+import com.simohypers.limusic.domain.data.player.TrackLoudness
 import com.simohypers.limusic.domain.data.player.PlayerError
 import com.simohypers.limusic.domain.extension.isVideo
 import com.simohypers.limusic.domain.extension.now
@@ -140,6 +142,9 @@ private val TAG = "Media3ServiceHandlerImpl"
 
 /** How far into a track Previous stops meaning "go back" and starts meaning "start over". */
 private const val PREV_REWIND_MS = 3_000L
+
+/** Between the player requests of an album's loudness prefetch, so they never arrive as a burst. */
+private const val ALBUM_PREFETCH_SPACING_MS = 2_000L
 
 /** DataStore key of the saved queue's pointer and source. */
 private const val QUEUE_META_KEY = "queue_meta"
@@ -320,6 +325,19 @@ internal class MediaServiceHandlerImpl(
 
     /** The kind of list playing, as the page that started it said. */
     private var playlistType: PlaylistType? = null
+
+    /**
+     * The tracks of the album loaded in the queue, kept while it is shuffled so un-shuffling plays
+     * it in order again. A new set object per album: the loudness prefetch stops when it changes.
+     */
+    @Volatile
+    private var albumIds: Set<String> = emptySet()
+
+    /** The [albumIds] set whose loudness prefetch was last launched, compared by identity. */
+    @Volatile
+    private var prefetchedAlbumIds: Set<String>? = null
+
+    private var albumPrefetchJob: Job? = null
 
     /** Autoplay's fetch is in flight: a second trigger meanwhile would fetch the same page. */
     private var extending = false
@@ -1100,7 +1118,7 @@ internal class MediaServiceHandlerImpl(
         val radio = autoplayOn()
         q.startSong(seed, player.contentPosition, radio, stickyShuffle, gen)
         playlistType = PlaylistType.RADIO
-        player.albumTrackIds = emptySet()
+        setAlbum(emptySet())
         sync(reload = true, playWhenReady = play)
         if (!radio) return
         // The radio playlist itself: a bare next(videoId) answers with the song and a pointer only.
@@ -1127,10 +1145,9 @@ internal class MediaServiceHandlerImpl(
         q.radio = radio
         if (radio) q.dynamic = false
         playlistType = data.playlistType
-        // Crossfade steps aside between an album's own tracks, which a shuffle no longer plays in order.
-        player.albumTrackIds =
-            if (data.playlistType == PlaylistType.ALBUM && !q.shuffled) list.mapTo(HashSet()) { it.videoId } else emptySet()
+        setAlbum(if (data.playlistType == PlaylistType.ALBUM) list.mapTo(LinkedHashSet()) { it.videoId } else emptySet())
         sync(reload = true, playWhenReady = play)
+        if (player.albumTrackIds.isNotEmpty()) launchAlbumPrefetch()
         val source = data.playlistId
         val token = data.continuation
         if (source != null && !token.isNullOrEmpty() && !isMix(source)) fill(q.epoch, source, token, data.nextContinuation)
@@ -1368,13 +1385,62 @@ internal class MediaServiceHandlerImpl(
         if (i != null) playIndex(i) else player.seekTo(0)
     }
 
+    /**
+     * Crossfade steps aside between an album's own tracks, and they share one loudness gain, only
+     * while the album plays in order: a shuffle no longer does.
+     */
+    private fun setAlbum(ids: Set<String>) {
+        if (ids !== albumIds) albumPrefetchJob?.cancel()
+        albumIds = ids
+        player.albumTrackIds = if (q.shuffled) emptySet() else ids
+    }
+
+    private fun launchAlbumPrefetch() {
+        val ids = albumIds
+        val first = q.items.getOrNull(q.current)?.videoId
+        prefetchedAlbumIds = ids
+        albumPrefetchJob?.cancel()
+        albumPrefetchJob = backgroundScope.launch { prefetchAlbumLoudness(ids, first) }
+    }
+
+    /**
+     * Fills in the loudness of every track of an album played in order, so its album gain can lock
+     * by the time its second track starts: stored values first, then the rest fetched one track at
+     * a time, which also stores their streams. [first] is left to the player, which is resolving it
+     * already. Waits for normalization to be on, and fetches only off metered networks; it stops at
+     * the first failure, and is cancelled when another album or none replaces this one.
+     */
+    private suspend fun prefetchAlbumLoudness(
+        ids: Set<String>,
+        first: String?,
+    ) {
+        suspend fun normalizing() = dataStoreManager.normalizeVolume.first() == TRUE
+        dataStoreManager.normalizeVolume.first { it == TRUE }
+        val missing = mutableListOf<String>()
+        for (id in ids) {
+            if (TrackLoudness.isKnown(id)) continue
+            val stored = streamRepository.getLoudnessFacts(id)
+            if (stored == null) missing += id else TrackLoudness.recordStored(id, stored)
+        }
+        var fetched = 0
+        for (id in missing) {
+            if (id == first || TrackLoudness.isKnown(id)) continue
+            if (fetched > 0) delay(ALBUM_PREFETCH_SPACING_MS)
+            val network = Connectivity.state.value
+            if (albumIds !== ids || PlaybackRefusals.blocked.value != null || !network.hasNetwork || network.metered || !normalizing()) break
+            if (!streamRepository.prefetchLoudness(dataStoreManager, id)) break
+            fetched++
+        }
+        Logger.i("Playback", "album loudness: ${ids.count(TrackLoudness::isKnown)} of ${ids.size} tracks known, $fetched fetched")
+    }
+
     private fun restorePrev(): Boolean {
         val prev = q.prev ?: return false
         q.prev = null
         generation++
         val (_, position) = q.restoreContext(prev)
         playlistType = null
-        player.albumTrackIds = emptySet()
+        setAlbum(emptySet())
         sync(reload = true, startPositionMs = position)
         return true
     }
@@ -1390,7 +1456,9 @@ internal class MediaServiceHandlerImpl(
 
     private fun changeShuffle(mode: ShuffleMode) {
         if (!q.setShuffle(mode, shuffleWhole)) return
+        setAlbum(albumIds)
         sync()
+        if (player.albumTrackIds.isNotEmpty() && prefetchedAlbumIds !== albumIds) launchAlbumPrefetch()
         coroutineScope.launch {
             // The button answers now; the suggestions land a round trip later.
             topUpSuggestions()
@@ -1449,6 +1517,7 @@ internal class MediaServiceHandlerImpl(
         q.current = 0
         q.epoch++
         playlistType = null
+        setAlbum(emptySet())
         sync(reload = true, playWhenReady = true)
     }
 
@@ -1469,12 +1538,14 @@ internal class MediaServiceHandlerImpl(
         resetQueue()
         q.items = tracks.toMutableList()
         playlistType = null
+        setAlbum(emptySet())
         sync(startPositionMs = positionMs, playWhenReady = playWhenReady)
     }
 
     override fun resetSongAndQueue() {
         generation++
         resetQueue()
+        setAlbum(emptySet())
         player.clearMediaItems()
         publish()
     }

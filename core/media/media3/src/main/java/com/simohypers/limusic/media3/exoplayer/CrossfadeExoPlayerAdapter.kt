@@ -43,6 +43,7 @@ import com.simohypers.limusic.domain.mediaservice.player.MediaPlayerInterface
 import com.simohypers.limusic.domain.mediaservice.player.MediaPlayerListener
 import com.simohypers.limusic.domain.repository.StreamRepository
 import com.simohypers.limusic.logger.Logger
+import com.simohypers.limusic.media3.audio.AlbumNormalization
 import com.simohypers.limusic.media3.audio.EqualizerAudioProcessor
 import com.simohypers.limusic.media3.audio.EqualizerCurve
 import com.simohypers.limusic.media3.audio.LoudnessNormalizationAudioProcessor
@@ -225,6 +226,9 @@ internal class CrossfadeExoPlayerAdapter(
     /** Loudness normalization in force, read per buffer by every player's [LoudnessNormalizationAudioProcessor]. */
     @Volatile
     private var internalLoudnessNormalization = LoudnessNormalization.OFF
+
+    /** The album gain every player's [LoudnessNormalizationAudioProcessor] shares while [albumTrackIds] is set. */
+    private val albumNormalization = AlbumNormalization()
 
     @Volatile
     private var internalRepeatMode = PlayerConstants.REPEAT_MODE_OFF
@@ -601,7 +605,7 @@ internal class CrossfadeExoPlayerAdapter(
      * (see the Audio Focus section) so it survives every player swap (#2155).
      */
     private fun createExoPlayerInstance(cacheKey: String? = null): ExoPlayer {
-        val normalization = LoudnessNormalizationAudioProcessor({ internalLoudnessNormalization })
+        val normalization = LoudnessNormalizationAudioProcessor({ internalLoudnessNormalization }, albumNormalization::entryFor)
         val sleepFade = SleepFadeAudioProcessor { internalSleepFadeFactor }
         val equalizer = EqualizerAudioProcessor { internalEqualizerCurve }
 
@@ -1533,6 +1537,7 @@ internal class CrossfadeExoPlayerAdapter(
         get() = internalAlbumTrackIds
         set(value) {
             internalAlbumTrackIds = value
+            albumNormalization.setAlbum(value)
         }
 
     override var sleepFadeFactor: Float

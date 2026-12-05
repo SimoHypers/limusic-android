@@ -17,13 +17,15 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 
 /**
- * Applies one fixed gain per stream, with a look-ahead limiter that only
+ * Applies one fixed gain per stream (track or album gain), with a look-ahead limiter that only
  * engages on boosts. PCM16 only.
  *
  * The track is identified from the [AudioProcessor.StreamMetadata] at each stream start, since a
- * gapless join plays two tracks through one player. Its loudness is read once per track, and kept
- * across flushes of the same track (seeks, speed changes), so loudness learned mid-play never
- * shifts the gain; only a settings change does, ramped over [RAMP_MS].
+ * gapless join plays two tracks through one player. Its loudness is read once per track, when
+ * normalization is first on for it, and kept across flushes of the same track (seeks, speed
+ * changes), so loudness learned mid-play never shifts the gain; only a settings change does, ramped
+ * over [RAMP_MS]. Not reading it while off keeps an album's gain from locking before its loudness
+ * is fetched.
  *
  * While normalization is off the audio passes through untouched, with no limiter delay. Turning it
  * off mid-stream ramps to unity through the limiter, then emits the limiter's delayed frames and
@@ -33,6 +35,7 @@ import kotlin.math.roundToInt
 @UnstableApi
 class LoudnessNormalizationAudioProcessor(
     private val settings: () -> LoudnessNormalization,
+    private val albumEntryFor: (mediaId: String) -> TrackLoudness.Entry?,
     private val trackEntryFor: (mediaId: String) -> TrackLoudness.Entry? = TrackLoudness::get,
 ) : BaseAudioProcessor() {
     private val period = Timeline.Period()
@@ -50,6 +53,8 @@ class LoudnessNormalizationAudioProcessor(
 
     private var mediaId: String? = null
     private var entry: TrackLoudness.Entry? = null
+    private var entryIsAlbum = false
+    private var entryResolved = false
     private var appliedSettings: LoudnessNormalization? = null
     private var gain = 1f
     private var targetGain = 1f
@@ -86,26 +91,28 @@ class LoudnessNormalizationAudioProcessor(
         val id = mediaIdOf(streamMetadata)
         if (id == null || id != mediaId) {
             mediaId = id
-            entry = id?.let(trackEntryFor)
+            entry = null
+            entryIsAlbum = false
+            entryResolved = false
         }
 
         val config = settings()
         appliedSettings = config
         passthrough = !config.enabled
+        if (config.enabled) resolveEntry()
         val gainDb = config.gainDb(entry)
         gain = dbToLinear(gainDb)
         targetGain = gain
         rampFramesLeft = 0
 
-        if (id != null && (id != loggedId || gainDb != loggedGainDb)) {
+        if (config.enabled && id != null && (id != loggedId || gainDb != loggedGainDb)) {
             loggedId = id
             loggedGainDb = gainDb
             val lufs = entry?.loudnessDb?.let { "%.1f LUFS".format(Locale.ROOT, it + LoudnessNormalization.YOUTUBE_REFERENCE_LUFS) }
             Logger.i(
                 "Playback",
-                "normalizing $id: track at ${lufs ?: "unknown loudness"}, " +
-                    "gain ${"%.2f".format(Locale.ROOT, gainDb)} dB " +
-                    if (config.enabled) "(${config.level})" else "(off)",
+                "normalizing $id: ${if (entryIsAlbum) "album" else "track"} at ${lufs ?: "unknown loudness"}, " +
+                    "gain ${"%.2f".format(Locale.ROOT, gainDb)} dB (${config.level})",
             )
         }
     }
@@ -168,6 +175,8 @@ class LoudnessNormalizationAudioProcessor(
         passthrough = false
         mediaId = null
         entry = null
+        entryIsAlbum = false
+        entryResolved = false
         appliedSettings = null
         gain = 1f
         targetGain = 1f
@@ -189,12 +198,22 @@ class LoudnessNormalizationAudioProcessor(
             gain = 1f
             targetGain = 1f
         }
+        if (config.enabled) resolveEntry()
         val target = dbToLinear(config.gainDb(entry))
         if (target == targetGain) return
         targetGain = target
         rampFramesLeft = (limiterRate * RAMP_MS / 1000).coerceAtLeast(1)
         gainStep = (target - gain) / rampFramesLeft
         Logger.i("Playback", "normalizing $mediaId: gain now ${"%.2f".format(Locale.ROOT, 20 * log10(target))} dB")
+    }
+
+    private fun resolveEntry() {
+        if (entryResolved) return
+        entryResolved = true
+        val id = mediaId ?: return
+        val album = albumEntryFor(id)
+        entry = album ?: trackEntryFor(id)
+        entryIsAlbum = album != null
     }
 
     /** Writes [frames] frames of [source], then [tailFrames] frames of [tail], as one buffer. */

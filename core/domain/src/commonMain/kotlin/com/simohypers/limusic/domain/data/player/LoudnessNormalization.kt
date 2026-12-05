@@ -1,6 +1,8 @@
 package com.simohypers.limusic.domain.data.player
 
 import kotlin.math.abs
+import kotlin.math.log10
+import kotlin.math.pow
 
 /**
  * Loudness normalization as Spotify documents it: one fixed gain per track (or per album played in
@@ -26,8 +28,7 @@ data class LoudnessNormalization(
     /** The fixed gain for [entry] in dB. 0 when off, or when the loudness is unknown or implausible. */
     fun gainDb(entry: TrackLoudness.Entry?): Float {
         if (!enabled) return 0f
-        val loudnessDb = entry?.loudnessDb ?: return 0f
-        if (!loudnessDb.isFinite() || abs(loudnessDb) > MAX_PLAUSIBLE_LOUDNESS_DB) return 0f
+        val loudnessDb = plausible(entry?.loudnessDb) ?: return 0f
 
         val gain = level.targetLufs - (loudnessDb + YOUTUBE_REFERENCE_LUFS)
         if (gain <= 0f) return gain
@@ -44,7 +45,37 @@ data class LoudnessNormalization(
          * `ebur128` on the decoded audio of 20 tracks, every one at `loudnessDb − 7` LUFS ± 0.07.
          */
         const val YOUTUBE_REFERENCE_LUFS = -7f
-
-        private const val MAX_PLAUSIBLE_LOUDNESS_DB = 30f
     }
+}
+
+private const val MAX_PLAUSIBLE_LOUDNESS_DB = 30f
+
+private fun plausible(loudnessDb: Float?): Float? = loudnessDb?.takeIf { it.isFinite() && abs(it) <= MAX_PLAUSIBLE_LOUDNESS_DB }
+
+/**
+ * The loudness of an album as one programme: the duration-weighted energy average of its tracks'
+ * loudness, standing in for ReplayGain's whole-album measurement. A track of unknown length weighs
+ * as much as the album's mean known length; with no length known, every track weighs the same.
+ * Null if no track has a plausible loudness.
+ */
+fun albumEntry(entries: Collection<TrackLoudness.Entry>): TrackLoudness.Entry? {
+    val lengths = entries.mapNotNull { entry -> entry.lengthSeconds?.takeIf { it > 0 } }
+    val meanLength = if (lengths.isEmpty()) 1.0 else lengths.average()
+    var energy = 0.0
+    var weight = 0.0
+    var seconds = 0
+    for (entry in entries) {
+        val loudness = plausible(entry.loudnessDb) ?: continue
+        val length = entry.lengthSeconds?.takeIf { it > 0 }
+        val w = length?.toDouble() ?: meanLength
+        energy += w * 10.0.pow(loudness / 10.0)
+        weight += w
+        seconds += length ?: 0
+    }
+    if (weight == 0.0) return null
+
+    return TrackLoudness.Entry(
+        loudnessDb = (10.0 * log10(energy / weight)).toFloat(),
+        lengthSeconds = seconds.takeIf { it > 0 },
+    )
 }

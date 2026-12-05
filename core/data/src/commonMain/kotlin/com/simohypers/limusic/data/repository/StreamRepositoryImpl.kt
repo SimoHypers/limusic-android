@@ -25,6 +25,7 @@ import com.simohypers.limusic.kotlinytmusicscraper.PlayerRefusedException
 import com.simohypers.limusic.kotlinytmusicscraper.isHlsAudioFallback
 import com.simohypers.limusic.kotlinytmusicscraper.isRateLimit
 import com.simohypers.limusic.kotlinytmusicscraper.YouTube
+import com.simohypers.limusic.kotlinytmusicscraper.models.MediaType
 import com.simohypers.limusic.kotlinytmusicscraper.models.response.PlayerResponse
 import com.simohypers.limusic.logger.Logger
 import kotlinx.coroutines.Dispatchers
@@ -75,27 +76,7 @@ internal class StreamRepositoryImpl(
         muxed: Boolean,
     ): Flow<String?> =
         flow {
-            val itag =
-                if (isDownloading) {
-                    QUALITY.itagOf(dataStoreManager.downloadQuality.first())
-                } else {
-                    STREAM_QUALITY.itagOf(dataStoreManager.quality.first())
-                }
-            val videoItag =
-                if (!muxed) {
-                    VIDEO_QUALITY.itags.getOrNull(
-                        VIDEO_QUALITY.items.indexOf(
-                            if (isDownloading) {
-                                dataStoreManager.videoDownloadQuality.first()
-                            } else {
-                                dataStoreManager.videoQuality.first()
-                            },
-                        ),
-                    )
-                        ?: ITAG.VIDEO_360P
-                } else {
-                    ITAG.MUXED_360P
-                }
+            val (itag, videoItag) = wantedItags(dataStoreManager, isDownloading, muxed)
             youTube
                 .player(
                     videoId,
@@ -136,109 +117,7 @@ internal class StreamRepositoryImpl(
                         emit(response.streamingData?.hlsManifestUrl?.takeIf { usable })
                         return@onSuccess
                     }
-                    Logger.d(
-                        "Stream",
-                        response.streamingData
-                            ?.formats
-                            ?.map { it.itag }
-                            .toString() + " " +
-                            response.streamingData
-                                ?.adaptiveFormats
-                                ?.map { it.itag }
-                                .toString(),
-                    )
-                    val formatList = mutableListOf<PlayerResponse.StreamingData.Format>()
-                    formatList.addAll(
-                        response.streamingData?.formats?.filter { it.url.isNullOrEmpty().not() } ?: emptyList(),
-                    )
-                    formatList.addAll(
-                        response.streamingData?.adaptiveFormats?.filter { it.url.isNullOrEmpty().not() }
-                            ?: emptyList(),
-                    )
-                    val videoFormat =
-                        formatList.find { it.itag == videoItag }
-                            ?: formatList.find { it.itag == ITAG.VIDEO_720P }
-                            ?: formatList.find { it.itag == ITAG.VIDEO_360P }
-                            ?: formatList.find { !it.isAudio && it.url.isNullOrEmpty().not() }
-                    // The chosen itag, then its 256 kbps twin, then the best audio this response
-                    // has. "High" is a Premium rendition: without Premium neither 256 kbps itag is
-                    // there, and the old fallback below could land on a video-only stream.
-                    val audioFormat =
-                        listOfNotNull(itag, ITAG.highQualityTwinOf(itag))
-                            .firstNotNullOfOrNull { wanted -> formatList.find { it.itag == wanted } }
-                            ?: formatList
-                                .filter { it.isAudio && it.url.isNullOrEmpty().not() }
-                                .maxByOrNull { it.bitrate }
-                    var format =
-                        if (isVideo) {
-                            videoFormat
-                        } else {
-                            audioFormat
-                        }
-                    if (format == null) {
-                        format = formatList.lastOrNull { it.url.isNullOrEmpty().not() }
-                    }
-                    if (muxed) {
-                        format = formatList
-                            .filter {
-                                val url = it.url
-                                url != null && youTube.isManifestUrl(url)
-                            }.maxByOrNull { it.width ?: 0 } ?: formatList.find { it.itag == videoItag }
-                    }
-                    // One line per resolved stream and never the URL: a googlevideo URL carries the
-                    // listener's IP address.
-                    Logger.i(
-                        "Stream",
-                        "$videoId: ${if (isDownloading) "for download, " else ""}${data.third}, itag ${format?.itag} ${format?.mimeType?.substringBefore(';')}" +
-                            (if (muxed) ", HLS" else "") +
-                            ", expires in ${response.streamingData?.expiresInSeconds}s",
-                    )
-                    insertNewFormat(
-                        NewFormatEntity(
-                            videoId = if (VIDEO_QUALITY.itags.contains(format?.itag)) "${MERGING_DATA_TYPE.VIDEO}$videoId" else videoId,
-                            itag = format?.itag ?: itag,
-                            mimeType =
-                                Regex("""([^;]+);\s*codecs=["']([^"']+)["']""")
-                                    .find(
-                                        format?.mimeType ?: "",
-                                    )?.groupValues
-                                    ?.getOrNull(1) ?: format?.mimeType ?: "",
-                            codecs =
-                                Regex("""([^;]+);\s*codecs=["']([^"']+)["']""")
-                                    .find(
-                                        format?.mimeType ?: "",
-                                    )?.groupValues
-                                    ?.getOrNull(2) ?: format?.mimeType ?: "",
-                            bitrate = format?.bitrate,
-                            sampleRate = format?.audioSampleRate,
-                            contentLength = format?.contentLength,
-                            loudnessDb =
-                                response.playerConfig
-                                    ?.audioConfig
-                                    ?.loudnessDb
-                                    ?.toFloat(),
-                            lengthSeconds = response.videoDetails?.lengthSeconds?.toInt(),
-                            playbackTrackingVideostatsPlaybackUrl =
-                                response.playbackTracking?.videostatsPlaybackUrl?.baseUrl?.replace(
-                                    "https://s.youtube.com",
-                                    "https://music.youtube.com",
-                                ),
-                            playbackTrackingAtrUrl =
-                                response.playbackTracking?.atrUrl?.baseUrl?.replace(
-                                    "https://s.youtube.com",
-                                    "https://music.youtube.com",
-                                ),
-                            playbackTrackingVideostatsWatchtimeUrl =
-                                response.playbackTracking?.videostatsWatchtimeUrl?.baseUrl?.replace(
-                                    "https://s.youtube.com",
-                                    "https://music.youtube.com",
-                                ),
-                            cpn = data.first,
-                            expiredTime = now().plusSeconds(response.streamingData?.expiresInSeconds?.toLong() ?: 0L),
-                            audioUrl = if (muxed) response.streamingData?.hlsManifestUrl else format?.url,
-                            videoUrl = if (muxed) response.streamingData?.hlsManifestUrl else videoFormat?.url,
-                        ),
-                    )
+                    val format = storeFormat(videoId, data, itag, videoItag, isDownloading, isVideo, muxed)
                     if (data.first != null) {
                         emit(
                             if (muxed) {
@@ -282,6 +161,186 @@ internal class StreamRepositoryImpl(
                     emit(null)
                 }
         }.flowOn(Dispatchers.IO)
+
+    override suspend fun prefetchLoudness(
+        dataStoreManager: DataStoreManager,
+        videoId: String,
+    ): Boolean =
+        withContext(Dispatchers.IO) {
+            val (itag, videoItag) = wantedItags(dataStoreManager, isDownloading = false, muxed = false)
+            youTube
+                .player(
+                    videoId,
+                    preferredAudioLanguage = dataStoreManager.preferredAudioLanguage.first(),
+                    lowAudioQuality = itag == ITAG.AUDIO_OPUS_LOW,
+                ).fold(
+                    onSuccess = { data ->
+                        val response = data.second
+                        TrackLoudness.record(
+                            videoId,
+                            response.playerConfig?.audioConfig?.loudnessDb?.toFloat(),
+                            response.videoDetails?.lengthSeconds?.toInt(),
+                        )
+                        if (response.videoDetails?.isLive == true || response.isHlsAudioFallback) {
+                            Logger.i("Stream", "$videoId: loudness prefetch stores no format, live or HLS fallback")
+                            return@fold true
+                        }
+                        storeFormat(videoId, data, itag, videoItag, isDownloading = false, isVideo = false, muxed = false)
+                        true
+                    },
+                    onFailure = {
+                        Logger.w("Stream", "$videoId: loudness prefetch failed: $it")
+                        false
+                    },
+                )
+        }
+
+    /** The audio and the video itag a stream request asks for, from the quality settings. */
+    private suspend fun wantedItags(
+        dataStoreManager: DataStoreManager,
+        isDownloading: Boolean,
+        muxed: Boolean,
+    ): Pair<Int, Int> {
+        val itag =
+            if (isDownloading) {
+                QUALITY.itagOf(dataStoreManager.downloadQuality.first())
+            } else {
+                STREAM_QUALITY.itagOf(dataStoreManager.quality.first())
+            }
+        val videoItag =
+            if (!muxed) {
+                VIDEO_QUALITY.itags.getOrNull(
+                    VIDEO_QUALITY.items.indexOf(
+                        if (isDownloading) {
+                            dataStoreManager.videoDownloadQuality.first()
+                        } else {
+                            dataStoreManager.videoQuality.first()
+                        },
+                    ),
+                )
+                    ?: ITAG.VIDEO_360P
+            } else {
+                ITAG.MUXED_360P
+            }
+        return itag to videoItag
+    }
+
+    /** Picks the format of a successful player response, stores its row and returns it. */
+    private suspend fun storeFormat(
+        videoId: String,
+        data: Triple<String?, PlayerResponse, MediaType>,
+        itag: Int,
+        videoItag: Int,
+        isDownloading: Boolean,
+        isVideo: Boolean,
+        muxed: Boolean,
+    ): PlayerResponse.StreamingData.Format? {
+        val response = data.second
+        Logger.d(
+            "Stream",
+            response.streamingData
+                ?.formats
+                ?.map { it.itag }
+                .toString() + " " +
+                response.streamingData
+                    ?.adaptiveFormats
+                    ?.map { it.itag }
+                    .toString(),
+        )
+        val formatList = mutableListOf<PlayerResponse.StreamingData.Format>()
+        formatList.addAll(
+            response.streamingData?.formats?.filter { it.url.isNullOrEmpty().not() } ?: emptyList(),
+        )
+        formatList.addAll(
+            response.streamingData?.adaptiveFormats?.filter { it.url.isNullOrEmpty().not() }
+                ?: emptyList(),
+        )
+        val videoFormat =
+            formatList.find { it.itag == videoItag }
+                ?: formatList.find { it.itag == ITAG.VIDEO_720P }
+                ?: formatList.find { it.itag == ITAG.VIDEO_360P }
+                ?: formatList.find { !it.isAudio && it.url.isNullOrEmpty().not() }
+        // The chosen itag, then its 256 kbps twin, then the best audio this response
+        // has. "High" is a Premium rendition: without Premium neither 256 kbps itag is
+        // there, and the old fallback below could land on a video-only stream.
+        val audioFormat =
+            listOfNotNull(itag, ITAG.highQualityTwinOf(itag))
+                .firstNotNullOfOrNull { wanted -> formatList.find { it.itag == wanted } }
+                ?: formatList
+                    .filter { it.isAudio && it.url.isNullOrEmpty().not() }
+                    .maxByOrNull { it.bitrate }
+        var format =
+            if (isVideo) {
+                videoFormat
+            } else {
+                audioFormat
+            }
+        if (format == null) {
+            format = formatList.lastOrNull { it.url.isNullOrEmpty().not() }
+        }
+        if (muxed) {
+            format = formatList
+                .filter {
+                    val url = it.url
+                    url != null && youTube.isManifestUrl(url)
+                }.maxByOrNull { it.width ?: 0 } ?: formatList.find { it.itag == videoItag }
+        }
+        // One line per resolved stream and never the URL: a googlevideo URL carries the
+        // listener's IP address.
+        Logger.i(
+            "Stream",
+            "$videoId: ${if (isDownloading) "for download, " else ""}${data.third}, itag ${format?.itag} ${format?.mimeType?.substringBefore(';')}" +
+                (if (muxed) ", HLS" else "") +
+                ", expires in ${response.streamingData?.expiresInSeconds}s",
+        )
+        insertNewFormat(
+            NewFormatEntity(
+                videoId = if (VIDEO_QUALITY.itags.contains(format?.itag)) "${MERGING_DATA_TYPE.VIDEO}$videoId" else videoId,
+                itag = format?.itag ?: itag,
+                mimeType =
+                    Regex("""([^;]+);\s*codecs=["']([^"']+)["']""")
+                        .find(
+                            format?.mimeType ?: "",
+                        )?.groupValues
+                        ?.getOrNull(1) ?: format?.mimeType ?: "",
+                codecs =
+                    Regex("""([^;]+);\s*codecs=["']([^"']+)["']""")
+                        .find(
+                            format?.mimeType ?: "",
+                        )?.groupValues
+                        ?.getOrNull(2) ?: format?.mimeType ?: "",
+                bitrate = format?.bitrate,
+                sampleRate = format?.audioSampleRate,
+                contentLength = format?.contentLength,
+                loudnessDb =
+                    response.playerConfig
+                        ?.audioConfig
+                        ?.loudnessDb
+                        ?.toFloat(),
+                lengthSeconds = response.videoDetails?.lengthSeconds?.toInt(),
+                playbackTrackingVideostatsPlaybackUrl =
+                    response.playbackTracking?.videostatsPlaybackUrl?.baseUrl?.replace(
+                        "https://s.youtube.com",
+                        "https://music.youtube.com",
+                    ),
+                playbackTrackingAtrUrl =
+                    response.playbackTracking?.atrUrl?.baseUrl?.replace(
+                        "https://s.youtube.com",
+                        "https://music.youtube.com",
+                    ),
+                playbackTrackingVideostatsWatchtimeUrl =
+                    response.playbackTracking?.videostatsWatchtimeUrl?.baseUrl?.replace(
+                        "https://s.youtube.com",
+                        "https://music.youtube.com",
+                    ),
+                cpn = data.first,
+                expiredTime = now().plusSeconds(response.streamingData?.expiresInSeconds?.toLong() ?: 0L),
+                audioUrl = if (muxed) response.streamingData?.hlsManifestUrl else format?.url,
+                videoUrl = if (muxed) response.streamingData?.hlsManifestUrl else videoFormat?.url,
+            ),
+        )
+        return format
+    }
 
     override fun initPlayback(
         playback: String,

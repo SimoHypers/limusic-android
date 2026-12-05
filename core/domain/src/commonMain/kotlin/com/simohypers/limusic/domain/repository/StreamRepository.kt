@@ -26,6 +26,18 @@ interface StreamRepository {
     ): Flow<String?>
 
     /**
+     * Fetches [videoId]'s player response in the background to learn its loudness, as [getStream]
+     * does for plain audio playback, storing the same format row. Prefetching must never block
+     * playback: unlike [getStream] it records nothing about refusals, unreachable streams, live
+     * broadcasts or HLS fallbacks, and a failure is only logged. False when the request failed; for a
+     * live broadcast or HLS fallback only the loudness is kept, with no format row.
+     */
+    suspend fun prefetchLoudness(
+        dataStoreManager: DataStoreManager,
+        videoId: String,
+    ): Boolean
+
+    /**
      * The watch-history ping for a play; emits the HTTP status, 0 on failure. With [params] it is
      * a watch-time report to the play's watch-time URL ([com.simohypers.limusic.domain.mediaservice.WatchTime]).
      */

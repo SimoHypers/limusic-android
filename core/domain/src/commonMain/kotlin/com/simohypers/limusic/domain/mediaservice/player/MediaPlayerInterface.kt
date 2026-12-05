@@ -189,6 +189,9 @@ interface MediaPlayerInterface {
      * its edges — the last album track into the first radio track that endless queue appended, for
      * instance. A set of ids rather than a count because shuffle reorders the queue, radio included,
      * so position tells you nothing about which tracks belonged to the album.
+     *
+     * It also selects album gain: with [setLoudnessNormalization] on, these tracks share one gain so
+     * the album's own level changes are kept. The handler empties it while the queue is shuffled.
      */
     var albumTrackIds: Set<String>
     var skipSilenceEnabled: Boolean
@@ -212,8 +215,8 @@ interface MediaPlayerInterface {
 
     /**
      * Loudness normalization, applied inside each player's audio pipeline. It never touches
-     * [volume], the user's level, which the crossfade ramp also drives. Default no-op, like
-     * [setEqualizer].
+     * [volume], the user's level, which the crossfade ramp also drives. Tracks in [albumTrackIds]
+     * share one album gain. Default no-op, like [setEqualizer].
      */
     fun setLoudnessNormalization(config: LoudnessNormalization) = Unit
 
