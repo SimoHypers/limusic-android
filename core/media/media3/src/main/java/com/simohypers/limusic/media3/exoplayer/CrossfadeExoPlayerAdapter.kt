@@ -1523,8 +1523,8 @@ internal class CrossfadeExoPlayerAdapter(
             internalVolume = value.coerceIn(0f, 1f)
             castRemotePlayer?.volume = internalVolume
             // Mid-fade the ramp owns both volumes and scales them by this on its next step. Written
-            // here, it put the incoming song at full level for a step at every fade start, where
-            // the handler's normalization hook sets the volume.
+            // here, it would put the incoming song at full level for a step whenever the volume
+            // changes as a fade starts.
             if (!isCrossfading) currentPlayer?.volume = internalVolume
             listeners.forEach { it.onVolumeChanged(internalVolume) }
         }

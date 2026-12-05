@@ -2,6 +2,7 @@ package com.simohypers.limusic.domain.repository
 
 import com.simohypers.limusic.domain.data.entities.NewFormatEntity
 import com.simohypers.limusic.domain.data.model.browse.album.Track
+import com.simohypers.limusic.domain.data.player.TrackLoudness
 import com.simohypers.limusic.domain.manager.DataStoreManager
 import com.simohypers.limusic.domain.utils.Resource
 import kotlinx.coroutines.flow.Flow
@@ -12,6 +13,9 @@ interface StreamRepository {
     fun getNewFormat(videoId: String): Flow<NewFormatEntity?>
 
     suspend fun getFormatFlow(videoId: String): Flow<NewFormatEntity?>
+
+    /** Everything stored about [videoId]'s loudness. Null when nothing is. */
+    suspend fun getLoudnessFacts(videoId: String): TrackLoudness.Entry?
 
     fun getStream(
         dataStoreManager: DataStoreManager,

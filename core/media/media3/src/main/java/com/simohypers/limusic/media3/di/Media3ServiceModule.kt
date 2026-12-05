@@ -53,6 +53,7 @@ import com.simohypers.limusic.common.MERGING_DATA_TYPE
 import com.simohypers.limusic.domain.data.player.HlsAudioFallbacks
 import com.simohypers.limusic.domain.data.player.LiveStreamRegistry
 import com.simohypers.limusic.domain.data.player.PlaybackRefusals
+import com.simohypers.limusic.domain.data.player.TrackLoudness
 import com.simohypers.limusic.domain.data.player.UnreachableStreams
 import com.simohypers.limusic.common.AudioFiles
 import com.simohypers.limusic.common.DownloadTwins
@@ -286,6 +287,14 @@ private fun provideResolvingDataSourceFactory(
         // A live broadcast reached a progressive source that was built before it was known to be
         // live; failing it is what gets the track rebuilt as HLS — see LiveStreamDetectedException.
         if (LiveStreamRegistry.isLive(videoId)) throw LiveStreamDetectedException(videoId)
+        // Before the file and cache branches, so a download is normalized offline too, and whether
+        // normalization is on or not, so turning it on mid-track finds the loudness. Kept under the
+        // queued song, whose copy may be a twin's. Only a stored answer is recorded: without one,
+        // the stream request below records what it learns.
+        val songId = asked.key?.removePrefix(MERGING_DATA_TYPE.VIDEO) ?: videoId
+        if (!TrackLoudness.isKnown(songId)) {
+            runBlocking(Dispatchers.IO) { streamRepository.getLoudnessFacts(videoId) }?.let { TrackLoudness.recordStored(songId, it) }
+        }
         Logger.d("Stream", mediaId)
         Logger.d("Stream", mediaId.startsWith(MERGING_DATA_TYPE.VIDEO).toString())
         // A play off the disk gets its watch-history ping from StreamRepository.takePlaybackPing.

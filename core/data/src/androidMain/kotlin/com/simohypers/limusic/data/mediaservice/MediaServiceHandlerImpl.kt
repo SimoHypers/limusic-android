@@ -12,7 +12,6 @@ import android.content.Context
 import android.os.SystemClock
 import android.content.Intent
 import android.media.audiofx.AudioEffect
-import android.media.audiofx.LoudnessEnhancer
 import com.simohypers.limusic.common.Config.ALBUM_CLICK
 import com.simohypers.limusic.common.Config.PLAYLIST_CLICK
 import com.simohypers.limusic.common.Config.RADIO_CLICK
@@ -31,6 +30,7 @@ import com.simohypers.limusic.domain.data.player.GenericMediaItem
 import com.simohypers.limusic.domain.data.player.GenericPlaybackParameters
 import com.simohypers.limusic.domain.data.player.GenericTracks
 import com.simohypers.limusic.domain.data.player.LiveStreamRegistry
+import com.simohypers.limusic.domain.data.player.LoudnessNormalization
 import com.simohypers.limusic.domain.data.player.PlayerConstants
 import com.simohypers.limusic.domain.data.player.PlaybackRefusals
 import com.simohypers.limusic.domain.data.player.PlayerError
@@ -235,19 +235,12 @@ internal class MediaServiceHandlerImpl(
 
     // List of Specific variables
 
-    private var loudnessEnhancer: LoudnessEnhancer? = null
-    private var secondLoudnessEnhancer: LoudnessEnhancer? = null
-
     private var skipSilent = false
-
-    private var normalizeVolume = false
 
     /** Written by the equalizer-type collector; read on the player's thread by [shouldOpenOrCloseEqualizerIntent]. */
     @Volatile
     private var systemEqualizerSelected = false
 
-
-    private var volumeNormalizationJob: Job? = null
 
     private var sleepTimerJob: Job? = null
 
@@ -351,7 +344,6 @@ internal class MediaServiceHandlerImpl(
         progressJob = Job()
         bufferedJob = Job()
         sleepTimerJob = Job()
-        volumeNormalizationJob = Job()
         updateNotificationJob = Job()
         toggleLikeJob = Job()
         loadJob = Job()
@@ -381,6 +373,12 @@ internal class MediaServiceHandlerImpl(
                     )
                 }
         }
+        backgroundScope.launch {
+            dataStoreManager.normalizeVolume
+                .map { LoudnessNormalization(enabled = it == TRUE) }
+                .distinctUntilChanged()
+                .collect { player.setLoudnessNormalization(it) }
+        }
         // Switching while music plays must hand over at once, or both equalizers run together: the
         // adapter only asks to open or close when the player's own state changes, not the setting.
         backgroundScope.launch {
@@ -400,8 +398,6 @@ internal class MediaServiceHandlerImpl(
                     }
                 }
         }
-        normalizeVolume =
-            runBlocking { dataStoreManager.normalizeVolume.first() == TRUE }
         _nowPlaying.value = player.currentMediaItem
         if (runBlocking { dataStoreManager.saveStateOfPlayback.first() } == TRUE) {
             Logger.d(TAG, "SaveStateOfPlayback TRUE")
@@ -1672,88 +1668,6 @@ internal class MediaServiceHandlerImpl(
         }
     }
 
-    override fun mayBeNormalizeVolume() {
-        runBlocking {
-            normalizeVolume = dataStoreManager.normalizeVolume.first() == TRUE
-        }
-        if (!normalizeVolume) {
-            loudnessEnhancer?.enabled = false
-            loudnessEnhancer?.release()
-            loudnessEnhancer = null
-            volumeNormalizationJob?.cancel()
-            player.volume = 1f
-            return
-        }
-
-        // Always recreate LoudnessEnhancer: CrossfadeExoPlayerAdapter creates a new ExoPlayer per
-        // track, and they share one audio session only when the system handed one out. Otherwise
-        // each has its own, and an old LoudnessEnhancer sits on a released session with no effect.
-        // Skip entirely while casting: a Cast session has no local audio session, and
-        // constructing a LoudnessEnhancer with session id 0 (AUDIO_SESSION_ID_UNSET) throws.
-        if (!_castState.value.isRemote && player.audioSessionId != PlayerConstants.AUDIO_SESSION_ID_UNSET) {
-            try {
-                loudnessEnhancer?.release()
-            } catch (_: Exception) {
-            }
-            try {
-                loudnessEnhancer = LoudnessEnhancer(player.audioSessionId)
-            } catch (e: Exception) {
-                Logger.e(TAG, "mayBeNormalizeVolume: ${e.message}")
-            }
-        }
-
-        player.currentMediaItem?.mediaId?.let { songId ->
-            val videoId =
-                if (songId.contains("Video")) {
-                    songId.removePrefix("Video")
-                } else {
-                    songId
-                }
-            volumeNormalizationJob?.cancel()
-            volumeNormalizationJob =
-                coroutineScope.launch(Dispatchers.Main) {
-                    fun Float?.toMb() = ((this ?: 0f) * 100).toInt()
-                    streamRepository
-                        .getFormatFlow(videoId)
-                        .cancellable()
-                        .distinctUntilChanged()
-                        .collectLatest { format ->
-                            if (format != null) {
-                                val loudnessMb =
-                                    format.loudnessDb.toMb().let {
-                                        if (it !in -2000..2000) {
-                                            0
-                                        } else {
-                                            it
-                                        }
-                                    }
-                                Logger.d(TAG, "Loudness: ${format.loudnessDb} db, $loudnessMb")
-                                try {
-                                    loudnessEnhancer?.setTargetGain(0f.toMb() - loudnessMb)
-                                    loudnessEnhancer?.enabled = true
-                                    Logger.d(
-                                        TAG,
-                                        "mayBeNormalizeVolume: ${loudnessEnhancer?.targetGain}",
-                                    )
-                                } catch (e: Exception) {
-                                    Logger.e(TAG, "mayBeNormalizeVolume: ${e.message}")
-                                }
-                                try {
-                                    secondLoudnessEnhancer?.setTargetGain(0f.toMb() - loudnessMb)
-                                    secondLoudnessEnhancer?.enabled = true
-                                    Logger.d(
-                                        TAG,
-                                        "mayBeNormalizeVolume: ${secondLoudnessEnhancer?.targetGain}",
-                                    )
-                                } catch (e: Exception) {
-                                    Logger.e(TAG, "mayBeNormalizeVolume: ${e.message}")
-                                }
-                            }
-                        }
-                }
-        }
-    }
-
     override fun mayBeSavePlaybackState() {
         if (runBlocking { dataStoreManager.saveStateOfPlayback.first() } == TRUE) {
             runBlocking {
@@ -1815,19 +1729,6 @@ internal class MediaServiceHandlerImpl(
             // Stop and release player
             player.removeListener(this)
 
-            // Release audio effects
-            try {
-                loudnessEnhancer?.enabled = false
-                loudnessEnhancer?.release()
-                loudnessEnhancer = null
-
-                secondLoudnessEnhancer?.enabled = false
-                secondLoudnessEnhancer?.release()
-                secondLoudnessEnhancer = null
-            } catch (e: Exception) {
-                Logger.e("ServiceHandler", "Error releasing audio effects ${e.message}")
-            }
-
             // Send close equalizer intent
             sendCloseEqualizerIntent()
 
@@ -1838,8 +1739,6 @@ internal class MediaServiceHandlerImpl(
             bufferedJob = null
             sleepTimerJob?.cancel()
             sleepTimerJob = null
-            volumeNormalizationJob?.cancel()
-            volumeNormalizationJob = null
             toggleLikeJob?.cancel()
             toggleLikeJob = null
             updateNotificationJob?.cancel()
@@ -1945,7 +1844,6 @@ internal class MediaServiceHandlerImpl(
     ) {
         Logger.d(TAG, "Checking current state before transition ${simpleMediaState.value}")
         Logger.d(TAG, "Smooth Switching Transition Current Position: ${player.currentPosition}")
-        mayBeNormalizeVolume()
         Logger.d(TAG, "REASON onMediaItemTransition: $reason")
         Logger.d(TAG, "Media Item Transition Media Item: ${mediaItem?.metadata?.title}")
         if (mediaItem?.mediaId != _nowPlaying.value?.mediaId) {

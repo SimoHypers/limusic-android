@@ -11,6 +11,7 @@ import com.simohypers.limusic.domain.data.entities.NewFormatEntity
 import com.simohypers.limusic.domain.data.model.browse.album.Track
 import com.simohypers.limusic.domain.data.player.HlsAudioFallbacks
 import com.simohypers.limusic.domain.data.player.LiveStreamRegistry
+import com.simohypers.limusic.domain.data.player.TrackLoudness
 import com.simohypers.limusic.domain.data.player.PlaybackRefusals
 import com.simohypers.limusic.domain.data.player.UnreachableStreams
 import com.simohypers.limusic.domain.extension.isBefore
@@ -48,6 +49,18 @@ internal class StreamRepositoryImpl(
     override fun getNewFormat(videoId: String): Flow<NewFormatEntity?> = flow { emit(localDataSource.getNewFormat(videoId)) }.flowOn(Dispatchers.Main)
 
     override suspend fun getFormatFlow(videoId: String) = localDataSource.getNewFormatAsFlow(videoId)
+
+    override suspend fun getLoudnessFacts(videoId: String): TrackLoudness.Entry? =
+        withContext(Dispatchers.IO) {
+            val format =
+                localDataSource.getNewFormat(videoId)
+                    ?: localDataSource.getNewFormat("${MERGING_DATA_TYPE.VIDEO}$videoId")
+            if (format?.loudnessDb == null && format?.lengthSeconds == null) {
+                null
+            } else {
+                TrackLoudness.Entry(loudnessDb = format.loudnessDb, lengthSeconds = format.lengthSeconds)
+            }
+        }
 
     override fun getExtractSource(
         videoId: String,
@@ -107,6 +120,11 @@ internal class StreamRepositoryImpl(
                         emit(liveHlsUrl)
                         return@onSuccess
                     }
+                    TrackLoudness.record(
+                        videoId,
+                        response.playerConfig?.audioConfig?.loudnessDb?.toFloat(),
+                        response.videoDetails?.lengthSeconds?.toInt(),
+                    )
                     val hlsAudio = response.isHlsAudioFallback
                     HlsAudioFallbacks.record(videoId, hlsAudio)
                     if (hlsAudio) {
