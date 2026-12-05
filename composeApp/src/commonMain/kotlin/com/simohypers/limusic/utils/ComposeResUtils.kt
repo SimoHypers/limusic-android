@@ -3,14 +3,20 @@ package com.simohypers.limusic.utils
 import org.jetbrains.compose.resources.getString
 import limusic.composeapp.generated.resources.Res
 import limusic.composeapp.generated.resources.added_to_queue
+import limusic.composeapp.generated.resources.could_not_load_song_info
 import limusic.composeapp.generated.resources.explicit_content_blocked
 import limusic.composeapp.generated.resources.ltd_guest_added
 import limusic.composeapp.generated.resources.ltd_user_joined
 import limusic.composeapp.generated.resources.ltd_host_controls
 import limusic.composeapp.generated.resources.new_albums
 import limusic.composeapp.generated.resources.new_singles
+import limusic.composeapp.generated.resources.opening_link
+import limusic.composeapp.generated.resources.play_now
 import limusic.composeapp.generated.resources.playback_refused
 import limusic.composeapp.generated.resources.playback_skipped
+import limusic.composeapp.generated.resources.playing_next
+import limusic.composeapp.generated.resources.shared_link_channel
+import limusic.composeapp.generated.resources.shared_link_channel_description
 import limusic.composeapp.generated.resources.time_out_check_internet_connection_or_change_piped_instance_in_settings
 import limusic.composeapp.generated.resources.youtube_write_failed
 import limusic.composeapp.generated.resources.update_notification_channel
@@ -79,6 +85,29 @@ object ComposeResUtils {
                 getString(Res.string.ltd_user_joined, *format)
             }
 
+            StringType.OPENING_LINK -> {
+                getString(Res.string.opening_link)
+            }
+
+            StringType.PLAYING_NEXT -> {
+                getString(Res.string.playing_next)
+            }
+
+            StringType.PLAY_NOW -> {
+                getString(Res.string.play_now)
+            }
+
+            StringType.COULD_NOT_LOAD_SONG_INFO -> {
+                getString(Res.string.could_not_load_song_info)
+            }
+
+            StringType.SHARED_LINK_CHANNEL -> {
+                getString(Res.string.shared_link_channel)
+            }
+
+            StringType.SHARED_LINK_CHANNEL_DESCRIPTION -> {
+                getString(Res.string.shared_link_channel_description)
+            }
         }
 
     enum class StringType {
@@ -96,5 +125,11 @@ object ComposeResUtils {
         ADDED_TO_QUEUE,
         GUEST_ADDED,
         USER_JOINED,
+        OPENING_LINK,
+        PLAYING_NEXT,
+        PLAY_NOW,
+        COULD_NOT_LOAD_SONG_INFO,
+        SHARED_LINK_CHANNEL,
+        SHARED_LINK_CHANNEL_DESCRIPTION,
     }
 }

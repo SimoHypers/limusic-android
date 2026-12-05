@@ -1,5 +1,7 @@
 package com.simohypers.limusic.viewModel
 
+import com.eygraber.uri.Uri
+import com.simohypers.limusic.common.AppVisible
 import com.simohypers.limusic.common.Config.SONG_CLICK
 import com.simohypers.limusic.domain.data.model.browse.album.Track
 import com.simohypers.limusic.domain.manager.DataStoreManager
@@ -30,14 +32,15 @@ import org.jetbrains.compose.resources.getString
 
 /**
  * Handles opened song links process-wide, since SharedViewModel is recreated with MainActivity and
- * links from other apps are handled without it. Outcomes are reported through [notice]. Only call it
- * from the main thread.
+ * links from other apps are handled without it. Every outcome is reported through [notice], or
+ * through [backgroundReporter] while Limusic is off screen. Only call it from the main thread.
  */
 class SharedLinkHandler(
     private val dataStoreManager: DataStoreManager,
     private val songRepository: SongRepository,
     private val streamRepository: StreamRepository,
     private val mediaPlayerHandler: MediaPlayerHandler,
+    private val backgroundReporter: SharedLinkReporter?,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val _pending = MutableStateFlow<PendingSharedLink?>(null)
@@ -51,7 +54,7 @@ class SharedLinkHandler(
     /** A link awaiting the user's choice; shown as a dialog while set. */
     val pending: StateFlow<PendingSharedLink?> = _pending.asStateFlow()
 
-    /** What was last done with a link; shown as a banner while set. */
+    /** What was last done with a link while Limusic was on screen; shown as a banner while set. */
     val notice: StateFlow<SharedLinkNotice?> = _notice.asStateFlow()
 
     /** Clears [notice] only if it's still the current one. */
@@ -114,13 +117,18 @@ class SharedLinkHandler(
         _pending.value = null
     }
 
+    /** Plays [videoId] now, reporting if its song can't be found. */
+    suspend fun playNow(videoId: String) {
+        complete(videoId, DataStoreManager.SHARED_LINK_ACTION_PLAY_NOW, find(videoId))
+    }
+
     /** The banner's Play now. */
     fun playNow(notice: SharedLinkNotice) {
         dismiss(notice)
         val track = notice.track ?: return
         scope.launch {
             play(track)
-            BaseViewModel.reportUserPlay()
+            userPlayed()
         }
     }
 
@@ -131,11 +139,16 @@ class SharedLinkHandler(
     ) {
         if (track == null) return report(SharedLinkNotice(++lastId, videoId, null, action))
         perform(action, track)
-        if (action == DataStoreManager.SHARED_LINK_ACTION_PLAY_NOW) BaseViewModel.reportUserPlay() else report(SharedLinkNotice(++lastId, videoId, track, action))
+        if (action == DataStoreManager.SHARED_LINK_ACTION_PLAY_NOW) userPlayed() else report(SharedLinkNotice(++lastId, videoId, track, action))
     }
 
-    private fun report(notice: SharedLinkNotice) {
-        _notice.value = notice
+    private suspend fun report(notice: SharedLinkNotice) {
+        if (backgroundReporter != null && !AppVisible.state.value) backgroundReporter.report(notice) else _notice.value = notice
+    }
+
+    // Only plays started in Limusic open the player.
+    private fun userPlayed() {
+        if (AppVisible.state.value) BaseViewModel.reportUserPlay()
     }
 
     /** Plays [track] in a "Shared" radio queue so autoplay continues from it. */
@@ -189,6 +202,17 @@ class SharedLinkHandler(
     }
 }
 
+/** The video a YouTube song link (youtube.com/watch?v=…, youtu.be/…) points at; null for any other link. */
+fun songLinkVideoId(link: Uri): String? {
+    val path = link.pathSegments.firstOrNull()
+    return when {
+        path in setOf("playlist", "channel", "c") -> null
+        path == "watch" -> link.getQueryParameter("v")
+        link.host == "youtu.be" -> path
+        else -> null
+    }
+}
+
 /** A link awaiting the dialog. [id] tells apart repeat opens of the same song. */
 data class PendingSharedLink(
     val id: Long,
@@ -217,3 +241,8 @@ data class SharedLinkNotice(
     val track: Track?,
     val action: String,
 )
+
+/** Reports what was done with a link while Limusic is off screen. */
+fun interface SharedLinkReporter {
+    suspend fun report(notice: SharedLinkNotice)
+}
