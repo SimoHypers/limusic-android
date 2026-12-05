@@ -263,7 +263,8 @@ private suspend fun settingsSummary(): String? =
             "quality ${s.quality.first()}",
             "download quality ${s.downloadQuality.first()}",
             "crossfade $crossfade",
-            "normalize ${s.normalizeVolume.onOff().first()}",
+            "normalize ${s.normalizeVolume.onOff().first()}" +
+                if (s.normalizeVolume.first() == DataStoreManager.TRUE) ", ${s.normalizeVolumeLevel.first()}" else "",
             "skip silence ${s.skipSilent.onOff().first()}",
             "equalizer ${s.equalizerEnabled.onOff().first()}",
             "speed ${s.playbackSpeed.first()}",

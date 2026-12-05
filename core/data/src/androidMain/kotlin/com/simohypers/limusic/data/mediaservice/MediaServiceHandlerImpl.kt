@@ -374,9 +374,12 @@ internal class MediaServiceHandlerImpl(
                 }
         }
         backgroundScope.launch {
-            dataStoreManager.normalizeVolume
-                .map { LoudnessNormalization(enabled = it == TRUE) }
-                .distinctUntilChanged()
+            combine(dataStoreManager.normalizeVolume, dataStoreManager.normalizeVolumeLevel) { enabled, level ->
+                LoudnessNormalization(
+                    enabled = enabled == TRUE,
+                    level = normalizationLevel(level),
+                )
+            }.distinctUntilChanged()
                 .collect { player.setLoudnessNormalization(it) }
         }
         // Switching while music plays must hand over at once, or both equalizers run together: the
@@ -2057,3 +2060,11 @@ private fun isAppInForeground(): Boolean {
     ActivityManager.getMyMemoryState(appProcessInfo)
     return appProcessInfo.importance == RunningAppProcessInfo.IMPORTANCE_FOREGROUND
 }
+
+/** Maps the stored level explicitly, so renaming an enum entry can't change what a saved setting means. */
+private fun normalizationLevel(stored: String): LoudnessNormalization.Level =
+    when (stored) {
+        DataStoreManager.NORMALIZE_LEVEL_QUIET -> LoudnessNormalization.Level.QUIET
+        DataStoreManager.NORMALIZE_LEVEL_NORMAL -> LoudnessNormalization.Level.NORMAL
+        else -> LoudnessNormalization.Level.LOUD
+    }

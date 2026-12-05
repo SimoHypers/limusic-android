@@ -218,6 +218,19 @@ internal class DataStoreManagerImpl(
         }
     }
 
+    override val normalizeVolumeLevel: Flow<String> =
+        settingsDataStore.data.map { preferences ->
+            preferences[NORMALIZE_VOLUME_LEVEL] ?: DataStoreManager.NORMALIZE_LEVEL_LOUD
+        }
+
+    override suspend fun setNormalizeVolumeLevel(level: String) {
+        withContext(Dispatchers.IO) {
+            settingsDataStore.edit { settings ->
+                settings[NORMALIZE_VOLUME_LEVEL] = level
+            }
+        }
+    }
+
     override val skipSilent: Flow<String> =
         settingsDataStore.data.map { preferences ->
             preferences[SKIP_SILENT] ?: FALSE
@@ -1281,6 +1294,7 @@ internal class DataStoreManagerImpl(
         val DOWNLOAD_QUALITY = stringPreferencesKey("download_quality")
         val VIDEO_DOWNLOAD_QUALITY = stringPreferencesKey("video_download_quality")
         val NORMALIZE_VOLUME = stringPreferencesKey("normalize_volume")
+        val NORMALIZE_VOLUME_LEVEL = stringPreferencesKey("normalize_volume_level")
         val SKIP_SILENT = stringPreferencesKey("skip_silent")
         val SAVE_STATE_OF_PLAYBACK = stringPreferencesKey("save_state_of_playback")
         val SAVE_RECENT_SONG = stringPreferencesKey("save_recent_song")
