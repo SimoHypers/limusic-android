@@ -543,17 +543,16 @@ fun App(
                             }
                         }
                     }
-                    BusyPill(
-                        Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(bottom = innerPadding.calculateBottomPadding() + 12.dp),
-                    )
-                    UpdateBanner(
+                    Column(
                         Modifier
                             .align(Alignment.BottomCenter)
                             .padding(horizontal = 8.dp)
                             .padding(bottom = innerPadding.calculateBottomPadding() + 8.dp),
-                    )
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        BusyPill()
+                        UpdateBanner()
+                    }
                 }
 
                 if (isShowNowPlaylistScreen && !isTabletLandscape) {

@@ -105,6 +105,7 @@ import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
@@ -975,21 +976,7 @@ internal fun SongMenuHeader(
                 }
             }
         } else {
-            AsyncImage(
-                model =
-                    ImageRequest
-                        .Builder(LocalPlatformContext.current)
-                        .data(thumbnail)
-                        .diskCachePolicy(CachePolicy.ENABLED)
-                        .diskCacheKey(thumbnail)
-                        .crossfade(550)
-                        .build(),
-                placeholder = rememberHolderPainter(),
-                error = rememberHolderPainter(),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.size(52.dp).clip(rounded(10.dp)),
-            )
+            SongCover(thumbnail, 52.dp)
         }
         Spacer(Modifier.width(12.dp))
         if (loading) {
@@ -1034,6 +1021,30 @@ internal fun SongMenuHeader(
             }
         }
     }
+}
+
+@Composable
+internal fun SongCover(
+    url: String?,
+    size: Dp,
+    corner: Dp = 10.dp,
+    modifier: Modifier = Modifier,
+) {
+    AsyncImage(
+        model =
+            ImageRequest
+                .Builder(LocalPlatformContext.current)
+                .data(url)
+                .diskCachePolicy(CachePolicy.ENABLED)
+                .diskCacheKey(url)
+                .crossfade(550)
+                .build(),
+        placeholder = rememberHolderPainter(),
+        error = rememberHolderPainter(),
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = modifier.size(size).clip(rounded(corner)),
+    )
 }
 
 /** "Artist • Album", leaving out whichever is blank. */
