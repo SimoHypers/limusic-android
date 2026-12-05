@@ -120,6 +120,11 @@ abstract class BaseViewModel :
 
         /** A play the user asked for (a tapped song, Play, Shuffle, a radio), for the open-player setting. */
         val userPlays: SharedFlow<Unit> = plays
+
+        /** Reports a user-started play that didn't go through [loadMediaItem], for [userPlays]. */
+        fun reportUserPlay() {
+            plays.tryEmit(Unit)
+        }
     }
 
     /** Runs [block] with the pill above the mini player saying [label]. */

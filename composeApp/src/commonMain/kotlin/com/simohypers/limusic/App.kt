@@ -56,6 +56,8 @@ import com.simohypers.limusic.expect.Orientation
 import com.simohypers.limusic.expect.currentOrientation
 import com.simohypers.limusic.ui.component.LimusicNavigationRail
 import com.simohypers.limusic.ui.component.BusyPill
+import com.simohypers.limusic.ui.component.SharedLinkBanner
+import com.simohypers.limusic.ui.component.SharedLinkPrompt
 import com.simohypers.limusic.ui.component.UpdateBanner
 import com.simohypers.limusic.ui.icon.ArrowForwardIos
 import com.simohypers.limusic.ui.icon.LimusicIcons
@@ -87,6 +89,7 @@ import com.simohypers.limusic.utils.isAppLinkAvailable
 import com.simohypers.limusic.utils.libraryTabOf
 import com.simohypers.limusic.viewModel.ListenTogetherViewModel
 import com.simohypers.limusic.viewModel.SharedViewModel
+import com.simohypers.limusic.viewModel.songLinkVideoId
 import com.simohypers.limusic.viewModel.base.BaseViewModel
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
@@ -110,6 +113,7 @@ fun App(
     val sleepTimerState by viewModel.sleepTimerState.collectAsStateWithLifecycle()
     val nowPlayingData by viewModel.nowPlayingState.collectAsStateWithLifecycle()
     val intent by viewModel.intent.collectAsStateWithLifecycle()
+    val sharedLinkNotice by viewModel.sharedLinkNotice.collectAsStateWithLifecycle()
 
     // Mix for you comes from the signed-in YouTube account, so its tab follows the session — the
     // same condition that used to hide the chip inside Library.
@@ -202,7 +206,7 @@ fun App(
                 when (appPath) {
                     "watch" -> {
                         data.getQueryParameter("v")?.let { videoId ->
-                            viewModel.loadSharedMediaItem(videoId)
+                            viewModel.onSharedSongLink(videoId)
                         }
                     }
 
@@ -328,12 +332,9 @@ fun App(
                     }
 
                     else -> {
-                        when {
-                            path == "watch" -> data.getQueryParameter("v")
-                            data.host == "youtu.be" -> path
-                            else -> null
-                        }?.let { videoId ->
-                            viewModel.loadSharedMediaItem(videoId)
+                        songLinkVideoId(data)?.let { videoId ->
+                            viewModel.setIntent(null)
+                            viewModel.onSharedSongLink(videoId)
                         }
                     }
                 }
@@ -543,17 +544,21 @@ fun App(
                             }
                         }
                     }
-                    BusyPill(
-                        Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(bottom = innerPadding.calculateBottomPadding() + 12.dp),
-                    )
-                    UpdateBanner(
+                    Column(
                         Modifier
                             .align(Alignment.BottomCenter)
                             .padding(horizontal = 8.dp)
                             .padding(bottom = innerPadding.calculateBottomPadding() + 8.dp),
-                    )
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        BusyPill()
+                        UpdateBanner()
+                        SharedLinkBanner(
+                            notice = sharedLinkNotice,
+                            onPlayNow = viewModel::playSharedLinkNow,
+                            onDismiss = viewModel::dismissSharedLinkNotice,
+                        )
+                    }
                 }
 
                 if (isShowNowPlaylistScreen && !isTabletLandscape) {
@@ -563,6 +568,8 @@ fun App(
                         isShowNowPlaylistScreen = false
                     }
                 }
+
+                SharedLinkPrompt()
 
                 // Desktop's quiet update check: on open, then every six hours while the app stays up.
                 LaunchedEffect(Unit) {
