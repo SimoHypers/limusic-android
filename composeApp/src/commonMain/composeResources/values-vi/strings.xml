@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="subscribers">%1$s người đăng ký</string>
+    <string name="view_count">%1$s lượt xem</string>
+    <string name="liked">Đã thích</string>
+    <string name="liked_songs">Bài hát đã thích</string>
+    <string name="liked_songs_by">Bởi %1$s</string>
+    <plurals name="liked_songs_count">
+        <item quantity="one">%1$d song</item>
+        <item quantity="other">%1$d bài hát</item>
+    </plurals>
+    <string name="like">Thích</string>
+    <string name="dislike">Không thích</string>
+    <string name="remove_dislike">Bỏ không thích</string>
+    <string name="download">Tải xuống</string>
+    <string name="downloaded">Đã tải xuống</string>
+    <string name="library_downloads">File tải về</string>
+    <string name="new_playlist">Danh sách phát mới</string>
+    <string name="see_all">Xem tất cả</string>
+    <plurals name="library_followed_count">
+        <item quantity="one">%1$d followed</item>
+        <item quantity="other">%1$d đã theo dõi</item>
+    </plurals>
+    <string name="downloading">Đang tải xuống</string>
+    <string name="show">Xem</string>
+    <string name="na_na">NA:NA</string>
+    <string name="live_badge">TRỰC TIẾP</string>
+    <string name="followed">Đã theo dõi</string>
+    <string name="most_played">Phát nhiều nhất</string>
+    <string name="no_playlists_downloaded">Chưa tải xuống danh sách phát nào</string>
+    <string name="your_playlists">Danh Sách Phát Trên Thiết Bị Của Bạn</string>
+    <string name="no_playlists_added">Chưa thêm danh sách phát nào</string>
+    <string name="recently_added">Mới Thêm Gần Đây</string>
+    <string name="restore_failed">Khôi Phục Thất Bại</string>
+    <string name="restore_success">Khôi Phục Thành Công</string>
+    <string name="search">Tìm kiếm</string>
+    <string name="recent_searches">Tìm kiếm gần đây</string>
+    <string name="songs">Bài hát</string>
+    <string name="albums">Album</string>
+    <string name="playlists">Danh sách phát</string>
+    <string name="artists">Nghệ sĩ</string>
+    <string name="library">Thư viện</string>
+    <string name="home">Trang chủ</string>
+    <string name="popular">Phổ biến</string>
+    <string name="error">Lỗi</string>
+    <string name="retry">Thử lại</string>
+    <string name="removed_download">Đã xóa file</string>
+    <string name="remove">Xóa</string>
+    <string name="remove_download">Xóa file</string>
+    <string name="tap_again_to_remove">Nhấn lần nữa để xóa</string>
+    <string name="failed_downloads">Bản tải xuống bị lỗi</string>
+    <string name="failed_downloads_reason">Thường là do nội dung chỉ dành cho tài khoản Premium, bị chặn tại quốc gia của bạn hoặc đã bị gỡ xuống.</string>
+    <string name="download_nothing_missing">Không có nội dung mới để tải xuống</string>
+    <string name="download_progress_text">%1$d/%2$d bài hát có trên thiết bị này</string>
+</resources>
