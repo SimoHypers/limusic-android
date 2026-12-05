@@ -34,6 +34,7 @@ import com.simohypers.limusic.domain.data.player.GenericMediaItem
 import com.simohypers.limusic.domain.data.player.GenericPlaybackParameters
 import com.simohypers.limusic.domain.data.player.HlsAudioFallbacks
 import com.simohypers.limusic.domain.data.player.LiveStreamRegistry
+import com.simohypers.limusic.domain.data.player.LoudnessNormalization
 import com.simohypers.limusic.domain.data.player.PlayerConstants
 import com.simohypers.limusic.domain.data.player.PlayerError
 import com.simohypers.limusic.domain.extension.isVideo
@@ -44,6 +45,7 @@ import com.simohypers.limusic.domain.repository.StreamRepository
 import com.simohypers.limusic.logger.Logger
 import com.simohypers.limusic.media3.audio.EqualizerAudioProcessor
 import com.simohypers.limusic.media3.audio.EqualizerCurve
+import com.simohypers.limusic.media3.audio.LoudnessNormalizationAudioProcessor
 import com.simohypers.limusic.media3.audio.SleepFadeAudioProcessor
 import com.simohypers.limusic.media3.service.mediasourcefactory.isLiveStreamDetected
 import com.simohypers.limusic.media3.service.mediasourcefactory.refusalReason
@@ -219,6 +221,10 @@ internal class CrossfadeExoPlayerAdapter(
      */
     @Volatile
     private var internalEqualizerCurve: EqualizerCurve = EqualizerCurve.FLAT
+
+    /** Loudness normalization in force, read per buffer by every player's [LoudnessNormalizationAudioProcessor]. */
+    @Volatile
+    private var internalLoudnessNormalization = LoudnessNormalization.OFF
 
     @Volatile
     private var internalRepeatMode = PlayerConstants.REPEAT_MODE_OFF
@@ -595,6 +601,7 @@ internal class CrossfadeExoPlayerAdapter(
      * (see the Audio Focus section) so it survives every player swap (#2155).
      */
     private fun createExoPlayerInstance(cacheKey: String? = null): ExoPlayer {
+        val normalization = LoudnessNormalizationAudioProcessor({ internalLoudnessNormalization })
         val sleepFade = SleepFadeAudioProcessor { internalSleepFadeFactor }
         val equalizer = EqualizerAudioProcessor { internalEqualizerCurve }
 
@@ -612,13 +619,14 @@ internal class CrossfadeExoPlayerAdapter(
                             .setEnableAudioOutputPlaybackParameters(enableAudioTrackPlaybackParams)
                             .setAudioProcessorChain(
                                 DefaultAudioSink.DefaultAudioProcessorChain(
-                                    // Equalizer first, matching the desktop graph, where the ten
-                                    // `equalizer` entries sit ahead of everything else in mpv's `af`
-                                    // list — it decides which stage a boost can clip in, and the
-                                    // preamp that makes room for the boost belongs with it. The
-                                    // sleep fade stays last, because it is the master attenuation and
-                                    // has to survive everything above.
-                                    arrayOf(equalizer, sleepFade),
+                                    // Normalization first: ReplayGain defines its gain as applied
+                                    // at decode, so the equalizer's preamp keeps meaning headroom
+                                    // relative to a normalized track. The equalizer next, matching
+                                    // the desktop graph, where the ten `equalizer` entries sit ahead
+                                    // of everything else in mpv's `af` list. The sleep fade stays
+                                    // last, because it is the master attenuation and has to survive
+                                    // everything above.
+                                    arrayOf(normalization, equalizer, sleepFade),
                                     SilenceSkippingAudioProcessor(
                                         2_000_000,
                                         (20_000 / 2_000_000).toFloat(),
@@ -1558,6 +1566,11 @@ internal class CrossfadeExoPlayerAdapter(
         preampDb: Float,
     ) {
         internalEqualizerCurve = EqualizerCurve(bandsDb, preampDb)
+    }
+
+    /** Sampled per buffer, like [setEqualizer]; not forwarded to cast for the same reason. */
+    override fun setLoudnessNormalization(config: LoudnessNormalization) {
+        internalLoudnessNormalization = config
     }
 
     override var skipSilenceEnabled: Boolean

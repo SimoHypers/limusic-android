@@ -3,6 +3,7 @@ package com.simohypers.limusic.domain.mediaservice.player
 import com.simohypers.limusic.domain.data.player.AudioOutput
 import com.simohypers.limusic.domain.data.player.GenericMediaItem
 import com.simohypers.limusic.domain.data.player.GenericPlaybackParameters
+import com.simohypers.limusic.domain.data.player.LoudnessNormalization
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -208,6 +209,13 @@ interface MediaPlayerInterface {
         bandsDb: List<Float>,
         preampDb: Float,
     ) = Unit
+
+    /**
+     * Loudness normalization, applied inside each player's audio pipeline. It never touches
+     * [volume], the user's level, which the crossfade ramp also drives. Default no-op, like
+     * [setEqualizer].
+     */
+    fun setLoudnessNormalization(config: LoudnessNormalization) = Unit
 
 
     /**
