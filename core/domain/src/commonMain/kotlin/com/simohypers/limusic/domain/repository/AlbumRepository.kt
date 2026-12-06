@@ -57,6 +57,9 @@ interface AlbumRepository {
 
     fun getAlbumData(browseId: String): Flow<Resource<AlbumBrowse>>
 
+    /** The album browse id behind an album's `OLAK5uy_…` playlist; null when it can't be found. */
+    suspend fun albumBrowseIdOf(playlistId: String): String?
+
     fun getAlbumMore(
         browseId: String,
         params: String,
