@@ -271,6 +271,8 @@ private suspend fun settingsSummary(): String? =
             "proxy ${s.usingProxy.onOff().first()}",
             "downloads on Wi-Fi only ${s.downloadWifiOnly.onOff().first()}",
             "download on like ${s.downloadLiked.onOff().first()}",
+            "download albums ${s.downloadAlbums.onOff().first()}",
+            "download playlist songs ${s.downloadPlaylistSongs.onOff().first()}",
             "keep library downloaded ${s.keepLibraryDownloaded.onOff().first()}",
             "player cache $cache",
             "Discord ${s.richPresenceEnabled.onOff().first()}",

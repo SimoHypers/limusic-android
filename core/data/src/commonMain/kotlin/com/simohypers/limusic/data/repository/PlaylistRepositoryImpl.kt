@@ -42,6 +42,12 @@ import com.simohypers.limusic.logger.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import com.simohypers.limusic.domain.data.entities.DownloadState.STATE_DOWNLOADED
+import com.simohypers.limusic.domain.manager.DataStoreManager.Values.TRUE
+import com.simohypers.limusic.domain.mediaservice.handler.DownloadHandler
+import com.simohypers.limusic.domain.repository.SongRepository
+import org.koin.core.component.KoinComponent
+import org.koin.mp.KoinPlatform.getKoin
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -57,7 +63,9 @@ internal class PlaylistRepositoryImpl(
     private val localDataSource: LocalDataSource,
     private val youTube: YouTube,
     private val librarySync: LibrarySync,
-) : PlaylistRepository {
+) : PlaylistRepository, KoinComponent {
+    private val downloadHandler: DownloadHandler by lazy { getKoin().get() }
+    private val songRepository: SongRepository by lazy { getKoin().get() }
     // YouTube's header only calls a playlist collaborative once someone has joined it (and can
     // omit the editable header on owned collaborative playlists), so the phone marks the ones it
     // opened. Only the collaboration, privacy and delete paths write the mark; a load only reads it.
@@ -119,6 +127,15 @@ internal class PlaylistRepositoryImpl(
             val playlist = localDataSource.getPlaylist(playlistId)
             localDataSource.updatePlaylistLiked(likeStatus, playlistId)
             val key = LibrarySync.playlist(playlistId)
+            val downloadPlaylistSongs = dataStoreManager.keepLibraryDownloaded.first() == TRUE || dataStoreManager.downloadPlaylistSongs.first() == TRUE
+            if (likeStatus == 1 && playlist?.liked != true && downloadPlaylistSongs) {
+                localDataSource.updatePlaylistDownloadState(STATE_DOWNLOADED, playlistId)
+                val tracks = playlist?.tracks?.let { songRepository.getSongsByListVideoId(it).firstOrNull() }
+                if (!tracks.isNullOrEmpty()) {
+                    Logger.d("PlaylistRepositoryImpl", "Auto-downloading playlist added to library: $playlistId")
+                    downloadHandler.downloadTracks(tracks)
+                }
+            }
             if (!librarySync.loggedIn()) {
                 librarySync.mark(key, likeStatus == 1)
                 return@withContext true

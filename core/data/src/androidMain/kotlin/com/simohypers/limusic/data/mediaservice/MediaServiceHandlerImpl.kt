@@ -1963,7 +1963,7 @@ internal class MediaServiceHandlerImpl(
                         .initial()
                 }
             }
-        } else if (mediaItem != null) {
+        } else if (mediaItem != null)  {
             // Repeat-one replays the same mediaId without reloading now-playing data: tell Discord the
             // track started over, or its bar keeps the previous play's timeline.
             nowPlayingState.value.songEntity?.let { reportTrack(it, restart = true) }

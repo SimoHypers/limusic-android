@@ -1025,6 +1025,32 @@ internal class DataStoreManagerImpl(
         }
     }
 
+    override val downloadAlbums: Flow<String> =
+        settingsDataStore.data.map { preferences ->
+            preferences[DOWNLOAD_ALBUMS] ?: FALSE
+        }
+
+    override suspend fun setDownloadAlbums(enabled: Boolean) {
+        withContext(Dispatchers.IO) {
+            settingsDataStore.edit { settings ->
+                settings[DOWNLOAD_ALBUMS] = if (enabled) TRUE else FALSE
+            }
+        }
+    }
+
+    override val downloadPlaylistSongs: Flow<String> =
+        settingsDataStore.data.map { preferences ->
+            preferences[DOWNLOAD_PLAYLIST_SONGS] ?: FALSE
+        }
+
+    override suspend fun setDownloadPlaylistSongs(enabled: Boolean) {
+        withContext(Dispatchers.IO) {
+            settingsDataStore.edit { settings ->
+                settings[DOWNLOAD_PLAYLIST_SONGS] = if (enabled) TRUE else FALSE
+            }
+        }
+    }
+
     override val updateBanner: Flow<String> =
         settingsDataStore.data.map { preferences ->
             preferences[UPDATE_BANNER] ?: TRUE
@@ -1298,6 +1324,8 @@ internal class DataStoreManagerImpl(
         val KEEP_LIBRARY_DOWNLOADED = stringPreferencesKey("keep_library_downloaded")
         val DOWNLOAD_WIFI_ONLY = stringPreferencesKey("download_wifi_only")
         val DOWNLOAD_LIKED = stringPreferencesKey("download_liked")
+        val DOWNLOAD_ALBUMS = stringPreferencesKey("download_albums")
+        val DOWNLOAD_PLAYLIST_SONGS = stringPreferencesKey("download_playlist_songs")
         val UPDATE_BANNER = stringPreferencesKey("update_banner")
         val BETA_UPDATES = stringPreferencesKey("beta_updates")
         val UPDATE_NOTIFICATION = stringPreferencesKey("update_notification")

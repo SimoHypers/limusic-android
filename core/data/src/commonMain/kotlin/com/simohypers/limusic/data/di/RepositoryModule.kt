@@ -50,7 +50,7 @@ val repositoryModule =
         single<CommentsRepository> { CommentsRepositoryImpl(get()) }
 
         single<AlbumRepository>(createdAtStart = true) {
-            AlbumRepositoryImpl(get(), get(), get())
+            AlbumRepositoryImpl(get(), get(), get(), get())
         }
 
         single<ArtistRepository>(createdAtStart = true) {
@@ -87,7 +87,7 @@ val repositoryModule =
         }
 
         single<LocalPlaylistRepository>(createdAtStart = true) {
-            LocalPlaylistRepositoryImpl(get(), get())
+            LocalPlaylistRepositoryImpl(get(), get(), get())
         }
 
         single<LyricsCanvasRepository>(createdAtStart = true) {
