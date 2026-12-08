@@ -1,5 +1,6 @@
 package com.simohypers.limusic.ui.screen.other
 
+import com.simohypers.limusic.ui.screen.library.SpotifySourceRow
 import com.simohypers.limusic.ui.theme.rounded
 import androidx.compose.material3.MaterialTheme
 import org.jetbrains.compose.resources.pluralStringResource
@@ -428,6 +429,7 @@ fun PlaylistScreen(
                                         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
                                     )
                                 }
+                                if (data.owned || isYourYouTubePlaylist) SpotifySourceRow(data.id, onUpdated = { viewModel.refresh() })
                                 Spacer(Modifier.height(12.dp))
                             }
                         }

@@ -1,5 +1,6 @@
 package com.simohypers.limusic.ui.screen.library
 
+import com.simohypers.limusic.data.spotify.SpotifyImport
 import com.simohypers.limusic.ui.theme.rounded
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.PaddingValues
@@ -638,6 +639,7 @@ fun LocalPlaylistScreen(
                         }
                     }
                 }
+                SpotifySourceRow(SpotifyImport.localKey(id))
             }
         }
         // The row id stays with a song through a re-sort or a drag, so rows animate to their place.

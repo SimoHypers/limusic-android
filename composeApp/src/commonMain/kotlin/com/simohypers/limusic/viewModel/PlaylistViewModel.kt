@@ -2,6 +2,8 @@
 
 package com.simohypers.limusic.viewModel
 
+import com.simohypers.limusic.data.spotify.SpotifyImport
+import org.koin.core.component.get
 import androidx.lifecycle.viewModelScope
 import com.simohypers.limusic.common.Config
 import com.simohypers.limusic.domain.data.entities.DownloadState.STATE_DOWNLOADED
@@ -920,6 +922,8 @@ class PlaylistViewModel(
             playlistRepository.deleteYourYouTubePlaylist(id).collect {
                 when (it) {
                     is Resource.Success -> {
+                        // Nothing left to update from Spotify.
+                        get<SpotifyImport>().forgetSource(id)
                         makeToast(getString(Res.string.playlist_deleted))
                         onDeleted()
                     }

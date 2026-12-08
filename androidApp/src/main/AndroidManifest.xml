@@ -253,6 +253,12 @@
             </intent-filter>
         </service>
 
+        <!-- A Spotify import's progress while the app is in the background. -->
+        <service
+            android:name="com.simohypers.limusic.service.spotify.SpotifyImportService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
         <receiver
             android:name="com.simohypers.limusic.widget.MediaWidgetReceiver"
             android:exported="true"

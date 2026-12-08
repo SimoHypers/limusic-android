@@ -99,6 +99,7 @@ import com.simohypers.limusic.ui.icon.Sync
 import com.simohypers.limusic.ui.navigation.destination.home.NotificationDestination
 import com.simohypers.limusic.ui.navigation.destination.home.RecentlySongsDestination
 import com.simohypers.limusic.ui.navigation.destination.library.LibrarySearchDestination
+import com.simohypers.limusic.ui.navigation.destination.library.SpotifyImportDestination
 import com.simohypers.limusic.ui.navigation.destination.library.StatsDestination
 import com.simohypers.limusic.viewModel.LibraryViewModel
 import com.simohypers.limusic.viewModel.SharedViewModel
@@ -430,6 +431,10 @@ fun LibraryScreen(
             signedIn = loggedIn,
             onYouTube = onYouTube,
             onDismiss = { showAddSheet = false },
+            onImportSpotify = {
+                showAddSheet = false
+                navController.navigate(SpotifyImportDestination())
+            },
             onCreate = { title, toYouTube, onResult ->
                 sharedViewModel.createPlaylist(title, toYouTube) { created ->
                     onResult(created != null)

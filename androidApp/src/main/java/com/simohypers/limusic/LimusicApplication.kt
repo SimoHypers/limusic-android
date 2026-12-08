@@ -25,6 +25,8 @@ import com.simohypers.limusic.domain.manager.DataStoreManager
 import com.simohypers.limusic.logger.Logger
 import com.simohypers.limusic.di.viewModelModule
 import com.simohypers.limusic.service.backup.AutoBackupScheduler
+import com.simohypers.limusic.service.spotify.SpotifyAutoUpdateWorker
+import com.simohypers.limusic.service.spotify.SpotifyImportService
 import com.simohypers.limusic.widget.followMediaWidget
 import com.simohypers.limusic.utils.NetworkFirstInterceptor
 import kotlinx.coroutines.CoroutineScope
@@ -99,6 +101,10 @@ class LimusicApplication :
         WorkManager.initialize(this, workConfig)
         // After WorkManager: Glance runs each widget session as a work request.
         applicationScope.launch { followMediaWidget(this@LimusicApplication, get(), get()) }
+
+        // Spotify import: its progress notification, and the playlists that follow Spotify.
+        applicationScope.launch { SpotifyImportService.follow(this@LimusicApplication, get()) }
+        SpotifyAutoUpdateWorker.schedule(this)
 
         // Initialize and start AutoBackupScheduler
         autoBackupScheduler = AutoBackupScheduler(this, dataStoreManager)

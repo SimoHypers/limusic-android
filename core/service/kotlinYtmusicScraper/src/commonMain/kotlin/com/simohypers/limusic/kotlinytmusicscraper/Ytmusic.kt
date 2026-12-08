@@ -597,6 +597,39 @@ class Ytmusic {
         )
     }
 
+    /** Many videos in one edit, which YouTube applies whole or not at all. */
+    suspend fun addItemsYouTubePlaylist(
+        playlistId: String,
+        videoIds: List<String>,
+    ) = httpClient.post("browse/edit_playlist") {
+        ytClient(WEB_REMIX, setLogin = true)
+        setBody(
+            EditPlaylistBody(
+                context = WEB_REMIX.toContext(locale, visitorData),
+                playlistId = playlistId.removePrefix("VL"),
+                actions = videoIds.map { EditPlaylistBody.Action(playlistName = null, action = "ACTION_ADD_VIDEO", addedVideoId = it) },
+            ),
+        )
+    }
+
+    /** Moves in one edit, applied in order: (setVideoId, the setVideoId it goes in front of, null for the end). */
+    suspend fun moveItemsYouTubePlaylist(
+        playlistId: String,
+        moves: List<Pair<String, String?>>,
+    ) = httpClient.post("browse/edit_playlist") {
+        ytClient(WEB_REMIX, setLogin = true)
+        setBody(
+            EditPlaylistBody(
+                context = WEB_REMIX.toContext(locale, visitorData),
+                playlistId = playlistId.removePrefix("VL"),
+                actions =
+                    moves.map { (setVideoId, before) ->
+                        EditPlaylistBody.Action(action = "ACTION_MOVE_VIDEO_BEFORE", setVideoId = setVideoId, movedSetVideoIdSuccessor = before)
+                    },
+            ),
+        )
+    }
+
     suspend fun removeItemYouTubePlaylist(
         playlistId: String,
         videoId: String,

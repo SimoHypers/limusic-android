@@ -10,6 +10,7 @@ import androidx.room.useWriterConnection
 import com.simohypers.limusic.domain.data.entities.AlbumEntity
 import com.simohypers.limusic.domain.data.entities.ArtistEntity
 import com.simohypers.limusic.domain.data.entities.ArtistMotionEntity
+import com.simohypers.limusic.domain.data.entities.ImportMatchEntity
 import com.simohypers.limusic.domain.data.entities.AutoEqCurveEntity
 import com.simohypers.limusic.domain.data.entities.AutoEqEntryEntity
 import com.simohypers.limusic.domain.data.entities.AutoEqIndexMetaEntity
@@ -40,9 +41,9 @@ import com.simohypers.limusic.domain.data.entities.YourYouTubePlaylistList
         NotificationEntity::class, TranslatedLyricsEntity::class, PodcastsEntity::class, EpisodeEntity::class,
         YourYouTubePlaylistList::class, ListenEntity::class,
         AutoEqEntryEntity::class, AutoEqIndexMetaEntity::class, AutoEqCurveEntity::class,
-        ArtistMotionEntity::class
+        ArtistMotionEntity::class, ImportMatchEntity::class,
     ],
-    version = 32,
+    version = 33,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 2, to = 3), AutoMigration(
@@ -108,6 +109,8 @@ import com.simohypers.limusic.domain.data.entities.YourYouTubePlaylistList
         AutoMigration(30, 31, spec = AutoMigration30_31::class),
         // 32 adds search_history.at, filled from the old order.
         AutoMigration(31, 32, spec = AutoMigration31_32::class),
+        // 33 adds import_matches (the Spotify import's match cache). One new table and nothing else.
+        AutoMigration(32, 33),
     ],
 )
 @TypeConverters(Converters::class)
