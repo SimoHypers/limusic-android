@@ -1,5 +1,8 @@
 package com.simohypers.limusic.ui.screen.library
 
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.CircleShape
@@ -239,189 +242,100 @@ fun LibraryScreen(
         }
     }
 
-    Crossfade(
-        modifier = Modifier.hazeSource(hazeState),
-        targetState = currentFilter,
-    ) { filter ->
-        when (filter) {
-            LibraryChipType.YOUR_LIBRARY -> {
-                val state = rememberLazyListState()
-                val isScrollingUp by state.isScrollingUp()
-                LaunchedEffect(state) {
-                    snapshotFlow { state.firstVisibleItemIndex }
-                        .collect {
-                            if (it <= 1) {
-                                onScrolling.invoke(true)
-                            } else {
-                                onScrolling.invoke(isScrollingUp)
-                            }
-                        }
-                }
-                // Desktop windows run wide; this tab keeps to the floating capsule player's width
-                // so its cards line up with the capsule instead of stretching edge to edge. Done
-                // as content padding rather than by narrowing the list, so the side gutters stay
-                // part of it and the wheel still scrolls there.
-                BoxWithConstraints(Modifier.fillMaxSize()) {
-                    val layoutDirection = LocalLayoutDirection.current
-                    val innerStart = innerPadding.calculateStartPadding(layoutDirection)
-                    val innerEnd = innerPadding.calculateEndPadding(layoutDirection)
-                    val sideInset =
-                        if (getPlatform() == Platform.Desktop) {
-                            ((maxWidth - innerStart - innerEnd - YOUR_LIBRARY_MAX_WIDTH) / 2).coerceAtLeast(0.dp)
-                        } else {
-                            0.dp
-                        }
-                    LazyColumn(
-                        contentPadding =
-                            innerPadding.copy(
-                                start = innerStart + sideInset,
-                                top = topAppBarHeight,
-                                end = innerEnd + sideInset,
-                            ),
-                        state = state,
-                    ) {
-                        item {
-                            LibraryTilingBox(
-                                navController,
-                                libraryOverview,
-                                signedIn = loggedIn,
-                                onOpenArtists = { viewModel.setCurrentScreen(LibraryChipType.ARTISTS) },
-                            )
-                        }
-                        item {
-                            LibrarySectionHeader(
-                                icon = LimusicIcons.QueueMusic,
-                                title = stringResource(Res.string.playlists),
-                                modifier = Modifier.padding(top = 20.dp),
-                                onMore = { viewModel.setCurrentScreen(LibraryChipType.LOCAL_PLAYLIST) },
-                            )
-                            PlaylistShelf(navController, allPlaylists, loading = playlistsLoading, onNewPlaylist = { showAddSheet = true })
-                        }
-                        item {
-                            RecentlyAddedList(
-                                data = recentlyAdded.data ?: emptyList(),
-                                playingVideoId = nowPlaying,
-                                isLoading = recentlyAdded is LocalResource.Loading,
-                                navController = navController,
-                                selection = selection,
-                            )
-                        }
-                        item {
-                            EndOfPage()
-                        }
+    val initialPageIndex = remember { LibraryChips.indexOfFirst { it.first == currentFilter }.coerceAtLeast(0) }
+    val pagerState = rememberPagerState(
+        initialPage = initialPageIndex,
+        pageCount = { LibraryChips.size },
+    )
+
+    LaunchedEffect(chosenChip) {
+        if (lockedChip == null) {
+            val targetPage = LibraryChips.indexOfFirst { it.first == chosenChip }
+            if (targetPage >= 0 && targetPage != pagerState.currentPage) {
+                pagerState.animateScrollToPage(targetPage)
+            }
+        }
+    }
+
+    LaunchedEffect(pagerState) {
+        if (lockedChip == null) {
+            snapshotFlow { pagerState.settledPage }.collect { page ->
+                if (page in LibraryChips.indices) {
+                    val targetChip = LibraryChips[page].first
+                    if (chosenChip != targetChip) {
+                        viewModel.setCurrentScreen(targetChip)
                     }
                 }
             }
+        }
+    }
 
-            LibraryChipType.LOCAL_PLAYLIST -> {
-                GridLibraryPlaylist(
-                    navController,
-                    innerPadding.copy(top = topAppBarHeight),
-                    if (playlistsLoading) LocalResource.Loading() else LocalResource.Success(allPlaylists),
-                    onScrolling = onScrolling,
-                    emptyText = Res.string.no_playlists_added,
-                    createNewPlaylist = {
-                        showAddSheet = true
-                    },
-                ) {
-                    loadPlaylists(true)
-                }
-            }
+    val currentChipIndex = remember(currentFilter) { LibraryChips.indexOfFirst { it.first == currentFilter } }
+    LaunchedEffect(currentChipIndex) {
+        if (lockedChip == null && currentChipIndex >= 0) {
+            val approxWidth = with(density) { 90.dp.toPx() }
+            val targetScroll = (currentChipIndex * approxWidth - 100f).coerceAtLeast(0f).toInt()
+            chipRowState.animateScrollTo(targetScroll)
+        }
+    }
 
-            LibraryChipType.ALBUMS -> {
-                GridLibraryPlaylist(
-                    navController,
-                    innerPadding.copy(top = topAppBarHeight),
-                    albums,
-                    emptyText = Res.string.no_saved_albums,
-                    onScrolling = onScrolling,
-                ) {
-                    viewModel.getAlbums()
-                }
-            }
-
-            LibraryChipType.ARTISTS -> {
-                LibraryArtistsTab(
-                    navController,
-                    innerPadding.copy(top = topAppBarHeight),
-                    signedIn = loggedIn,
-                    artists = artists,
-                    subscriptions = subscriptions,
-                    onScrolling = onScrolling,
-                    onReload = viewModel::getArtists,
-                )
-            }
-
-            LibraryChipType.SONGS -> {
-                LibrarySongsTab(
-                    navController,
-                    innerPadding.copy(top = topAppBarHeight),
-                    songs = songs,
-                    playingVideoId = nowPlaying,
-                    onPlay = viewModel::playSong,
-                    onLoadMore = viewModel::getMoreSongs,
-                    onScrolling = onScrolling,
-                    onReload = viewModel::getSongs,
-                )
-            }
-
-            LibraryChipType.DOWNLOADED_PLAYLIST -> {
-                val downloadedIds by viewModel.downloadedIds.collectAsStateWithLifecycle()
-                val refusedIds by viewModel.refusedIds.collectAsStateWithLifecycle()
-                val checkingLibrary by sharedViewModel.checkingLibrary.collectAsStateWithLifecycle()
-                // The library pass adds playlists and albums: show them once it is done.
-                LaunchedEffect(checkingLibrary) { if (!checkingLibrary) viewModel.getDownloadedPlaylist() }
-                GridLibraryPlaylist(
-                    navController,
-                    innerPadding.copy(top = topAppBarHeight),
-                    downloadedPlaylist,
-                    emptyText = Res.string.no_playlists_downloaded,
-                    onScrolling = onScrolling,
-                    // Read in here, so a queue tick redraws these rows and not the whole screen.
-                    header = {
-                        val queue by viewModel.downloadQueue.collectAsStateWithLifecycle()
-                        val bytes by viewModel.downloadedBytes.collectAsStateWithLifecycle()
-                        val missing by viewModel.missingDownloads.collectAsStateWithLifecycle()
-                        val keepLibrary by sharedViewModel.keepLibraryDownloaded.collectAsStateWithLifecycle()
-                        DownloadsHeader(
-                            keepLibrary = keepLibrary,
-                            checkingLibrary = checkingLibrary,
-                            onKeepLibrary = sharedViewModel::setKeepLibraryDownloaded,
-                            queue = queue,
-                            songCount = libraryOverview?.downloaded?.count ?: 0,
-                            bytes = bytes,
-                            missing = missing.size,
-                            onPause = viewModel::setDownloadsPaused,
-                            onOpenSongs = {
-                                navController.navigate(LibraryDynamicPlaylistDestination(type = LibraryDynamicPlaylistType.Downloaded.toStringParams()))
-                            },
-                            onRetry = viewModel::retryMissingDownloads,
-                        )
-                    },
-                    subtitleOf = { item ->
-                        val ids = item.trackIds()
-                        val done = remember(ids, downloadedIds) { ids.count { it in downloadedIds } }
-                        // Songs YouTube refused will never come: out of the count.
-                        val total = remember(ids, refusedIds) { ids.count { it !in refusedIds } }
-                        if (done < total) stringResource(Res.string.download_progress_short, done, total) else null
-                    },
-                ) {
-                    viewModel.getDownloadedPlaylist()
-                }
-            }
-
-            LibraryChipType.FAVORITE_PODCAST -> {
-                GridLibraryPlaylist(
-                    navController,
-                    innerPadding.copy(top = topAppBarHeight),
-                    favoritePodcasts,
-                    emptyText = Res.string.no_favorite_podcasts,
-                    onScrolling = onScrolling,
-                ) {
-                    viewModel.getFavoritePodcasts()
-                }
-            }
-
+    if (lockedChip != null) {
+        Box(modifier = Modifier.hazeSource(hazeState)) {
+            RenderLibraryTab(
+                filter = currentFilter,
+                innerPadding = innerPadding,
+                topAppBarHeight = topAppBarHeight,
+                loggedIn = loggedIn,
+                nowPlaying = nowPlaying,
+                allPlaylists = allPlaylists,
+                playlistsLoading = playlistsLoading,
+                albums = albums,
+                artists = artists,
+                subscriptions = subscriptions,
+                songs = songs,
+                downloadedPlaylist = downloadedPlaylist,
+                favoritePodcasts = favoritePodcasts,
+                recentlyAdded = recentlyAdded,
+                libraryOverview = libraryOverview,
+                selection = selection,
+                navController = navController,
+                onScrolling = onScrolling,
+                loadPlaylists = loadPlaylists,
+                showAddSheet = { showAddSheet = true },
+                viewModel = viewModel,
+                sharedViewModel = sharedViewModel,
+            )
+        }
+    } else {
+        HorizontalPager(
+            state = pagerState,
+            key = { page -> LibraryChips[page].first },
+            modifier = Modifier.hazeSource(hazeState),
+        ) { page ->
+            RenderLibraryTab(
+                filter = LibraryChips[page].first,
+                innerPadding = innerPadding,
+                topAppBarHeight = topAppBarHeight,
+                loggedIn = loggedIn,
+                nowPlaying = nowPlaying,
+                allPlaylists = allPlaylists,
+                playlistsLoading = playlistsLoading,
+                albums = albums,
+                artists = artists,
+                subscriptions = subscriptions,
+                songs = songs,
+                downloadedPlaylist = downloadedPlaylist,
+                favoritePodcasts = favoritePodcasts,
+                recentlyAdded = recentlyAdded,
+                libraryOverview = libraryOverview,
+                selection = selection,
+                navController = navController,
+                onScrolling = onScrolling,
+                loadPlaylists = loadPlaylists,
+                showAddSheet = { showAddSheet = true },
+                viewModel = viewModel,
+                sharedViewModel = sharedViewModel,
+            )
         }
     }
     if (showAddSheet) {
@@ -540,6 +454,204 @@ fun LibraryScreen(
  * 48dp icon buttons) + 16 = 822dp — so this must follow if that row changes.
  */
 private val YOUR_LIBRARY_MAX_WIDTH = 842.dp
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun RenderLibraryTab(
+    filter: LibraryChipType,
+    innerPadding: PaddingValues,
+    topAppBarHeight: Dp,
+    loggedIn: Boolean,
+    nowPlaying: String?,
+    allPlaylists: List<PlaylistType>,
+    playlistsLoading: Boolean,
+    albums: LocalResource<List<PlaylistType>>,
+    artists: LocalResource<List<com.simohypers.limusic.domain.data.type.ArtistType>>,
+    subscriptions: LocalResource<List<com.simohypers.limusic.domain.data.type.ArtistType>>,
+    songs: LocalResource<List<com.simohypers.limusic.domain.data.model.browse.album.Track>>,
+    downloadedPlaylist: LocalResource<List<PlaylistType>>,
+    favoritePodcasts: LocalResource<List<PlaylistType>>,
+    recentlyAdded: LocalResource<List<com.simohypers.limusic.domain.data.type.RecentlyType>>,
+    libraryOverview: com.simohypers.limusic.domain.data.model.library.LibraryOverview?,
+    selection: com.simohypers.limusic.ui.component.selection.TrackSelection,
+    navController: NavController,
+    onScrolling: (onTop: Boolean) -> Unit,
+    loadPlaylists: (force: Boolean) -> Unit,
+    showAddSheet: () -> Unit,
+    viewModel: LibraryViewModel,
+    sharedViewModel: SharedViewModel,
+) {
+    when (filter) {
+        LibraryChipType.YOUR_LIBRARY -> {
+            val state = rememberLazyListState()
+            val isScrollingUp by state.isScrollingUp()
+            LaunchedEffect(state) {
+                snapshotFlow { state.firstVisibleItemIndex }
+                    .collect {
+                        if (it <= 1) {
+                            onScrolling.invoke(true)
+                        } else {
+                            onScrolling.invoke(isScrollingUp)
+                        }
+                    }
+            }
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val layoutDirection = LocalLayoutDirection.current
+                val innerStart = innerPadding.calculateStartPadding(layoutDirection)
+                val innerEnd = innerPadding.calculateEndPadding(layoutDirection)
+                val sideInset =
+                    if (getPlatform() == Platform.Desktop) {
+                        ((maxWidth - innerStart - innerEnd - YOUR_LIBRARY_MAX_WIDTH) / 2).coerceAtLeast(0.dp)
+                    } else {
+                        0.dp
+                    }
+                LazyColumn(
+                    contentPadding =
+                        innerPadding.copy(
+                            start = innerStart + sideInset,
+                            top = topAppBarHeight,
+                            end = innerEnd + sideInset,
+                        ),
+                    state = state,
+                ) {
+                    item {
+                        LibraryTilingBox(
+                            navController,
+                            libraryOverview,
+                            signedIn = loggedIn,
+                            onOpenArtists = { viewModel.setCurrentScreen(LibraryChipType.ARTISTS) },
+                        )
+                    }
+                    item {
+                        LibrarySectionHeader(
+                            icon = LimusicIcons.QueueMusic,
+                            title = stringResource(Res.string.playlists),
+                            modifier = Modifier.padding(top = 20.dp),
+                            onMore = { viewModel.setCurrentScreen(LibraryChipType.LOCAL_PLAYLIST) },
+                        )
+                        PlaylistShelf(navController, allPlaylists, loading = playlistsLoading, onNewPlaylist = showAddSheet)
+                    }
+                    item {
+                        RecentlyAddedList(
+                            data = recentlyAdded.data ?: emptyList(),
+                            playingVideoId = nowPlaying.orEmpty(),
+                            isLoading = recentlyAdded is LocalResource.Loading,
+                            navController = navController,
+                            selection = selection,
+                        )
+                    }
+                    item {
+                        EndOfPage()
+                    }
+                }
+            }
+        }
+
+        LibraryChipType.LOCAL_PLAYLIST -> {
+            GridLibraryPlaylist(
+                navController,
+                innerPadding.copy(top = topAppBarHeight),
+                if (playlistsLoading) LocalResource.Loading() else LocalResource.Success(allPlaylists),
+                onScrolling = onScrolling,
+                emptyText = Res.string.no_playlists_added,
+                createNewPlaylist = showAddSheet,
+            ) {
+                loadPlaylists(true)
+            }
+        }
+
+        LibraryChipType.ALBUMS -> {
+            GridLibraryPlaylist(
+                navController,
+                innerPadding.copy(top = topAppBarHeight),
+                albums,
+                emptyText = Res.string.no_saved_albums,
+                onScrolling = onScrolling,
+            ) {
+                viewModel.getAlbums()
+            }
+        }
+
+        LibraryChipType.ARTISTS -> {
+            LibraryArtistsTab(
+                navController,
+                innerPadding.copy(top = topAppBarHeight),
+                signedIn = loggedIn,
+                artists = artists,
+                subscriptions = subscriptions,
+                onScrolling = onScrolling,
+                onReload = viewModel::getArtists,
+            )
+        }
+
+        LibraryChipType.SONGS -> {
+            LibrarySongsTab(
+                navController,
+                innerPadding.copy(top = topAppBarHeight),
+                songs = songs,
+                playingVideoId = nowPlaying,
+                onPlay = viewModel::playSong,
+                onLoadMore = viewModel::getMoreSongs,
+                onScrolling = onScrolling,
+                onReload = viewModel::getSongs,
+            )
+        }
+
+        LibraryChipType.DOWNLOADED_PLAYLIST -> {
+            val downloadedIds by viewModel.downloadedIds.collectAsStateWithLifecycle()
+            val refusedIds by viewModel.refusedIds.collectAsStateWithLifecycle()
+            val checkingLibrary by sharedViewModel.checkingLibrary.collectAsStateWithLifecycle()
+            LaunchedEffect(checkingLibrary) { if (!checkingLibrary) viewModel.getDownloadedPlaylist() }
+            GridLibraryPlaylist(
+                navController,
+                innerPadding.copy(top = topAppBarHeight),
+                downloadedPlaylist,
+                emptyText = Res.string.no_playlists_downloaded,
+                onScrolling = onScrolling,
+                header = {
+                    val queue by viewModel.downloadQueue.collectAsStateWithLifecycle()
+                    val bytes by viewModel.downloadedBytes.collectAsStateWithLifecycle()
+                    val missing by viewModel.missingDownloads.collectAsStateWithLifecycle()
+                    val keepLibrary by sharedViewModel.keepLibraryDownloaded.collectAsStateWithLifecycle()
+                    DownloadsHeader(
+                        keepLibrary = keepLibrary,
+                        checkingLibrary = checkingLibrary,
+                        onKeepLibrary = sharedViewModel::setKeepLibraryDownloaded,
+                        queue = queue,
+                        songCount = libraryOverview?.downloaded?.count ?: 0,
+                        bytes = bytes,
+                        missing = missing.size,
+                        onPause = viewModel::setDownloadsPaused,
+                        onOpenSongs = {
+                            navController.navigate(LibraryDynamicPlaylistDestination(type = LibraryDynamicPlaylistType.Downloaded.toStringParams()))
+                        },
+                        onRetry = viewModel::retryMissingDownloads,
+                    )
+                },
+                subtitleOf = { item ->
+                    val ids = item.trackIds()
+                    val done = remember(ids, downloadedIds) { ids.count { it in downloadedIds } }
+                    val total = remember(ids, refusedIds) { ids.count { it !in refusedIds } }
+                    if (done < total) stringResource(Res.string.download_progress_short, done, total) else null
+                },
+            ) {
+                viewModel.getDownloadedPlaylist()
+            }
+        }
+
+        LibraryChipType.FAVORITE_PODCAST -> {
+            GridLibraryPlaylist(
+                navController,
+                innerPadding.copy(top = topAppBarHeight),
+                favoritePodcasts,
+                emptyText = Res.string.no_favorite_podcasts,
+                onScrolling = onScrolling,
+            ) {
+                viewModel.getFavoritePodcasts()
+            }
+        }
+    }
+}
 
 /**
  * Local first, then the account's: the shelf on All, the Playlists grid and Library search show

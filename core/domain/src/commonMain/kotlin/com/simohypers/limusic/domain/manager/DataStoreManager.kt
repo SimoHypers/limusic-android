@@ -301,6 +301,16 @@ interface DataStoreManager {
 
     suspend fun setDownloadLiked(enabled: Boolean)
 
+    /** Each album added to library while on downloads automatically. Off by default. */
+    val downloadAlbums: Flow<String>
+
+    suspend fun setDownloadAlbums(enabled: Boolean)
+
+    /** Each song added to any playlist while on downloads automatically. Off by default. */
+    val downloadPlaylistSongs: Flow<String>
+
+    suspend fun setDownloadPlaylistSongs(enabled: Boolean)
+
     /** The update banner, and the quiet update check behind it. On by default. */
     val updateBanner: Flow<String>
 

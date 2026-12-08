@@ -13,6 +13,16 @@ import com.simohypers.limusic.domain.utils.Resource
 import com.simohypers.limusic.kotlinytmusicscraper.YouTube
 import com.simohypers.limusic.kotlinytmusicscraper.models.AlbumItem
 import com.simohypers.limusic.logger.Logger
+import com.simohypers.limusic.domain.data.entities.DownloadState
+import com.simohypers.limusic.domain.manager.DataStoreManager
+import com.simohypers.limusic.domain.manager.DataStoreManager.Values.TRUE
+import com.simohypers.limusic.domain.mediaservice.handler.DownloadHandler
+import com.simohypers.limusic.domain.repository.SongRepository
+import com.simohypers.limusic.domain.utils.toSongEntity
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
+import org.koin.core.component.KoinComponent
+import org.koin.mp.KoinPlatform.getKoin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -26,7 +36,11 @@ internal class AlbumRepositoryImpl(
     private val localDataSource: LocalDataSource,
     private val youTube: YouTube,
     private val librarySync: LibrarySync,
-) : AlbumRepository {
+    private val dataStoreManager: DataStoreManager,
+) : AlbumRepository, KoinComponent {
+    private val downloadHandler: DownloadHandler by lazy { getKoin().get() }
+    private val songRepository: SongRepository by lazy { getKoin().get() }
+
     override fun getAllAlbums(limit: Int): Flow<List<AlbumEntity>> =
         flow {
             emit(localDataSource.getAllAlbums(limit))
@@ -64,6 +78,17 @@ internal class AlbumRepositoryImpl(
             val album = localDataSource.getAlbum(albumId)
             localDataSource.updateAlbumLiked(likeStatus, albumId)
             val key = LibrarySync.album(albumId)
+            val downloadAlbums = dataStoreManager.keepLibraryDownloaded.first() == TRUE || dataStoreManager.downloadAlbums.first() == TRUE
+            if (likeStatus == 1 && album?.liked != true && downloadAlbums) {
+                localDataSource.updateAlbumDownloadState(DownloadState.STATE_DOWNLOADED, albumId)
+                val albumData = getAlbumData(albumId).firstOrNull()?.data
+                val tracks = albumData?.tracks?.map { it.toSongEntity() }
+                    ?: album?.tracks?.let { songRepository.getSongsByListVideoId(it).firstOrNull() }
+                if (!tracks.isNullOrEmpty()) {
+                    Logger.d(TAG, "Auto-downloading album added to library: $albumId")
+                    downloadHandler.downloadTracks(tracks)
+                }
+            }
             if (!librarySync.loggedIn()) {
                 librarySync.mark(key, likeStatus == 1)
                 return@withContext true

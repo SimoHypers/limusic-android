@@ -206,6 +206,10 @@ import limusic.composeapp.generated.resources.update_notification_description
 import limusic.composeapp.generated.resources.updates
 import limusic.composeapp.generated.resources.whats_new
 import limusic.composeapp.generated.resources.download_liked_description
+import limusic.composeapp.generated.resources.download_albums
+import limusic.composeapp.generated.resources.download_albums_description
+import limusic.composeapp.generated.resources.download_playlist_songs
+import limusic.composeapp.generated.resources.download_playlist_songs_description
 import limusic.composeapp.generated.resources.download_wifi_only
 import limusic.composeapp.generated.resources.download_location
 import limusic.composeapp.generated.resources.download_location_moving
@@ -472,6 +476,8 @@ fun SettingScreen(
     val audioFilesRemaining by viewModel.audioFilesRemaining.collectAsStateWithLifecycle()
     val audioFilesPicker = folderPickerResult { uri -> uri?.let(viewModel::setAudioFilesFolder) }
     val downloadLiked by viewModel.downloadLiked.collectAsStateWithLifecycle()
+    val downloadAlbums by viewModel.downloadAlbums.collectAsStateWithLifecycle()
+    val downloadPlaylistSongs by viewModel.downloadPlaylistSongs.collectAsStateWithLifecycle()
     val updateBanner by viewModel.updateBanner.collectAsStateWithLifecycle()
     val betaUpdates by viewModel.betaUpdates.collectAsStateWithLifecycle()
     val updateNotification by viewModel.updateNotification.collectAsStateWithLifecycle()
@@ -1503,6 +1509,18 @@ fun SettingScreen(
                                 subtitle = stringResource(Res.string.download_liked_description),
                                 smallSubtitle = true,
                                 switch = (downloadLiked to { viewModel.setDownloadLiked(it) }),
+                            )
+                            SettingItem(
+                                title = stringResource(Res.string.download_albums),
+                                subtitle = stringResource(Res.string.download_albums_description),
+                                smallSubtitle = true,
+                                switch = (downloadAlbums to { viewModel.setDownloadAlbums(it) }),
+                            )
+                            SettingItem(
+                                title = stringResource(Res.string.download_playlist_songs),
+                                subtitle = stringResource(Res.string.download_playlist_songs_description),
+                                smallSubtitle = true,
+                                switch = (downloadPlaylistSongs to { viewModel.setDownloadPlaylistSongs(it) }),
                             )
                         }
                         if (getPlatform() == Platform.Android) {

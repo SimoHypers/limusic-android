@@ -8,6 +8,7 @@ import com.simohypers.limusic.data.io.readLocalImageBytes
 import com.simohypers.limusic.data.extension.getFullDataFromDB
 import com.simohypers.limusic.data.mapping.toTrack
 import com.simohypers.limusic.data.parser.parseSetVideoId
+import com.simohypers.limusic.domain.data.entities.DownloadState
 import com.simohypers.limusic.domain.data.entities.LocalPlaylistEntity
 import com.simohypers.limusic.domain.data.entities.PairSongLocalPlaylist
 import com.simohypers.limusic.domain.data.entities.SetVideoIdEntity
@@ -37,12 +38,21 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 
+import com.simohypers.limusic.domain.manager.DataStoreManager
+import com.simohypers.limusic.domain.manager.DataStoreManager.Values.TRUE
+import com.simohypers.limusic.domain.mediaservice.handler.DownloadHandler
+import kotlinx.coroutines.flow.first
+import org.koin.core.component.KoinComponent
+import org.koin.mp.KoinPlatform.getKoin
+
 private const val TAG = "LocalPlaylistRepositoryImpl"
 
 internal class LocalPlaylistRepositoryImpl(
     private val localDataSource: LocalDataSource,
     private val youTube: YouTube,
-) : LocalPlaylistRepository {
+    private val dataStoreManager: DataStoreManager,
+) : LocalPlaylistRepository, KoinComponent {
+    private val downloadHandler: DownloadHandler by lazy { getKoin().get() }
     override fun getLocalPlaylist(id: Long) =
         wrapDataResource {
             localDataSource.getLocalPlaylist(id)
@@ -291,6 +301,12 @@ internal class LocalPlaylistRepositoryImpl(
                     localPlaylist.tracks?.plus(song.videoId) ?: mutableListOf(song.videoId),
                     id,
                 )
+            }
+            val downloadPlaylistSongs = dataStoreManager.keepLibraryDownloaded.first() == TRUE || dataStoreManager.downloadPlaylistSongs.first() == TRUE
+            if (downloadPlaylistSongs) {
+                localDataSource.updateLocalPlaylistDownloadState(DownloadState.STATE_DOWNLOADED, id)
+                Logger.d(TAG, "Auto-downloading song added to playlist: ${song.videoId}")
+                downloadHandler.downloadTracks(listOf(song))
             }
             // Emit success message
             emit(LocalResource.Success(successMessage))
@@ -566,6 +582,16 @@ internal class LocalPlaylistRepositoryImpl(
                 }.onFailure {
                     emit(LocalResource.Error("FAILED"))
                 }
+            val downloadPlaylistSongs = dataStoreManager.keepLibraryDownloaded.first() == TRUE || dataStoreManager.downloadPlaylistSongs.first() == TRUE
+            if (downloadPlaylistSongs) {
+                val cleanYtId = youtubePlaylistId.verifyYouTubePlaylistId()
+                localDataSource.updatePlaylistDownloadState(DownloadState.STATE_DOWNLOADED, cleanYtId)
+                val song = localDataSource.getSong(videoId)
+                if (song != null) {
+                    Logger.d(TAG, "Auto-downloading song added to YT playlist: $videoId")
+                    downloadHandler.downloadTracks(listOf(song))
+                }
+            }
         }.flowOn(Dispatchers.IO)
 
     override suspend fun insertPairSongLocalPlaylist(pairSongLocalPlaylist: PairSongLocalPlaylist) =
