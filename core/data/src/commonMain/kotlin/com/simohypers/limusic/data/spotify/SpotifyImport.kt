@@ -2,6 +2,7 @@ package com.simohypers.limusic.data.spotify
 
 import com.simohypers.limusic.data.db.datasource.LocalDataSource
 import com.simohypers.limusic.data.mapping.toTrack
+import com.simohypers.limusic.data.repository.playlistCoverKey
 import com.simohypers.limusic.domain.data.entities.ImportMatchEntity
 import com.simohypers.limusic.domain.data.entities.LocalPlaylistEntity
 import com.simohypers.limusic.domain.data.entities.PairSongLocalPlaylist
@@ -33,6 +34,7 @@ import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
+import okio.IOException
 
 // Spotify import: match a Spotify library to YouTube Music and build the playlists. A port of
 // desktop's `src-tauri/src/import.rs`; [SpotifyReader] reads the source, this decides what each
@@ -872,6 +874,15 @@ class SpotifyImport internal constructor(
         beforeYoutube(g, write = true)
         val id = youTube.createPlaylist(p.name, null).getOrElse { throw haltFor(it) }.playlistId
         val added = addAll(g, id, p.songs.map { it.id })
+        // Kept on the phone as well, like an edited cover: the upload below can be refused or skipped.
+        // A failed write must not fail the import: a retry would create the playlist again.
+        p.cover?.let {
+            try {
+                dataStore.putString(playlistCoverKey(id), it)
+            } catch (e: IOException) {
+                Logger.w(TAG, "cover not kept: ${e.message}")
+            }
+        }
         // The Spotify cover is three more requests (the upload), so it waits its turn like any
         // write, and is skipped rather than pushed through a cooldown. Best effort.
         if (p.cover != null && runCatching { beforeYoutube(g, write = true) }.isSuccess) {

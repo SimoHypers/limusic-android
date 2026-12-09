@@ -33,6 +33,7 @@ import com.simohypers.limusic.domain.utils.toListVideoId
 import com.simohypers.limusic.domain.utils.toPlaylistEntity
 import com.simohypers.limusic.domain.utils.toSongEntity
 import com.simohypers.limusic.domain.utils.toTrack
+import com.simohypers.limusic.expect.ui.persistPickedImage
 import com.simohypers.limusic.logger.Logger
 import com.simohypers.limusic.viewModel.PlaylistUIState.Error
 import com.simohypers.limusic.viewModel.PlaylistUIState.Loading
@@ -68,6 +69,8 @@ import limusic.composeapp.generated.resources.collab_disabled
 import limusic.composeapp.generated.resources.collab_left_unlisted
 import limusic.composeapp.generated.resources.collab_refused
 import limusic.composeapp.generated.resources.collab_remove_own_only
+import limusic.composeapp.generated.resources.cover_saved_on_phone_not_sent
+import limusic.composeapp.generated.resources.cover_saved_on_phone_refused
 import limusic.composeapp.generated.resources.download_nothing_missing
 import limusic.composeapp.generated.resources.downloading
 import limusic.composeapp.generated.resources.downloading_n_songs
@@ -788,12 +791,27 @@ class PlaylistViewModel(
     ) {
         val id = uiState.value.data?.id ?: return
         viewModelScope.launch {
-            playlistRepository.editYourYouTubePlaylist(id, title, description, privacy, cover).collect {
+            // Named after the content, as a phone playlist's cover is: Coil caches by url.
+            val coverUri = cover?.let { persistPickedImage(it, "cover_${it.contentHashCode().toUInt()}.jpg") }
+            if (cover != null && coverUri == null) {
+                makeToast(getString(Res.string.error))
+                onResult(false)
+                return@launch
+            }
+            playlistRepository.editYourYouTubePlaylist(id, title, description, privacy, coverUri).collect {
                 when (it) {
                     is Resource.Success -> {
                         mutationRevision++
                         getData(id)
-                        makeToast(getString(Res.string.playlist_saved))
+                        makeToast(
+                            getString(
+                                when (it.data) {
+                                    PlaylistRepository.COVER_REFUSED -> Res.string.cover_saved_on_phone_refused
+                                    PlaylistRepository.COVER_NOT_SENT -> Res.string.cover_saved_on_phone_not_sent
+                                    else -> Res.string.playlist_saved
+                                },
+                            ),
+                        )
                         onResult(true)
                     }
 
