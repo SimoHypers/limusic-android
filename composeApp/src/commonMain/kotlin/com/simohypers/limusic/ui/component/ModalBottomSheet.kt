@@ -2143,7 +2143,7 @@ fun CollectionDownloadSheet(
 /** The ⋮ menus' frame: the card on the menu colour, a handle, then the rows. [content]'s run does an action, then closes. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun MenuSheet(
+internal fun MenuSheet(
     onDismiss: () -> Unit,
     content: @Composable ColumnScope.(run: (() -> Unit) -> Unit) -> Unit,
 ) {

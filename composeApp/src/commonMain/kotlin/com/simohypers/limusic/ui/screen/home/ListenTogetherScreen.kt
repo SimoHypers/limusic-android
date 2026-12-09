@@ -918,7 +918,7 @@ private fun Avatar(
 }
 
 @Composable
-private fun RoundIcon(icon: ImageVector) {
+internal fun RoundIcon(icon: ImageVector) {
     Box(
         Modifier
             .size(40.dp)

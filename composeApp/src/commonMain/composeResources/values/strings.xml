@@ -1218,7 +1218,11 @@
     <string name="spotify_import_link_hint">Spotify playlist or album link</string>
     <string name="spotify_import_continue">Continue</string>
     <string name="spotify_import_data_title">Use your Spotify data</string>
-    <string name="spotify_import_data_desc">Everything, private playlists and Liked Songs included. Ask Spotify for your account data and it arrives by email, usually within a few days. Then pick the zip here. CSV files from Exportify, TuneMyMusic or Soundiiz work too.</string>
+    <string name="spotify_import_data_desc">Everything, private playlists and Liked Songs included.</string>
+    <string name="spotify_import_data_step_request">Ask Spotify for a copy of your account data.</string>
+    <string name="spotify_import_data_step_wait">It arrives by email, usually within a few days.</string>
+    <string name="spotify_import_data_step_pick">Pick the zip here. CSV files from Exportify, TuneMyMusic or Soundiiz work too.</string>
+    <string name="spotify_import_paste">Paste</string>
     <string name="spotify_import_request_data">Request it on Spotify</string>
     <string name="spotify_import_choose_file">Choose file</string>
     <string name="spotify_import_liked_songs">Liked Songs</string>
@@ -1275,6 +1279,8 @@
     <string name="spotify_import_update_none">Already up to date with Spotify</string>
     <string name="spotify_import_keep_updated">Keep up to date with Spotify</string>
     <string name="spotify_import_keep_updated_short">Keep up to date</string>
+    <string name="spotify_import_keep_updated_line">Checks Spotify every few hours</string>
+    <string name="spotify_import_imported_from">Imported from Spotify</string>
     <string name="spotify_import_keep_updated_desc">Limusic checks the Spotify playlist every few hours, and adds, removes and reorders songs to match.</string>
     <string name="spotify_import_notification_channel">Spotify import</string>
     <string name="spotify_import_notification_matching">Finding your songs: %1$d of %2$d</string>

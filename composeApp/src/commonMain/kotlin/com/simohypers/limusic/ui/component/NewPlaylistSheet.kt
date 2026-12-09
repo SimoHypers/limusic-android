@@ -10,14 +10,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -32,13 +34,17 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+import com.simohypers.limusic.ui.icon.ArrowForwardIos
 import com.simohypers.limusic.ui.icon.Cloud
 import com.simohypers.limusic.ui.icon.LimusicIcons
 import com.simohypers.limusic.ui.icon.Smartphone
+import com.simohypers.limusic.ui.icon.Spotify
 import com.simohypers.limusic.ui.theme.typo
 import org.jetbrains.compose.resources.stringResource
 import limusic.composeapp.generated.resources.Res
 import limusic.composeapp.generated.resources.spotify_import_entry
+import limusic.composeapp.generated.resources.spotify_import_entry_desc
 import limusic.composeapp.generated.resources.create
 import limusic.composeapp.generated.resources.new_playlist
 import limusic.composeapp.generated.resources.new_playlist_device_only
@@ -75,7 +81,10 @@ fun NewPlaylistSheet(
             singleLine = true,
             modifier = Modifier.fillMaxWidth().focusRequester(focus),
         )
-        LaunchedEffect(Unit) { focus.requestFocus() }
+        LaunchedEffect(Unit) {
+            delay(350) // let the sheet finish sliding in before the keyboard pushes it up
+            focus.requestFocus()
+        }
         if (canPickYouTube) {
             WhereOption(
                 icon = LimusicIcons.Cloud,
@@ -113,8 +122,18 @@ fun NewPlaylistSheet(
             if (creating) LimusicLoader(Modifier.size(20.dp), color = LocalContentColor.current) else Text(stringResource(Res.string.create))
         }
         if (onImportSpotify != null) {
-            TextButton(onClick = onImportSpotify, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(Res.string.spotify_import_entry))
+            HorizontalDivider(color = colors.disabled.copy(alpha = 0.3f), thickness = 0.5.dp)
+            Row(
+                Modifier.fillMaxWidth().clip(rounded(12.dp)).clickable(onClick = onImportSpotify).padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(LimusicIcons.Spotify, null, tint = colors.content, modifier = Modifier.size(24.dp))
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(Res.string.spotify_import_entry), style = typo().bodyMedium, color = colors.content)
+                    Text(stringResource(Res.string.spotify_import_entry_desc), style = typo().bodySmall, color = colors.subtitle)
+                }
+                Icon(LimusicIcons.ArrowForwardIos, null, tint = colors.subtitle, modifier = Modifier.size(14.dp))
             }
         }
     }

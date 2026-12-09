@@ -472,6 +472,8 @@ fun LocalPlaylistScreen(
                             modifier = Modifier.height(48.dp).pillSurface(rounded(24.dp)).padding(horizontal = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
+                            // Only a playlist imported from a Spotify link draws it.
+                            SpotifySourceButton(SpotifyImport.localKey(id))
                             // YouTube's suggestions, only while synced with YouTube.
                             if (shouldShowSuggestButton) {
                                 IconButton(
@@ -639,7 +641,6 @@ fun LocalPlaylistScreen(
                         }
                     }
                 }
-                SpotifySourceRow(SpotifyImport.localKey(id))
             }
         }
         // The row id stays with a song through a re-sort or a drag, so rows animate to their place.

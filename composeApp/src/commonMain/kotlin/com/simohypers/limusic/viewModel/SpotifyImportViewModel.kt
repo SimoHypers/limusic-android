@@ -70,9 +70,16 @@ class SpotifyImportViewModel(
             readLink = link
         }
 
-    /** A link shared to Limusic: read once, not again on every recomposition. */
+    /**
+     * A link shared to Limusic: read once, not again on every recomposition. It asks for a new
+     * import, so a finished one is put away first; a review in progress is kept.
+     */
     fun openLink(link: String) {
-        if (link != readLink && state.value?.running != true) readLink(link)
+        if (link == readLink) return
+        val s = state.value
+        if (s?.running == true) return
+        if (s != null && s.phase != Phase.REVIEW) import.cancel()
+        readLink(link)
     }
 
     fun readFile(uri: String) =
@@ -130,7 +137,13 @@ class SpotifyImportViewModel(
         return rows.size to rows.joinToString("\n") { "${it.artists} - ${it.title}" }
     }
 
-    val isReview get() = state.value?.phase == Phase.REVIEW
+    // Leaving the screen on a finished or stopped import puts it away, so the next visit starts
+    // fresh instead of reopening "You're all set". A failed one stays for Try again.
+    override fun onCleared() {
+        val s = state.value
+        if (s != null && s.update == null && (s.phase == Phase.DONE || s.phase == Phase.CANCELLED)) import.cancel()
+        super.onCleared()
+    }
 
     companion object {
         private val YOUTUBE_ID = Regex("""(?:[?&]v=|youtu\.be/|/shorts/)([A-Za-z0-9_-]{11})""")

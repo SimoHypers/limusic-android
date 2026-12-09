@@ -127,6 +127,7 @@ data class ListResult(
     val added: Int,
     val missing: Int,
     val removed: Int,
+    val cover: String? = null,
 )
 
 data class Recent(
@@ -809,7 +810,7 @@ class SpotifyImport internal constructor(
                     if (p.url != null) {
                         saveSource(id, Source(p.url, p.keys, auto, account, now()))
                     }
-                    val result = ListResult(p.kind, p.name, id, onPhone, added, p.missing + p.songs.size - added, 0)
+                    val result = ListResult(p.kind, p.name, id, onPhone, added, p.missing + p.songs.size - added, 0, p.cover)
                     withJob(g) { it.results.add(0, result) }
                 } catch (e: Exception) {
                     return halt(g, haltFor(e))
