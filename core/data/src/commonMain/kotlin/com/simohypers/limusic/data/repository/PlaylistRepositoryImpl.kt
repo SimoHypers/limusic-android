@@ -95,7 +95,8 @@ internal class PlaylistRepositoryImpl(
 
     override fun getPlaylist(id: String): Flow<PlaylistEntity?> =
         flow {
-            emit(localDataSource.getPlaylist(id))
+            // The saved copy too: a cover changed offline hasn't been through an online load yet.
+            emit(localDataSource.getPlaylist(id)?.let { p -> localCover(p.id)?.let { p.copy(thumbnails = it.first().url) } ?: p })
         }.flowOn(Dispatchers.IO)
 
     override fun getLikedPlaylists(): Flow<List<PlaylistEntity>> =
