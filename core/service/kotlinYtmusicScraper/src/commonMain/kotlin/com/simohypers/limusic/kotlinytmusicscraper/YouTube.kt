@@ -2137,6 +2137,31 @@ class YouTube {
     }
 
     /**
+     * Add [videoIds] in one edit. YouTube takes the batch whole or refuses it whole; answers each
+     * added video with the setVideoId of its new row.
+     */
+    suspend fun addPlaylistItems(
+        playlistId: String,
+        videoIds: List<String>,
+    ) = runCatching {
+        val body = ytMusic.addItemsYouTubePlaylist(playlistId, videoIds).bodyAsText()
+        check(!body.contains("\"STATUS_FAILED\"")) { "YouTube refused the playlist edit" }
+        Json { ignoreUnknownKeys = true }
+            .decodeFromString<AddItemYouTubePlaylistResponse>(body)
+            .playlistEditResults
+            .map { it.playlistEditVideoAddedResultData.videoId to it.playlistEditVideoAddedResultData.setVideoId }
+    }
+
+    /** Moves in one edit: (setVideoId, the setVideoId it goes in front of, null for the end). */
+    suspend fun movePlaylistItems(
+        playlistId: String,
+        moves: List<Pair<String, String?>>,
+    ) = runCatching {
+        val body = ytMusic.moveItemsYouTubePlaylist(playlistId, moves).bodyAsText()
+        check(!body.contains("\"STATUS_FAILED\"")) { "YouTube refused the playlist edit" }
+    }
+
+    /**
      * Move a playlist item before another item in a YouTube playlist.
      * @param playlistId The YouTube playlist ID
      * @param setVideoId The setVideoId of the item to move

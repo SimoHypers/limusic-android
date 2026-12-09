@@ -10,6 +10,7 @@ import androidx.room.Update
 import com.simohypers.limusic.domain.data.entities.AlbumEntity
 import com.simohypers.limusic.domain.data.entities.ArtistEntity
 import com.simohypers.limusic.domain.data.entities.ArtistMotionEntity
+import com.simohypers.limusic.domain.data.entities.ImportMatchEntity
 import com.simohypers.limusic.domain.data.entities.AutoEqCurveEntity
 import com.simohypers.limusic.domain.data.entities.AutoEqEntryEntity
 import com.simohypers.limusic.domain.data.entities.AutoEqIndexMetaEntity
@@ -1451,4 +1452,12 @@ interface DatabaseDao {
         insertAutoEqEntries(entries)
         upsertAutoEqIndexMeta(meta)
     }
+
+    // Spotify import's match cache
+
+    @Query("SELECT * FROM import_matches WHERE `key` = :key")
+    suspend fun getImportMatch(key: String): ImportMatchEntity?
+
+    @Insert(onConflict = OnConflictStrategy.Companion.REPLACE)
+    suspend fun upsertImportMatch(match: ImportMatchEntity)
 }

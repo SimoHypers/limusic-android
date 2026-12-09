@@ -1,5 +1,6 @@
 package com.simohypers.limusic.data.db.datasource
 
+import com.simohypers.limusic.domain.data.entities.ImportMatchEntity
 import DatabaseDao
 import com.simohypers.limusic.data.db.MusicDatabase
 import com.simohypers.limusic.domain.data.entities.AlbumEntity
@@ -774,6 +775,10 @@ internal class LocalDataSource(
         entries: List<AutoEqEntryEntity>,
         meta: AutoEqIndexMetaEntity,
     ) = databaseDao.replaceAutoEqIndex(entries, meta)
+
+    suspend fun getImportMatch(key: String) = databaseDao.getImportMatch(key)
+
+    suspend fun upsertImportMatch(match: ImportMatchEntity) = databaseDao.upsertImportMatch(match)
 }
 
 /**

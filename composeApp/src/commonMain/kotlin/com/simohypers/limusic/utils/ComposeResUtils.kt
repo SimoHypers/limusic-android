@@ -2,6 +2,10 @@ package com.simohypers.limusic.utils
 
 import org.jetbrains.compose.resources.getString
 import limusic.composeapp.generated.resources.Res
+import limusic.composeapp.generated.resources.spotify_import_notification_channel
+import limusic.composeapp.generated.resources.spotify_import_notification_creating
+import limusic.composeapp.generated.resources.spotify_import_notification_matching
+import limusic.composeapp.generated.resources.spotify_import_stop
 import limusic.composeapp.generated.resources.added_to_queue
 import limusic.composeapp.generated.resources.explicit_content_blocked
 import limusic.composeapp.generated.resources.ltd_guest_added
@@ -62,6 +66,14 @@ object ComposeResUtils {
                 getString(Res.string.update_notification_text)
             }
 
+            StringType.SPOTIFY_IMPORT_CHANNEL -> getString(Res.string.spotify_import_notification_channel)
+
+            StringType.SPOTIFY_IMPORT_MATCHING -> getString(Res.string.spotify_import_notification_matching, *format)
+
+            StringType.SPOTIFY_IMPORT_CREATING -> getString(Res.string.spotify_import_notification_creating)
+
+            StringType.SPOTIFY_IMPORT_STOP -> getString(Res.string.spotify_import_stop)
+
             StringType.UPDATE_NOTIFICATION_CHANNEL -> {
                 getString(Res.string.update_notification_channel)
             }
@@ -97,6 +109,10 @@ object ComposeResUtils {
         NEW_ALBUMS,
         UPDATE_NOTIFICATION_TITLE,
         UPDATE_NOTIFICATION_TEXT,
+        SPOTIFY_IMPORT_CHANNEL,
+        SPOTIFY_IMPORT_MATCHING,
+        SPOTIFY_IMPORT_CREATING,
+        SPOTIFY_IMPORT_STOP,
         UPDATE_NOTIFICATION_CHANNEL,
         YOUTUBE_WRITE_FAILED,
         HOST_CONTROLS_PLAYBACK,

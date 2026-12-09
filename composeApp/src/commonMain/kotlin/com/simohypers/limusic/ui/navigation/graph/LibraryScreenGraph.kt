@@ -13,7 +13,9 @@ import com.simohypers.limusic.domain.manager.DataStoreManager
 import com.simohypers.limusic.ui.navigation.destination.library.LibraryDynamicPlaylistDestination
 import com.simohypers.limusic.ui.navigation.destination.library.LibrarySearchDestination
 import com.simohypers.limusic.ui.navigation.destination.library.LikedSongsDestination
+import com.simohypers.limusic.ui.navigation.destination.library.SpotifyImportDestination
 import com.simohypers.limusic.ui.navigation.destination.library.StatsDestination
+import com.simohypers.limusic.ui.screen.library.SpotifyImportScreen
 import com.simohypers.limusic.ui.screen.library.LibraryDynamicPlaylistScreen
 import com.simohypers.limusic.ui.screen.library.LibraryDynamicPlaylistType
 import com.simohypers.limusic.ui.screen.library.LibrarySearchScreen
@@ -46,6 +48,9 @@ fun NavGraphBuilder.libraryScreenGraph(
             navController = navController,
             type = data.type,
         )
+    }
+    composable<SpotifyImportDestination> { entry ->
+        SpotifyImportScreen(innerPadding = innerPadding, navController = navController, link = entry.toRoute<SpotifyImportDestination>().link)
     }
     composable<StatsDestination> {
         StatsScreen(innerPadding = innerPadding, navController = navController)
