@@ -302,6 +302,7 @@ class SpotifyImport internal constructor(
         var waitingUntil: Long? = null
         var message: String? = null
         val results = ArrayList<ListResult>()
+        val created = HashSet<Int>()
         val recent = ArrayDeque<Recent>()
         var lastEmit = 0L
 
@@ -353,15 +354,14 @@ class SpotifyImport internal constructor(
         g: Long,
         force: Boolean,
     ) {
-        val snap =
-            synchronized(this) {
-                val j = job?.takeIf { it.gen == g } ?: return
-                val t = System.currentTimeMillis()
-                if (!force && t - j.lastEmit < 250) return
-                j.lastEmit = t
-                j.snapshot()
-            }
-        _state.value = snap
+        // Built and published under one lock, so a stale snapshot can't land on top of Stop's.
+        synchronized(this) {
+            val j = job?.takeIf { it.gen == g } ?: return
+            val t = System.currentTimeMillis()
+            if (!force && t - j.lastEmit < 250) return
+            j.lastEmit = t
+            _state.value = j.snapshot()
+        }
     }
 
     private fun setWaiting(
@@ -397,6 +397,18 @@ class SpotifyImport internal constructor(
         h: Halt,
     ) {
         if (h !is Halt.Cancelled) finish(g, Phase.FAILED, h.code())
+    }
+
+    /** A job's coroutine: anything unexpected (a database error) fails the job instead of leaving it holding the slot. */
+    private suspend fun guarded(
+        g: Long,
+        block: suspend () -> Unit,
+    ) {
+        try {
+            block()
+        } catch (e: Exception) {
+            halt(g, haltFor(e))
+        }
     }
 
     // --- staying welcome on YouTube --------------------------------------------------------------
@@ -488,10 +500,9 @@ class SpotifyImport internal constructor(
         rank(src, songs.items.filterIsInstance<SongItem>(), out)
         if (out.all { it.first < CHECK }) {
             beforeYoutube(g, write = false)
-            youTube
-                .search(q, YouTube.SearchFilter.FILTER_VIDEO)
-                .onSuccess { rank(src, it.items.filterIsInstance<SongItem>(), out) }
-                .onFailure { if (pushedBack(it) || it is CancellationException) throw haltFor(it) }
+            // A failed fallback is a failed search: read as "missing", it would be cached for a week.
+            val videos = youTube.search(q, YouTube.SearchFilter.FILTER_VIDEO).getOrElse { throw haltFor(it) }
+            rank(src, videos.items.filterIsInstance<SongItem>(), out)
         }
         return out.sortedByDescending { it.first }.take(6)
     }
@@ -565,13 +576,19 @@ class SpotifyImport internal constructor(
                 gen
             }
         emit(g, true)
-        scope.launch { runMatching(g) }
+        scope.launch { guarded(g) { runMatching(g) } }
     }
 
     /** Start the last import again: the songs found so far come from the cache at once. */
     suspend fun retry() {
+        // Lists the failed go already made are left out, so they aren't made twice.
+        val picked =
+            synchronized(this) {
+                val made = job?.created.orEmpty()
+                lastPicked.filterIndexed { i, _ -> i !in made }
+            }
         cancel()
-        start(synchronized(this) { lastPicked })
+        start(picked)
     }
 
     private suspend fun runMatching(g: Long) {
@@ -592,7 +609,9 @@ class SpotifyImport internal constructor(
                 remember(row.key, a, manual = false)
                 withJob(g) { it.resolve(i, a) }
             } catch (h: Halt) {
-                if (h !is Halt.Failed) return halt(g, h)
+                // Signed out fails every search after it. An update stops too: it would save the
+                // Spotify list as applied and never add that track.
+                if (h !is Halt.Failed || h.why == "signed_out" || withJob(g) { it.updateOf } != null) return halt(g, h)
                 Logger.w(TAG, "search failed: ${h.why}")
                 if (++failures >= 3) return finish(g, Phase.FAILED, h.why)
                 // Not remembered: a failed search is not an answer.
@@ -646,7 +665,7 @@ class SpotifyImport internal constructor(
                 j.gen to Answer(row.tier, song, row.candidates)
             }
         if (song != null) remember(key, answer, manual = true)
-        synchronized(this) { job?.takeIf { it.gen == g }?.snapshot() }?.let { _state.value = it }
+        synchronized(this) { job?.takeIf { it.gen == g }?.let { _state.value = it.snapshot() } }
     }
 
     /** The review picker's own search: songs, paced and budgeted like the import's. */
@@ -731,7 +750,7 @@ class SpotifyImport internal constructor(
                 j.gen
             }
         emit(g, true)
-        scope.launch { runCreate(g, names, onPhone, auto) }
+        scope.launch { guarded(g) { runCreate(g, names, onPhone, auto) } }
     }
 
     private class Plan(
@@ -742,6 +761,10 @@ class SpotifyImport internal constructor(
         val keys: List<String>,
         val songs: List<Pick>,
         val missing: Int,
+        // Its index in the job, and whether its list is complete once this is made (the loop
+        // runs backwards, so the first part is made last).
+        val list: Int,
+        val closes: Boolean,
     )
 
     /**
@@ -787,10 +810,12 @@ class SpotifyImport internal constructor(
                                 name = if (n == 0) name else "$name (${n + 1})",
                                 cover = l.cover,
                                 // A split list can't be updated as one, so it isn't offered.
-                                url = l.url?.takeIf { n == 0 && missing + part.size <= YTM_PLAYLIST_MAX },
+                                url = l.url?.takeIf { n == 0 && missing + songs.size <= YTM_PLAYLIST_MAX },
                                 keys = l.keys,
                                 songs = part,
                                 missing = if (n == 0) missing else 0,
+                                list = i,
+                                closes = n == 0,
                             )
                     }
                 }
@@ -804,6 +829,8 @@ class SpotifyImport internal constructor(
         // Last list first: the library shows the newest playlist on top, so this is what puts
         // them there in Spotify's order. The results go back the right way round.
         for (p in plan.asReversed()) {
+            // Stopped: nothing more is made (on this phone no request is there to notice it).
+            if (!alive(g)) return
             if (p.songs.isNotEmpty()) {
                 try {
                     val (id, added) = makePlaylist(g, p, onPhone)
@@ -816,7 +843,10 @@ class SpotifyImport internal constructor(
                     return halt(g, haltFor(e))
                 }
             }
-            withJob(g) { it.step = it.step.first + 1 to it.step.second }
+            withJob(g) {
+                if (p.closes) it.created += p.list
+                it.step = it.step.first + 1 to it.step.second
+            }
             emit(g, true)
         }
         finish(g, Phase.DONE)
@@ -833,6 +863,7 @@ class SpotifyImport internal constructor(
         if (onPhone) {
             // The song rows go through the batch insert's repair, like the backup import's.
             local.insertSongs(songEntities(p.songs))
+            if (!alive(g)) throw Halt.Cancelled
             val ids = p.songs.map { it.id }
             val id = local.insertLocalPlaylistWithTracks(LocalPlaylistEntity(title = p.name, thumbnail = p.cover, tracks = ids), ids)
             if (id == -1L) throw Halt.Failed("local_write")
@@ -845,7 +876,11 @@ class SpotifyImport internal constructor(
         // write, and is skipped rather than pushed through a cooldown. Best effort.
         if (p.cover != null && runCatching { beforeYoutube(g, write = true) }.isSuccess) {
             SpotifyReader.download(p.cover)?.let { bytes ->
-                youTube.setPlaylistCustomThumbnail(id, bytes).onFailure { Logger.w(TAG, "cover not set: ${it.message}") }
+                youTube.setPlaylistCustomThumbnail(id, bytes).onFailure {
+                    Logger.w(TAG, "cover not set: ${it.message}")
+                    // Pushback still starts the cooldown, so the next playlist waits for it.
+                    if (pushedBack(it)) startCooldown(now())
+                }
             }
         }
         return id to added.size
@@ -872,7 +907,8 @@ class SpotifyImport internal constructor(
                 .onFailure { e ->
                     val status = (e as? ResponseException)?.response?.status?.value
                     when {
-                        e is CancellationException || pushedBack(e) || status == 401 -> throw haltFor(e)
+                        // A server error isn't a refused track: halving would only spend writes on it.
+                        e is CancellationException || pushedBack(e) || status == 401 || (status ?: 0) >= 500 -> throw haltFor(e)
                         piece.size == 1 -> Logger.w(TAG, "YouTube won't take ${piece[0]}: ${e.message}")
                         else -> {
                             todo.addFirst(piece.subList(piece.size / 2, piece.size))
@@ -910,6 +946,12 @@ class SpotifyImport internal constructor(
         src: Source,
     ) = editSources { it[canonical(playlistId)] = src }
 
+    /** Change the record as it is when the lock is held: nothing newer is lost, a forgotten one stays forgotten. */
+    private suspend fun editSource(
+        playlistId: String,
+        f: (Source) -> Source,
+    ) = editSources { all -> all[canonical(playlistId)]?.let { all[canonical(playlistId)] = f(it) } }
+
     /** The playlist was deleted: nothing left to update. */
     suspend fun forgetSource(playlistId: String) {
         if (source(playlistId) != null) editSources { it.remove(canonical(playlistId)) }
@@ -926,9 +968,9 @@ class SpotifyImport internal constructor(
         playlistId: String,
         on: Boolean,
     ) {
-        val src = source(playlistId) ?: throw SpotifyError("gone")
-        val account = if (on && !isLocal(playlistId)) account() else src.account
-        saveSource(playlistId, src.copy(auto = on, account = account))
+        if (source(playlistId) == null) throw SpotifyError("gone")
+        val account = if (on && !isLocal(playlistId)) account() else null
+        editSource(playlistId) { it.copy(auto = on, account = account ?: it.account) }
     }
 
     /**
@@ -978,7 +1020,7 @@ class SpotifyImport internal constructor(
         val list = readSource(src)
         val g = beginUpdate(playlistId, list, auto = false) ?: throw SpotifyError("busy")
         emit(g, true)
-        scope.launch { runMatching(g) }
+        scope.launch { guarded(g) { runMatching(g) } }
     }
 
     /**
@@ -1052,8 +1094,8 @@ class SpotifyImport internal constructor(
             val added =
                 localRowId(playlistId)?.let { applyLocal(it, current, add, remove, order) }
                     ?: applyAccount(g, canonical(playlistId), current, add, remove, order)
-            // Read again rather than `old`: the user may have flipped `auto` while this ran.
-            source(playlistId)?.let { saveSource(playlistId, it.copy(keys = newKeys)) }
+            // Not `old`: the user may have flipped `auto` while this ran.
+            editSource(playlistId) { it.copy(keys = newKeys) }
             val result = ListResult(ListKind.PLAYLIST, name, playlistId, isLocal(playlistId), added, missing, remove.size)
             withJob(g) { it.results += result }
             finish(g, Phase.DONE)
@@ -1156,7 +1198,7 @@ class SpotifyImport internal constructor(
             } else if (!loggedIn() || account() != src.account) {
                 continue
             }
-            saveSource(id, src.copy(checked = now()))
+            editSource(id) { it.copy(checked = now()) }
             val list =
                 try {
                     readSource(src)
