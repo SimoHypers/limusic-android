@@ -125,6 +125,8 @@
     <string name="edit_playlist">Edit playlist</string>
     <string name="save_to_playlist">Save to playlist</string>
     <string name="playlist_saved">Playlist saved</string>
+    <string name="cover_saved_on_phone_refused">Cover saved on this phone. YouTube Music only takes custom covers from accounts with a verified phone number.</string>
+    <string name="cover_saved_on_phone_not_sent">Cover saved on this phone, but it couldn\'t be sent to YouTube Music.</string>
     <string name="playlist_deleted">Playlist deleted</string>
     <string name="delete_playlist_confirm">Delete this playlist?</string>
     <string name="delete_playlist_desc_local">“%1$s” will be deleted from this device. This can’t be undone.</string>

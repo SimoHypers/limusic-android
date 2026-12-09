@@ -2,6 +2,7 @@ package com.simohypers.limusic.data.spotify
 
 import com.simohypers.limusic.data.db.datasource.LocalDataSource
 import com.simohypers.limusic.data.mapping.toTrack
+import com.simohypers.limusic.data.repository.playlistCoverKey
 import com.simohypers.limusic.domain.data.entities.ImportMatchEntity
 import com.simohypers.limusic.domain.data.entities.LocalPlaylistEntity
 import com.simohypers.limusic.domain.data.entities.PairSongLocalPlaylist
@@ -872,6 +873,8 @@ class SpotifyImport internal constructor(
         beforeYoutube(g, write = true)
         val id = youTube.createPlaylist(p.name, null).getOrElse { throw haltFor(it) }.playlistId
         val added = addAll(g, id, p.songs.map { it.id })
+        // Kept on the phone as well, like an edited cover: the upload below can be refused or skipped.
+        p.cover?.let { dataStore.putString(playlistCoverKey(id), it) }
         // The Spotify cover is three more requests (the upload), so it waits its turn like any
         // write, and is skipped rather than pushed through a cooldown. Best effort.
         if (p.cover != null && runCatching { beforeYoutube(g, write = true) }.isSuccess) {
