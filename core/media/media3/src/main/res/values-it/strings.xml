@@ -45,4 +45,16 @@
     <string name="widget_pause">Pausa</string>
     <string name="widget_next">Successivo</string>
     <string name="widget_previous">Precedente</string>
+    <string name="downloads_paused_title">Download in pausa</string>
+    <string name="download_failed_song">Impossibile scaricare %1$s</string>
+    <plurals name="downloads_failed_more">
+        <item quantity="one">e %d altro</item>
+        <item quantity="other">e altri %d</item>
+    </plurals>
+    <string name="download_error_youtube">YouTube ha risposto: %1$s</string>
+    <string name="download_error_network">La connessione è caduta</string>
+    <string name="download_error_no_stream">YouTube non ha fornito uno stream per questo brano</string>
+    <string name="download_error_http">Il server ha risposto %1$d</string>
+    <string name="download_error_storage">Spazio di archiviazione del telefono esaurito</string>
+    <string name="download_error_unknown">Errore sconosciuto</string>
 </resources>
