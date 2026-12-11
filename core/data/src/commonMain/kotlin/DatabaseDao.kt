@@ -481,6 +481,13 @@ interface DatabaseDao {
     suspend fun keptVideoIds(): List<String>
 
     @Query(
+        "SELECT thumbnails FROM album WHERE downloadState = 3 AND thumbnails LIKE 'http%' " +
+            "UNION SELECT thumbnails FROM playlist WHERE downloadState = 3 AND thumbnails LIKE 'http%' " +
+            "UNION SELECT thumbnail FROM local_playlist WHERE downloadState = 3 AND thumbnail LIKE 'http%'",
+    )
+    suspend fun keptCollectionCovers(): List<String>
+
+    @Query(
         "SELECT COUNT(CASE WHEN downloadState = 3 THEN 1 END) AS downloaded, " +
             "COUNT(CASE WHEN downloadState IN (1, 2) THEN 1 END) AS active FROM song WHERE videoId IN (:videoIds)",
     )
