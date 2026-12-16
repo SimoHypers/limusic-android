@@ -1299,4 +1299,16 @@
     <string name="spotify_import_error_not_found">Couldn't find that on YouTube Music.</string>
     <string name="spotify_import_error_signed_out">Your YouTube Music sign-in expired. Sign in again and try again.</string>
     <string name="spotify_import_error_cooldown">YouTube Music asked Limusic to slow down, so imports are paused until %1$s. Everything found so far is saved.</string>
+    <!-- Lyric translation -->
+    <string name="translation_title">Lyric translation</string>
+    <string name="translation_target">Translate into</string>
+    <string name="translation_google_key">Google Cloud Translation API key (optional)</string>
+    <string name="translation_deepl_key">DeepL API key</string>
+    <string name="translation_openai_url">OpenAI-compatible API base URL (https)</string>
+    <string name="translation_openai_model">Model name</string>
+    <string name="translation_openai_key">OpenAI-compatible API key</string>
+    <string name="translation_key_saved">Key saved. Type to replace it</string>
+    <string name="translation_save">Save</string>
+    <string name="translation_remove">Remove</string>
+    <string name="translation_privacy">Online providers receive the lyric lines you translate. Google works without a key through an unofficial endpoint that may be rate limited or stop working. API keys are kept in the app settings, which settings backups include.</string>
 </resources>

@@ -29,3 +29,16 @@ sentry.properties
 /androidApp/cache/
 /lastfm/build/
 /lastfm-empty/build/
+
+# Signing keys and credentials
+*.jks
+*.keystore
+key.properties
+
+# Environment secrets
+.env
+.env.*
+!.env.example
+
+# Build outputs
+**/build/
