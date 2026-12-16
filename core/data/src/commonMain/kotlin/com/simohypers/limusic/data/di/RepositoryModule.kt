@@ -9,6 +9,7 @@ import com.simohypers.limusic.data.repository.AlbumRepositoryImpl
 import com.simohypers.limusic.data.repository.ArtistRepositoryImpl
 import com.simohypers.limusic.data.repository.AutoEqRepositoryImpl
 import com.simohypers.limusic.data.lyrics.LyricsRomanizerRepositoryImpl
+import com.simohypers.limusic.data.lyrics.LyricsTranslationRepositoryImpl
 import com.simohypers.limusic.data.repository.CommentsRepositoryImpl
 import com.simohypers.limusic.data.repository.CommonRepositoryImpl
 import com.simohypers.limusic.data.repository.HomeRepositoryImpl
@@ -26,6 +27,7 @@ import com.simohypers.limusic.domain.repository.AlbumRepository
 import com.simohypers.limusic.domain.repository.ArtistRepository
 import com.simohypers.limusic.domain.repository.AutoEqRepository
 import com.simohypers.limusic.domain.repository.LyricsRomanizerRepository
+import com.simohypers.limusic.domain.repository.LyricsTranslationRepository
 import com.simohypers.limusic.domain.repository.CommentsRepository
 import com.simohypers.limusic.domain.repository.CommonRepository
 import com.simohypers.limusic.domain.repository.HomeRepository
@@ -75,6 +77,7 @@ val repositoryModule =
         // startup — so this must NOT be createdAtStart, or every launch pays for a feature most
         // listeners leave off. The path is where Android keeps the downloaded ipadic pack (the
         // APK no longer bundles it); Desktop and iOS ignore it.
+        single<LyricsTranslationRepository> { LyricsTranslationRepositoryImpl(get(), get()) }
         single<LyricsRomanizerRepository> {
             LyricsRomanizerRepositoryImpl("${fileDir()}/kuromoji-ipadic", get())
         }

@@ -35,6 +35,7 @@ import com.simohypers.limusic.domain.data.model.browse.album.Track
 import com.simohypers.limusic.domain.data.model.canvas.CanvasResult
 import com.simohypers.limusic.domain.data.model.intent.GenericIntent
 import com.simohypers.limusic.domain.data.model.metadata.Lyrics
+import com.simohypers.limusic.ui.screen.player.content.stripRichSyncTimestamps
 import com.simohypers.limusic.domain.data.model.streams.TimeLine
 import com.simohypers.limusic.domain.data.player.GenericCastState
 import com.simohypers.limusic.domain.data.player.LiveStreamRegistry
@@ -56,6 +57,7 @@ import com.simohypers.limusic.domain.repository.AlbumRepository
 import com.simohypers.limusic.domain.repository.CacheRepository
 import com.simohypers.limusic.domain.repository.LocalPlaylistRepository
 import com.simohypers.limusic.domain.repository.LyricsCanvasRepository
+import com.simohypers.limusic.domain.repository.LyricsTranslationRepository
 import com.simohypers.limusic.domain.repository.PlaylistRepository
 import com.simohypers.limusic.domain.repository.SongRepository
 import com.simohypers.limusic.domain.repository.StreamRepository
@@ -747,11 +749,14 @@ class SharedViewModel(
             return
         }
         val lyrics = entity.toLyrics()
+        val shown = lyrics.copy(lines = lyrics.lines?.map { l -> l.copy(words = decodeHtmlEntities(l.words)) })
         _nowPlayingScreenData.update {
             it.copy(
                 lyricsData =
                     NowPlayingScreenData.LyricsData(
-                        lyrics = lyrics.copy(lines = lyrics.lines?.map { l -> l.copy(words = decodeHtmlEntities(l.words)) }),
+                        lyrics = shown,
+                        // The same lyrics again (a refresh behind a cached one) keep their translation.
+                        translatedLyrics = it.lyricsData?.takeIf { old -> old.lyrics == shown }?.translatedLyrics,
                         lyricsProvider = LyricsSource.fromId(entity.provider),
                         offsetMs = entity.offsetMs,
                         pinned = entity.pinned,
@@ -760,6 +765,89 @@ class SharedViewModel(
                         revision = entity.revision,
                     ),
             )
+        }
+    }
+
+    // --- Lyric translation -----------------------------------------------------------------
+    // An overlay on the lyrics on screen: one string per line index, put into
+    // `LyricsData.translatedLyrics`, which the lyrics view draws inside each line, so a translation
+    // takes its line's timing and highlight. The lyrics, their timings and their cache are never
+    // written to.
+
+    private val lyricsTranslation: LyricsTranslationRepository by inject()
+
+    /** The translate chip in the lyrics: off until it is turned on, so no lyrics are sent unasked. */
+    val lyricsTranslated: Flow<Boolean> get() = lyricsTranslation.enabled
+
+    private val _lyricsTranslating = MutableStateFlow(false)
+    val lyricsTranslating: StateFlow<Boolean> = _lyricsTranslating.asStateFlow()
+
+    /** The code of a failed translation; null when it worked or none is running. */
+    private val _lyricsTranslateError = MutableStateFlow<String?>(null)
+    val lyricsTranslateError: StateFlow<String?> = _lyricsTranslateError.asStateFlow()
+
+    fun setLyricsTranslated(on: Boolean) {
+        viewModelScope.launch { lyricsTranslation.setEnabled(on) }
+    }
+
+    init {
+        // Whenever the chip, the translation settings or the lyrics on screen change. A newer one
+        // cancels the older, so a late answer never lands on another song's lyrics.
+        viewModelScope.launch {
+            combine(
+                lyricsTranslation.enabled,
+                lyricsTranslation.settings,
+                _nowPlayingScreenData.map { it.lyricsData?.lyrics }.distinctUntilChanged(),
+            ) { on, settings, lyrics -> Triple(on, settings, lyrics) }
+                .distinctUntilChanged()
+                .collectLatest { (on, _, lyrics) -> translateShown(on, lyrics) }
+        }
+    }
+
+    private suspend fun translateShown(
+        on: Boolean,
+        lyrics: Lyrics?,
+    ) {
+        _lyricsTranslateError.value = null
+        val videoId = _nowPlayingState.value?.songEntity?.videoId
+        val lines = lyrics?.lines.orEmpty()
+        if (!on || lyrics == null || videoId == null || lines.isEmpty()) {
+            _lyricsTranslating.value = false
+            setTranslated(lyrics, null)
+            return
+        }
+        val texts = lines.map { if (lyrics.syncType == "RICH_SYNCED") it.words.stripRichSyncTimestamps() else it.words }
+        _lyricsTranslating.value = true
+        try {
+            val outcome = lyricsTranslation.translate(videoId, texts) { partial -> setTranslated(lyrics, partial) }
+            setTranslated(lyrics, outcome.lines)
+            _lyricsTranslateError.value = outcome.error
+        } finally {
+            _lyricsTranslating.value = false
+        }
+    }
+
+    /** Puts [translated] under [lyrics]' lines, if those are still the lyrics on screen. */
+    private fun setTranslated(
+        lyrics: Lyrics?,
+        translated: List<String?>?,
+    ) {
+        _nowPlayingScreenData.update { data ->
+            val shown = data.lyricsData ?: return@update data
+            if (lyrics == null || shown.lyrics != lyrics) return@update data
+            val source = shown.lyricsProvider
+            val value =
+                if (translated == null || source == null || translated.none { !it.isNullOrBlank() }) {
+                    null
+                } else {
+                    // The lyrics' own lines with the translation as their text: the same timings.
+                    val overlay =
+                        lyrics.lines.orEmpty().mapIndexed { i, line ->
+                            line.copy(words = translated.getOrNull(i).orEmpty(), syllables = null, agent = null, background = null)
+                        }
+                    Pair(lyrics.copy(lines = overlay), source)
+                }
+            data.copy(lyricsData = shown.copy(translatedLyrics = value))
         }
     }
 
