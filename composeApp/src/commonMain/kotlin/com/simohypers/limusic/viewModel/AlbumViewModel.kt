@@ -72,6 +72,13 @@ class AlbumViewModel(
         viewModelScope.launch {
             // Loading again, so a retry after an error reads as a new request until it lands.
             _uiState.update { it.copy(browseId = browseId, loadState = LocalPlaylistState.PlaylistLoadState.Loading) }
+            // Album links carry the album's playlist id, which album browse rejects.
+            if (browseId.startsWith("OLAK5uy_")) {
+                albumRepository.albumBrowseIdOf(browseId)?.let {
+                    updateBrowseId(it)
+                    return@launch
+                }
+            }
             albumRepository.getAlbumData(browseId).collectLatest { res ->
                 when (res) {
                     is Resource.Success -> {
