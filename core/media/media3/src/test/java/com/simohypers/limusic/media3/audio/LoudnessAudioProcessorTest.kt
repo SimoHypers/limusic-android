@@ -3,11 +3,9 @@ package com.simohypers.limusic.media3.audio
 import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import kotlin.math.abs
 
 class LoudnessAudioProcessorTest {
     private fun run(
@@ -26,12 +24,15 @@ class LoudnessAudioProcessorTest {
     }
 
     @Test
-    fun gainFollowsLoudnessAndCapsTheLift() {
+    fun gainBringsLoudSongsDownToTheTargetAndNeverLifts() {
         assertEquals(1f, loudnessGain(null), 0f)
         assertEquals(1f, loudnessGain(25f), 0f)
-        assertEquals(0.5012f, loudnessGain(6f), 0.001f)
-        assertEquals(1.4125f, loudnessGain(-3f), 0.001f)
-        assertEquals(1.9953f, loudnessGain(-12f), 0.001f)
+        // loudnessDb 0 is a -7 LUFS master: 7 dB down to -14 LUFS.
+        assertEquals(0.4467f, loudnessGain(0f), 0.001f)
+        assertEquals(0.2239f, loudnessGain(6f), 0.001f)
+        // Already at the target, or quieter: left alone.
+        assertEquals(1f, loudnessGain(-7f), 0f)
+        assertEquals(1f, loudnessGain(-12f), 0f)
     }
 
     @Test
@@ -41,16 +42,7 @@ class LoudnessAudioProcessorTest {
     }
 
     @Test
-    fun liftNeverClipsAndLeavesQuietSamplesAlone() {
-        assertEquals(listOf<Short>(2000, -2000), run(2f, shortArrayOf(1000, -1000)).toList())
-        val loud = ShortArray(4_000) { (if (it % 2 == 0) 30_000 else -30_000).toShort() }
-        val out = run(2f, loud)
-        assertTrue(out.all { abs(it.toInt()) <= Short.MAX_VALUE })
-        // Held near full scale rather than clipped flat at 60000 or squashed far below it.
-        assertTrue(out.all { abs(it.toInt()) > 32_000 })
-        // Both channels of a frame take the reduction its loudest one needs.
-        val (left, right) = run(2f, shortArrayOf(10000, 30000))
-        assertEquals(10922f, left.toFloat(), 2f)
-        assertEquals(32767f, right.toFloat(), 2f)
+    fun aGainAboveOneIsIgnored() {
+        assertEquals(listOf<Short>(30000, -30000), run(2f, shortArrayOf(30000, -30000)).toList())
     }
 }
