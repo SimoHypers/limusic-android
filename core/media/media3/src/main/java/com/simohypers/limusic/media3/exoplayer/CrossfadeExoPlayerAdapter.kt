@@ -715,7 +715,7 @@ internal class CrossfadeExoPlayerAdapter(
         // one appended after it, whose gain takes over where the output reaches it.
         val playingId = AtomicReference<String?>()
         val nextId = AtomicReference<String?>()
-        val loudness = LoudnessAudioProcessor { if (normalizeEnabled) playingId.get()?.let(loudnessGains::get) ?: 1f else 1f }
+        val loudness = LoudnessAudioProcessor(playingId::get) { id -> if (normalizeEnabled) id?.let(loudnessGains::get) ?: 1f else 1f }
 
         val perPlayerRenderers =
             object : DefaultRenderersFactory(context) {

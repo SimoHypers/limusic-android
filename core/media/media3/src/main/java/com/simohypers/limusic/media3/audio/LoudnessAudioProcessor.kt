@@ -35,17 +35,34 @@ fun loudnessGain(loudnessDb: Float?): Float {
  * LoudnessEnhancer sat on the audio session every player shares, so the incoming song's gain hit
  * the outgoing one, and rebuilding it per song played a moment unstabilized (#79, #95).
  *
- * [gain] is linear, never above 1, and read fresh on every buffer, so the setting and a late
- * loudness value apply mid-song. PCM 16-bit only, like the other processors in the chain.
+ * [gainFor] gives the linear gain, never above 1, for the song [song] says the output is on. Both
+ * are read fresh on every buffer, so the setting and a late loudness value apply mid-song, ramped
+ * over [RAMP_MS] so the step does not click. A new song, or a flush, takes its gain at once: at a
+ * gapless join or a seek a ramp would play the start at the wrong level. PCM 16-bit only, like the
+ * other processors in the chain.
  */
 @UnstableApi
 class LoudnessAudioProcessor(
-    private val gain: () -> Float,
+    private val song: () -> String?,
+    private val gainFor: (song: String?) -> Float,
 ) : BaseAudioProcessor() {
+    private var channelCount = 0
+    private var rampFrames = 1
+
+    /** Whether [appliedSong] and [gain] hold anything yet; false after a flush. */
+    private var started = false
+    private var appliedSong: String? = null
+    private var gain = 1f
+    private var targetGain = 1f
+    private var gainStep = 0f
+    private var rampFramesLeft = 0
+
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT) {
             return AudioProcessor.AudioFormat.NOT_SET
         }
+        channelCount = inputAudioFormat.channelCount
+        rampFrames = (inputAudioFormat.sampleRate * RAMP_MS / 1000).coerceAtLeast(1)
         return inputAudioFormat
     }
 
@@ -56,18 +73,36 @@ class LoudnessAudioProcessor(
         val remaining = inputBuffer.remaining()
         if (remaining == 0) return
 
-        val output = replaceOutputBuffer(remaining)
-        val g = gain().coerceIn(0f, 1f)
+        val id = song()
+        val target = gainFor(id).coerceIn(0f, 1f)
+        if (!started || id != appliedSong) {
+            started = true
+            appliedSong = id
+            gain = target
+            targetGain = target
+            rampFramesLeft = 0
+        } else if (target != targetGain) {
+            targetGain = target
+            rampFramesLeft = rampFrames
+            gainStep = (target - gain) / rampFrames
+        }
 
-        if (g == 1f) {
+        val output = replaceOutputBuffer(remaining)
+        if (gain == 1f && rampFramesLeft == 0) {
             output.put(inputBuffer)
             output.flip()
             return
         }
 
         inputBuffer.order(ByteOrder.nativeOrder())
-        while (inputBuffer.remaining() >= 2) {
-            output.putShort((inputBuffer.short * g).toInt().toShort())
+        val frameBytes = 2 * channelCount
+        while (inputBuffer.remaining() >= frameBytes) {
+            if (rampFramesLeft > 0) {
+                gain = if (--rampFramesLeft == 0) targetGain else gain + gainStep
+            }
+            repeat(channelCount) {
+                output.putShort((inputBuffer.short * gain).toInt().toShort())
+            }
         }
         // Media3 hands over whole frames; this only honours the contract to consume it all.
         while (inputBuffer.hasRemaining()) {
@@ -75,5 +110,23 @@ class LoudnessAudioProcessor(
         }
 
         output.flip()
+    }
+
+    override fun onFlush() {
+        started = false
+    }
+
+    override fun onReset() {
+        started = false
+        appliedSong = null
+        gain = 1f
+        targetGain = 1f
+        rampFramesLeft = 0
+        channelCount = 0
+        rampFrames = 1
+    }
+
+    private companion object {
+        const val RAMP_MS = 50
     }
 }
