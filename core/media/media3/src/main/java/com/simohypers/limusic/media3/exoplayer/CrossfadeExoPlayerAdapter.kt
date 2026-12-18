@@ -732,13 +732,12 @@ internal class CrossfadeExoPlayerAdapter(
                                 .setEnableAudioOutputPlaybackParameters(enableAudioTrackPlaybackParams)
                                 .setAudioProcessorChain(
                                     DefaultAudioSink.DefaultAudioProcessorChain(
-                                        // Equalizer first, matching the desktop graph, where the ten
-                                        // `equalizer` entries sit ahead of everything else in mpv's `af`
-                                        // list — it decides which stage a boost can clip in, and the
-                                        // preamp that makes room for the boost belongs with it. The
-                                        // sleep fade stays last, because it is the master attenuation and
-                                        // has to survive everything above.
-                                        arrayOf(equalizer, loudness, sleepFade),
+                                        // Stabilization first: it only ever turns a song down, so the
+                                        // equalizer's boosts get that headroom instead of clipping at
+                                        // full scale, and its preamp keeps meaning headroom relative to
+                                        // a stabilized song. The sleep fade stays last, because it is
+                                        // the master attenuation and has to survive everything above.
+                                        arrayOf(loudness, equalizer, sleepFade),
                                         SilenceSkippingAudioProcessor(
                                             2_000_000,
                                             (20_000 / 2_000_000).toFloat(),
