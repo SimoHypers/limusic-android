@@ -1295,4 +1295,32 @@
     <string name="spotify_import_error_not_found">No se pudo encontrar eso en YouTube Music.</string>
     <string name="spotify_import_error_signed_out">Tu inicio de sesión de YouTube Music expiró. Inicia sesión otra vez e intenta de nuevo.</string>
     <string name="spotify_import_error_cooldown">YouTube Music pidió a Limusic bajar su velocidad, así que las importaciones estarán pausadas hasta las %1$s. Todo lo que se ha encontrado al momento se guarda.</string>
+    <string name="block_artist">Bloquear artista</string>
+    <string name="blocked_artist">Se bloqueó a %1$s</string>
+    <string name="unblocked_artist">Se desbloqueó a %1$s</string>
+    <string name="blocked_artists">Artistas bloqueados</string>
+    <string name="blocked_artists_hint">Los artistas bloqueados se excluyen de la radio, la reproducción automática y recomendaciones. Puedes seguir reproduciendo todo en las playlists y álbumes que abras.</string>
+    <string name="blocked_artists_empty">Nadie se ha bloqueado aún. Usa "Bloquear artista" en el menú de una canción o en la pagina de un artista.</string>
+    <string name="unblock">Desbloquear</string>
+    <string name="ai_mark">Marcar como IA</string>
+    <string name="ai_marked_toast">Se marcó %1$s como IA</string>
+    <string name="ai_shows_again">%1$s se vuelve a mostrar</string>
+    <plurals name="ai_hidden">
+        <item quantity="one">%1$d canción ocultada de artistas de IA</item>
+        <item quantity="many">%1$d de canciones ocultadas de artistas de IA</item>
+        <item quantity="other">%1$d canciones ocultadas de artistas de IA</item>
+    </plurals>
+    <string name="ai_show">Mostrar</string>
+    <string name="ai_banner">Las listas de la comunidad nombran a este artista como música generada con IA. Sus canciones no se muestran en el inicio, radio o mezclas.</string>
+    <string name="ai_banner_own">Tu marcaste a este artista como IA. Sus canciones no se muestran en el inicio, radio o mezclas.</string>
+    <string name="ai_not_ai">Sin IA</string>
+    <string name="ai_report">Reportar un error</string>
+    <string name="ai_report_to_aislist">Reportar con AiSList</string>
+    <string name="hide_ai">Ocultar música generada con IA</string>
+    <string name="hide_ai_hint">Mantiene a los artistas de IA fuera de las recomendaciones y búsquedas. Tu biblioteca solo los marca.</string>
+    <string name="ai_status">%1$s artistas listados, %2$s actualizados</string>
+    <string name="ai_status_empty">Listas sin descargar aún</string>
+    <string name="ai_licence_aislist">Lista de canales de AiSList, CC BY-NC 4.0</string>
+    <string name="ai_licence_soundproof">Lista de artistas de SoundProof, ODbL 1.0, incluyendo Soul Over AI bajo CC BY 4.0</string>
+    <string name="ai_marked_label">Marcado como IA</string>
 </resources>
