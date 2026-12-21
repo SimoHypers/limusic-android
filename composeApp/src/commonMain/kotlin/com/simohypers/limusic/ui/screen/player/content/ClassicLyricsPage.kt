@@ -94,6 +94,9 @@ internal fun ClassicLyricsBody(
     val missFor by sharedViewModel.lyricsMissFor.collectAsStateWithLifecycle()
     val textScale by sharedViewModel.getLyricsTextSize().collectAsStateWithLifecycle(1f)
     val romanizedOn by sharedViewModel.getLyricsRomanized().collectAsStateWithLifecycle(true)
+    val translatedOn by sharedViewModel.lyricsTranslated.collectAsStateWithLifecycle(false)
+    val translating by sharedViewModel.lyricsTranslating.collectAsStateWithLifecycle()
+    val translateError by sharedViewModel.lyricsTranslateError.collectAsStateWithLifecycle()
     val controls by sharedViewModel.controllerState.collectAsStateWithLifecycle()
     val videoId = nowPlaying?.songEntity?.videoId
     val lyricsData = screenData.lyricsData
@@ -141,9 +144,13 @@ internal fun ClassicLyricsBody(
             missing = missing,
             canRomanize = canRomanize,
             romanizedOn = romanizedOn,
+            translatedOn = translatedOn,
+            translating = translating,
+            translateError = translateError,
             textScale = textScale,
             onSource = { picker = true },
             onRomanized = { sharedViewModel.setLyricsRomanized(!romanizedOn) },
+            onTranslate = { sharedViewModel.setLyricsTranslated(!translatedOn) },
             onTextScale = { sharedViewModel.setLyricsTextSize(it) },
         )
     }
@@ -161,16 +168,20 @@ internal fun ClassicLyricsBody(
     }
 }
 
-/** The source chip (the picker's way in), then romanization and text size when they apply. */
+/** The source chip (the picker's way in), then romanization, translation and text size when they apply. */
 @Composable
 private fun Footer(
     lyricsData: NowPlayingScreenData.LyricsData?,
     missing: Boolean,
     canRomanize: Boolean,
     romanizedOn: Boolean,
+    translatedOn: Boolean,
+    translating: Boolean,
+    translateError: String?,
     textScale: Float,
     onSource: () -> Unit,
     onRomanized: () -> Unit,
+    onTranslate: () -> Unit,
     onTextScale: (Float) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -219,6 +230,22 @@ private fun Footer(
                 Text("あ", style = typo().labelSmall.copy(fontWeight = FontWeight.Bold), color = if (romanizedOn) scheme.primary else scheme.onSurface.copy(alpha = 0.8f))
                 Spacer(Modifier.width(6.dp))
                 Text(stringResource(Res.string.lyrics_romanize), style = typo().labelSmall, color = if (romanizedOn) scheme.primary else scheme.onSurface.copy(alpha = 0.8f))
+            }
+        }
+        if (lyricsData != null) {
+            // Translation is its own chip: it lays the lines' translations under them, whatever else is on.
+            val color =
+                when {
+                    translatedOn && translateError != null -> scheme.error
+                    translatedOn -> scheme.primary
+                    else -> scheme.onSurface.copy(alpha = 0.8f)
+                }
+            Chip(onClick = onTranslate, active = translatedOn) {
+                Text("文A", style = typo().labelSmall.copy(fontWeight = FontWeight.Bold), color = color)
+                if (translatedOn && translating) {
+                    Spacer(Modifier.width(4.dp))
+                    Text("…", style = typo().labelSmall, color = color)
+                }
             }
         }
         if (lyricsData != null) {
