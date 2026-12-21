@@ -41,4 +41,21 @@
     <string name="remove_download">Remover download</string>
     <string name="tap_again_to_remove">Toque novamente para remover</string>
     <string name="failed_downloads">Downloads falhados</string>
+    <string name="liked_songs_by">De %1$s</string>
+    <string name="dislike">Não gostei</string>
+    <string name="remove_dislike">Remover "Não gostei"</string>
+    <plurals name="library_followed_count">
+        <item quantity="one">%1$d seguido</item>
+        <item quantity="many">%1$d seguidos</item>
+        <item quantity="other">%1$d seguido</item>
+    </plurals>
+    <string name="na_na">NA:NA</string>
+    <string name="followed">Seguido</string>
+    <string name="failed_downloads_reason">Geralmente porque são exclusivos para assinantes Premium, estão bloqueados no seu país ou foram removidos.</string>
+    <string name="download_nothing_missing">Nada de novo para baixar</string>
+    <string name="download_progress_text">%1$d de %2$d músicas neste celular</string>
+    <string name="download_kept_note">Outras músicas baixadas permanecem disponíveis</string>
+    <string name="download_missing_rereads">Também baixa novas músicas adicionadas</string>
+    <string name="keep_updated">Manter atualizado</string>
+    <string name="keep_updated_description">Novas músicas adicionadas são baixadas, executando uma verificação uma vez por dia</string>
 </resources>
