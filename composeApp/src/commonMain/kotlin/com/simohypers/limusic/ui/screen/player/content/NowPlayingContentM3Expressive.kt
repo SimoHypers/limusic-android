@@ -34,7 +34,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -81,6 +80,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
@@ -251,6 +251,14 @@ private fun NowPlayingM3ExpressiveLayout(
             30,
         )
     }
+    // The most the card may take before the gaps around it and the one at the bottom go under their
+    // minimum. Unlimited until the rest is measured.
+    val maxCardHeight =
+        if (topAppBarHeightDp > 0 && infoLayoutHeightDp > 0) {
+            (screenInfo.hDP - topAppBarHeightDp - infoLayoutHeightDp - 3 * minimumPaddingDp).coerceAtLeast(0).dp
+        } else {
+            Dp.Infinity
+        }
     LaunchedEffect(
         topAppBarHeightDp,
         // Unlike Classic, the M3E artwork frame CHANGES height (square ↔ the video's shape while
@@ -314,6 +322,7 @@ private fun NowPlayingM3ExpressiveLayout(
                         page = page,
                         topAppBarHeightDp = topAppBarHeightDp,
                         middleLayoutPaddingDp = middleLayoutPaddingDp,
+                        maxCardHeight = maxCardHeight,
                         showHideFullscreenOverlay = showHideFullscreenOverlay,
                         onToggleFullscreenOverlay = {
                             showHideFullscreenOverlay = !showHideFullscreenOverlay
@@ -435,15 +444,13 @@ private fun NowPlayingM3ExpressiveLayout(
 
                             // The artwork card is rendered by the pager above; reserve the same
                             // vertical space so the info layout keeps its Y position. Spacer has
-                            // no pointer input so pager swipes fall through. Its ratio MUST match
-                            // the card's slot (the video's shape capped at square while a video
+                            // no pointer input so pager swipes fall through. It MUST match the
+                            // card's slot (the video's shape capped at square while a video
                             // plays, else square) or the fold math drifts from what the pager
-                            // actually draws — hence the one shared expressiveCardSlotRatio().
+                            // actually draws — hence the one shared expressiveCardSlot().
                             Spacer(
                                 modifier =
                                     Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 20.dp)
                                         .onGloballyPositioned { coords ->
                                             middleLayoutHeightDp =
                                                 with(localDensity) {
@@ -452,7 +459,7 @@ private fun NowPlayingM3ExpressiveLayout(
                                                         .value
                                                         .toInt()
                                                 }
-                                        }.aspectRatio(state.expressiveCardSlotRatio()),
+                                        }.expressiveCardSlot(state, maxCardHeight),
                             )
 
                             // === 5. Inline current-lyric line, centered in the lower gap ===

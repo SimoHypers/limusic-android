@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -132,14 +133,28 @@ private val ArtworkCardShape get() = rounded(28.dp)
 
 /**
  * Width / height of the slot the artwork card takes in the column: the video's own shape while
- * one plays, capped at square so a tall video is never taller than a song's card. The one
- * expression both the drawn card and the measuring spacer in `NowPlayingContentM3Expressive` use.
+ * one plays, capped at square so a tall video is never taller than a song's card.
  */
-internal fun NowPlayingContentState.expressiveCardSlotRatio(): Float =
+private fun NowPlayingContentState.expressiveCardSlotRatio(): Float =
     if (screenData.isVideo && shouldShowVideo) maxOf(videoAspectRatio, 1f) else 1f
 
 /**
- * One pager page: a rounded square card (width = screen − 40dp, 1:1, 28dp corners).
+ * The slot itself, for both the drawn card and the measuring spacer in
+ * `NowPlayingContentM3Expressive`: screen − 40dp wide, narrower and centred once that makes it
+ * taller than [maxHeight], what the controls leave (a short screen, a large font).
+ */
+internal fun Modifier.expressiveCardSlot(
+    state: NowPlayingContentState,
+    maxHeight: Dp,
+): Modifier =
+    fillMaxWidth()
+        .padding(horizontal = 20.dp)
+        .wrapContentWidth()
+        .heightIn(max = maxHeight)
+        .aspectRatio(state.expressiveCardSlotRatio())
+
+/**
+ * One pager page: a rounded square card in [expressiveCardSlot] (1:1, 28dp corners).
  *
  * Current page: live artwork (feeds the palette via [NowPlayingContentActions.onArtworkBitmap])
  * and the inline video player with the Classic overlay controls when watch-video mode is
@@ -157,6 +172,7 @@ internal fun ExpressiveArtworkCardPage(
     page: Int,
     topAppBarHeightDp: Int,
     middleLayoutPaddingDp: Int,
+    maxCardHeight: Dp,
     showHideFullscreenOverlay: Boolean,
     onToggleFullscreenOverlay: () -> Unit,
 ) {
@@ -169,7 +185,7 @@ internal fun ExpressiveArtworkCardPage(
     // While a video plays, the card itself takes the video's shape — no letterbox bands inside a
     // square card — fitted into a slot no taller than the square card a song gets, so a tall video
     // narrows the card instead of pushing the page past the fold. Every page shares the slot so the
-    // pager height matches the measuring spacer in the content column (expressiveCardSlotRatio).
+    // pager height matches the measuring spacer in the content column (expressiveCardSlot).
     val showsVideo = state.screenData.isVideo && state.shouldShowVideo
     val cardAspectRatio = if (showsVideo) state.videoAspectRatio else 1f
     val toggleControls = {
@@ -294,10 +310,8 @@ internal fun ExpressiveArtworkCardPage(
             Box(
                 modifier =
                     Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp)
                         .alpha(if (pageHasCanvas) 0f else 1f)
-                        .aspectRatio(state.expressiveCardSlotRatio())
+                        .expressiveCardSlot(state, maxCardHeight)
                         .wrapContentSize()
                         .aspectRatio(cardAspectRatio)
                         .clip(ArtworkCardShape)
@@ -544,9 +558,7 @@ internal fun ExpressiveArtworkCardPage(
                 Spacer(Modifier.height((topAppBarHeightDp + middleLayoutPaddingDp).dp))
                 Box(
                     Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp)
-                        .aspectRatio(state.expressiveCardSlotRatio())
+                        .expressiveCardSlot(state, maxCardHeight)
                         .doubleTapToLike(liked, like, onTap = if (pageHasCanvas) toggleControls else null, onLongPress = actions.onShowMoreSheet),
                 )
             }

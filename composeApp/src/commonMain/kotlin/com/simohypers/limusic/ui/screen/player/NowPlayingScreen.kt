@@ -122,6 +122,15 @@ private const val TAG = "NowPlayingScreen"
 // Below this the players swap the big cover for a small one (#13): a phone on its side is 340-430.
 private const val SHORT_WINDOW_DP = 600
 
+// What the players' text adds to that at a double font size. Only the text grows with the font, so
+// scaling the whole height took the cover from an upright phone at 1.5x (#163).
+private const val SHORT_WINDOW_TEXT_DP = 100
+
+internal fun isShortWindow(
+    heightDp: Int,
+    fontScale: Float,
+) = heightDp < SHORT_WINDOW_DP + SHORT_WINDOW_TEXT_DP * (fontScale - 1)
+
 // Material3's own sheet thresholds (BottomSheetDefaults keeps them internal), so a drag during the
 // slide-up settles the way a drag on the open sheet does.
 private val SHEET_POSITIONAL_THRESHOLD = 56.dp
@@ -724,9 +733,8 @@ fun NowPlayingScreenContent(
     val playingRow = artworkQueue.getOrNull(currentOrderIndex)?.takeIf { it.holds(nowPlayingVideoId) }
     val ai = aiFilter()
     val twin = playingRow?.counterpart
-    // ponytail: one height for all three styles, scaled by the font size because their controls
-    // grow with it and the cover takes the cut. Raise it if a style still overflows.
-    val isShort = getScreenSizeInfo().hDP < SHORT_WINDOW_DP * LocalDensity.current.fontScale
+    // One height for all three styles: above it their covers shrink to what the controls leave.
+    val isShort = isShortWindow(getScreenSizeInfo().hDP, LocalDensity.current.fontScale)
     val state =
         NowPlayingContentState(
             screenData = screenDataState,
