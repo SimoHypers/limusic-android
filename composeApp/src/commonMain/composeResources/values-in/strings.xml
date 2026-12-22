@@ -360,4 +360,7 @@
     <string name="nav_bar_tabs_info">Tab yang ditampilkan di bilahnya dan urutannya.</string>
     <string name="nav_bar_tabs_hint">Seret tab untuk memindahkannya. Bilah ini memuat hingga %1$d tab, dan Beranda tidak dapat dipindahkan.</string>
     <string name="cover_lyric_romanized">Baris lirik romanisasi</string>
+    <string name="lastfm_remove">Hapus</string>
+    <string name="lastfm_login_failed">Tidak bisa masuk ke Last.fm. Silahkan coba lagi.</string>
+    <string name="youtube_liked_music">Musik yang disukai</string>
 </resources>
