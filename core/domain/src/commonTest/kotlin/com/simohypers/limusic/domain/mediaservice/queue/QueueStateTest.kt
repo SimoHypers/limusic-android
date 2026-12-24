@@ -660,9 +660,21 @@ class QueueStateTest {
         assertEquals("Hip Hop", q.prevTrackTitle()) // the song itself is still playing
         assertFalse(q.clearAround(50_000)) // alone already: nothing to clear, and the way back stays
 
+        assertTrue(q.prev!!.cleared)
         q.restoreContext(q.prev!!)
         assertEquals(listOf("a", "b", "c"), ids(q.items))
         assertEquals(1, q.current)
         assertEquals("RDAMPLx", q.radioSeed)
+    }
+
+    @Test
+    fun theSameSongStartedAgainIsNotAClearedQueue() {
+        val q = queue(song("a"), song("b"), current = 1)
+        q.sourceName = "Hip Hop"
+        q.startSong(song("b"), positionMs = 90_000, radio = false, sticky = false, gen = 1)
+        // Back to it goes to where the song was, not on from the new play.
+        assertFalse(q.prev!!.cleared)
+        assertEquals("b", q.prevTrackTitle())
+        assertEquals("b" to 90_000L, q.restoreContext(q.prev!!))
     }
 }

@@ -332,19 +332,27 @@ class PlaylistViewModel(
             adding.withLock {
                 localPlaylistRepository.addYouTubePlaylistItem(id, track.videoId).collectResource(onSuccess = { setVideoId = it })
             }
-            if (setVideoId != null) onAdded()
+            val added = setVideoId
+            if (added != null) {
+                onAdded()
+                songRepository.insertSong(track.toSongEntity().copy(inLibrary = Config.REMOVED_SONG_DATE_TIME)).firstOrNull()
+            }
             // Another playlist took this page over meanwhile: its rows are not these.
             if (playlistId != id) return@launch
-            _suggestions.update { it.copy(adding = it.adding - track.videoId) }
-            if (setVideoId == null) {
+            // The + comes back only as the song leaves the shelf, or a second tap adds it twice.
+            _suggestions.update {
+                it.copy(adding = it.adding - track.videoId, shelf = if (added != null) it.shelf.take(track.videoId) else it.shelf)
+            }
+            if (added == null) {
                 makeToast(getString(Res.string.youtube_write_failed))
                 return@launch
             }
             mutationRevision++
-            songRepository.insertSong(track.toSongEntity().copy(inLibrary = Config.REMOVED_SONG_DATE_TIME)).firstOrNull()
-            _tracks.update { it + track.copy(setVideoId = setVideoId, removableFromPlaylist = true) }
-            _removed.update { it - 1 }
-            _suggestions.update { it.copy(shelf = it.shelf.take(track.videoId)) }
+            // A reload that landed meanwhile already brought the new row.
+            if (_tracks.value.none { it.setVideoId == added }) {
+                _tracks.update { it + track.copy(setVideoId = added, removableFromPlaylist = true) }
+                _removed.update { it - 1 }
+            }
             if (_suggestions.value.shelf.items.isEmpty()) nextSuggestions()
         }
     }

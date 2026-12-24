@@ -1417,7 +1417,7 @@ internal class MediaServiceHandlerImpl(
         playlistType = null
         player.albumTrackIds = emptySet()
         // After Clear queue the kept queue is on the song still playing: it carries on, not jumps back.
-        sync(reload = videoId != playing, startPositionMs = position)
+        sync(reload = !prev.cleared || videoId != playing, startPositionMs = position)
         return true
     }
 
