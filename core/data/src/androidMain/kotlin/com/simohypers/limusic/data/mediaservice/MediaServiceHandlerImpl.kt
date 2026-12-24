@@ -56,13 +56,16 @@ import com.simohypers.limusic.domain.mediaservice.queue.STICKY_SHUFFLE_KEY
 import com.simohypers.limusic.domain.mediaservice.queue.absorbAutoplay
 import com.simohypers.limusic.domain.mediaservice.queue.appendPage
 import com.simohypers.limusic.domain.mediaservice.queue.absorbSongRadio
+import com.simohypers.limusic.domain.mediaservice.queue.clearAround
 import com.simohypers.limusic.domain.mediaservice.queue.freshen
 import com.simohypers.limusic.domain.mediaservice.queue.insertQueued
 import com.simohypers.limusic.domain.mediaservice.queue.isMix
 import com.simohypers.limusic.domain.mediaservice.queue.move
+import com.simohypers.limusic.domain.mediaservice.queue.moveToNext
 import com.simohypers.limusic.domain.mediaservice.queue.nextIndex
 import com.simohypers.limusic.domain.mediaservice.queue.prevIndex
 import com.simohypers.limusic.domain.mediaservice.queue.prevTrackTitle
+import com.simohypers.limusic.domain.mediaservice.queue.removeAll
 import com.simohypers.limusic.domain.mediaservice.queue.removeAt
 import com.simohypers.limusic.domain.mediaservice.queue.retainUpcoming
 import com.simohypers.limusic.domain.mediaservice.queue.spliceRadio
@@ -1409,10 +1412,12 @@ internal class MediaServiceHandlerImpl(
         val prev = q.prev ?: return false
         q.prev = null
         generation++
-        val (_, position) = q.restoreContext(prev)
+        val playing = q.items.getOrNull(q.current)?.videoId
+        val (videoId, position) = q.restoreContext(prev)
         playlistType = null
         player.albumTrackIds = emptySet()
-        sync(reload = true, startPositionMs = position)
+        // After Clear queue the kept queue is on the song still playing: it carries on, not jumps back.
+        sync(reload = videoId != playing, startPositionMs = position)
         return true
     }
 
@@ -1440,6 +1445,14 @@ internal class MediaServiceHandlerImpl(
         if (q.removeAt(position)) sync()
     }
 
+    override fun removeMediaItems(positions: List<Int>) {
+        if (q.removeAll(positions)) sync()
+    }
+
+    override fun moveItemsToPlayNext(positions: List<Int>) {
+        if (q.moveToNext(positions)) sync()
+    }
+
     override fun moveInQueue(
         from: Int,
         to: Int,
@@ -1457,6 +1470,15 @@ internal class MediaServiceHandlerImpl(
 
     override fun clearQueued() {
         if (q.retainUpcoming { !it.queued && !it.queuedEnd }) sync()
+    }
+
+    override fun clearQueue() {
+        if (!q.clearAround(player.contentPosition)) return
+        // A radio or a playlist walk still on its way is for the queue that went.
+        generation++
+        playlistType = null
+        player.albumTrackIds = emptySet()
+        sync()
     }
 
     override suspend fun purgeBlocked(blocks: BlockList) {

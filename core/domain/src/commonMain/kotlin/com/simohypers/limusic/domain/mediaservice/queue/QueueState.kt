@@ -423,6 +423,32 @@ fun QueueState.removeAt(index: Int): Boolean {
     return true
 }
 
+/** Several rows out at once, the last first: a row taken out leaves the places before it as they were. */
+fun QueueState.removeAll(positions: List<Int>): Boolean =
+    positions.distinct().sortedDescending().fold(false) { changed, i -> removeAt(i) || changed }
+
+/** Several upcoming rows go right behind the playing one, in the order they had. */
+fun QueueState.moveToNext(positions: List<Int>): Boolean =
+    positions.distinct().filter { it > current }.sorted().foldIndexed(false) { k, changed, from -> move(from, current + 1 + k) || changed }
+
+/**
+ * Clear queue: the playing track carries on alone, as if started from one song, so autoplay goes on
+ * from it and not from the list that went. That list is kept for "Back to …".
+ */
+fun QueueState.clearAround(positionMs: Long): Boolean {
+    if (items.size < 2) return false
+    val playing = items[current].unmarked()
+    val wasShuffled = shuffled
+    keepContext(positionMs)
+    items = mutableListOf(playing)
+    current = 0
+    epoch++
+    radio = false
+    hydrating = null
+    shuffleOrig = if (wasShuffled) items.toMutableList() else null
+    return true
+}
+
 /**
  * Drag to reorder: only upcoming tracks move, and only among themselves. A track you put somewhere
  * yourself is yours, so it stops counting as autoplay's.
@@ -623,8 +649,15 @@ fun radioSeedFor(sourceId: String?): String? {
     return if (id.startsWith("RD")) id else "RDAMPL$id"
 }
 
-/** The track the "Back to …" line names, while Previous can still reach it. */
-fun QueueState.prevTrackTitle(): String? = if (current != 0) null else prev?.let { it.items[it.current].title }
+/**
+ * What the "Back to …" line names, while Previous can still reach it: the track the kept queue was
+ * on, or where that queue came from when it was cleared around the track still playing.
+ */
+fun QueueState.prevTrackTitle(): String? {
+    val p = prev?.takeIf { current == 0 } ?: return null
+    val track = p.items[p.current]
+    return p.sourceName?.takeIf { items.firstOrNull()?.videoId == track.videoId } ?: track.title
+}
 
 /** Drop played rows beyond [keep] from the front. Returns how many went. */
 fun trimPlayed(

@@ -43,6 +43,8 @@ import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -70,6 +72,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.graphicsLayer
@@ -98,7 +101,11 @@ import com.simohypers.limusic.ui.icon.FavoriteBorder
 import com.simohypers.limusic.ui.icon.KeyboardArrowDown
 import com.simohypers.limusic.ui.icon.MoreVert
 import com.simohypers.limusic.ui.icon.PlaylistAdd
+import com.simohypers.limusic.ui.icon.Remove
 import com.simohypers.limusic.ui.icon.LimusicIcons
+import com.simohypers.limusic.ui.component.selection.TrackSelection
+import com.simohypers.limusic.ui.icon.Delete
+import com.simohypers.limusic.ui.icon.SelectAll
 import com.simohypers.limusic.ui.icon.Undo
 import com.simohypers.limusic.ui.screen.player.content.FrostedCover
 import com.simohypers.limusic.ui.screen.player.content.immersive.immersiveFadeBetween
@@ -110,26 +117,33 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import multiplatform.network.cmptoast.ToastGravity
 import multiplatform.network.cmptoast.showToast
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import limusic.composeapp.generated.resources.Res
 import limusic.composeapp.generated.resources.back_to
-import limusic.composeapp.generated.resources.clear_queue
+import limusic.composeapp.generated.resources.clear_added_songs
+import limusic.composeapp.generated.resources.clear_added_songs_hint
+import limusic.composeapp.generated.resources.clear_entire_queue
+import limusic.composeapp.generated.resources.clear_entire_queue_hint
 import limusic.composeapp.generated.resources.duration_hours_short
 import limusic.composeapp.generated.resources.duration_minutes_short
 import limusic.composeapp.generated.resources.empty_queue
 import limusic.composeapp.generated.resources.endless_queue
 import limusic.composeapp.generated.resources.now_playing
+import limusic.composeapp.generated.resources.more
 import limusic.composeapp.generated.resources.queue
 import limusic.composeapp.generated.resources.queue_ends
 import limusic.composeapp.generated.resources.queue_move_below_playing
 import limusic.composeapp.generated.resources.queue_unlock_to_reorder
+import limusic.composeapp.generated.resources.save_queue
+import limusic.composeapp.generated.resources.select_tracks
 import limusic.composeapp.generated.resources.songs_left
 import limusic.composeapp.generated.resources.songs_left_one
 
 /**
  * The queue sheet, the mini player's way into the queue: [QueueTopBar], the song playing
- * ([SongHeader]), [QueueActions] and [QueueList] on the frosted cover. The Classic player shows the
+ * ([SongHeader]), [QueueBackTo] and [QueueList] on the frosted cover. The Classic player shows the
  * same parts as its own Queue view.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -149,6 +163,7 @@ fun QueueBottomSheet(
         val control by musicServiceHandler.controlState.collectAsStateWithLifecycle()
         var nowPlayingMore by remember { mutableStateOf(false) }
         var reordering by rememberSaveable { mutableStateOf(false) }
+        val selection = rememberQueueSelection(reordering) { reordering = it }
         // The row whose ⋮ was tapped, as its queue position and the track that was there.
         var moreFor by remember { mutableStateOf<Pair<Int, Track>?>(null) }
 
@@ -192,14 +207,16 @@ fun QueueBottomSheet(
                         },
                         reordering = reordering,
                         onReorderingChange = { reordering = it },
+                        selection = selection,
                     )
-                    QueueActions()
+                    QueueBackTo()
                     QueueList(
                         onMore = { index, track -> moreFor = index to track },
                         bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
                         // Over the frosted cover where there is one; otherwise the plain sheet.
                         overCover = isLyricsBlurSupported(),
                         reordering = reordering,
+                        selection = selection,
                         modifier = Modifier.weight(1f),
                     ) {
                         nowPlaying?.takeIf { it.mediaId.isNotEmpty() }?.let { item ->
@@ -221,14 +238,15 @@ fun QueueBottomSheet(
 
 /**
  * The chevron ([onClose]), "Queue" over where it plays from and what is left, then the lock
- * ([reordering] when open: the rows can be dragged, by their handles or a long press) and the
- * Autoplay switch.
+ * ([reordering] when open: the rows can be dragged, by their handles or a long press), the
+ * Autoplay switch and the queue's menu.
  */
 @Composable
 internal fun QueueTopBar(
     onClose: () -> Unit,
     reordering: Boolean,
     onReorderingChange: (Boolean) -> Unit,
+    selection: TrackSelection,
     modifier: Modifier = Modifier,
     musicServiceHandler: MediaPlayerHandler = koinInject(),
     dataStoreManager: DataStoreManager = koinInject(),
@@ -279,6 +297,7 @@ internal fun QueueTopBar(
                 modifier = Modifier.scale(0.75f),
             )
         }
+        QueueMenu(selection)
     }
 }
 
@@ -300,6 +319,7 @@ internal fun QueueList(
     overCover: Boolean,
     /** Unlocked: the upcoming rows show their drag handles and a long press drags too. */
     reordering: Boolean,
+    selection: TrackSelection,
     modifier: Modifier = Modifier,
     musicServiceHandler: MediaPlayerHandler = koinInject(),
     dataStoreManager: DataStoreManager = koinInject(),
@@ -331,6 +351,7 @@ internal fun QueueList(
                 "row:${t.videoId}#$n"
             }
         }
+    val pickRows = remember(keys, items) { keys.zip(items) }
     // The lazy rows in order, the divider among them, so a dragged row can pass it like any other.
     val entries =
         remember(keys, view.autoplayFrom) {
@@ -411,8 +432,8 @@ internal fun QueueList(
         QuickLongPressBox(
             gesture =
                 // Not keyed on the playing index: a song ending mid-drag mustn't drop the row in hand.
-                Modifier.pointerInput(canEdit, reordering) {
-                    if (!canEdit) return@pointerInput
+                Modifier.pointerInput(canEdit, reordering, selection.active) {
+                    if (!canEdit || selection.active) return@pointerInput
                     if (!reordering) {
                         // Locked: a long press on a row that could move says where the lock is.
                         detectLockedLongPress { offset ->
@@ -444,7 +465,7 @@ internal fun QueueList(
                 state = listState,
                 // The top padding matches the top fade, so the playing row it opens on is clear
                 // of it, with a faded glimpse of what played before above.
-                contentPadding = PaddingValues(top = TOP_FADE, bottom = 72.dp + bottomInset),
+                contentPadding = PaddingValues(top = TOP_FADE, bottom = (if (selection.active) 132.dp else 72.dp) + bottomInset),
                 modifier =
                     Modifier
                         .fillMaxSize()
@@ -489,8 +510,11 @@ internal fun QueueList(
                         key = entry.key,
                         lazy = lazy,
                         liftColor = liftColor,
-                        canRemove = canEdit && i != current,
+                        canRemove = canEdit && i != current && !selection.active,
                         movable = movable,
+                        selecting = selection.active,
+                        picked = selection.has(entry.key),
+                        onPick = { selection.toggle(entry.key, track) },
                         reordering = reordering,
                         onMoveUp = if (movable && i - 1 > current) ({ musicServiceHandler.moveInQueue(i, i - 1) }) else null,
                         onMoveDown = if (movable && i + 1 < items.size) ({ musicServiceHandler.moveInQueue(i, i + 1) }) else null,
@@ -519,7 +543,7 @@ internal fun QueueList(
             Box(Modifier.fillMaxWidth().onSizeChanged { headerHeight = with(density) { it.height.toDp() } }) { header() }
         }
         // The way back to the playing row once the list has scrolled it off screen.
-        val pillAlpha by animateFloatAsState(if (away) 1f else 0f)
+        val pillAlpha by animateFloatAsState(if (away && !selection.active) 1f else 0f)
         if (pillAlpha > 0f) {
             Surface(
                 modifier =
@@ -547,6 +571,7 @@ internal fun QueueList(
                 }
             }
         }
+        QueueSelectionBar(selection, pickRows, bottomPadding = bottomInset)
     }
 }
 
@@ -652,40 +677,105 @@ internal fun QueueLockIcon(
 private const val LOCK_SWING_DEGREES = 10f
 private const val LOCK_FADE_MS = 150
 
-/** "Back to …" and Clear queue, only when one of them applies. */
+/** "Back to …", only while there is a queue to go back to. */
 @Composable
-internal fun QueueActions(musicServiceHandler: MediaPlayerHandler = koinInject()) {
+internal fun QueueBackTo(musicServiceHandler: MediaPlayerHandler = koinInject()) {
+    val queueData by musicServiceHandler.queueData.collectAsStateWithLifecycle()
+    val prevTrack = queueData?.data?.prevTrack ?: return
+    val colors = rememberSurfaceDarkColors()
+    // Clicking a song throws the queue away; the one just played is in the queue kept.
+    TextButton(onClick = musicServiceHandler::backToPrevious, modifier = Modifier.padding(horizontal = 8.dp)) {
+        Icon(LimusicIcons.Undo, contentDescription = null, modifier = Modifier.size(16.dp), tint = colors.subtitle)
+        Spacer(Modifier.width(6.dp))
+        Text(
+            stringResource(Res.string.back_to, prevTrack),
+            style = typo().labelLarge,
+            color = colors.subtitle,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/**
+ * The queue's ⋮, with desktop's queue buttons in it: select songs, save the queue to a playlist, and
+ * clear what was added by hand or everything around the playing song.
+ */
+@Composable
+internal fun QueueMenu(
+    selection: TrackSelection,
+    tint: Color = rememberSurfaceDarkColors().subtitle,
+    musicServiceHandler: MediaPlayerHandler = koinInject(),
+    deviceLink: DeviceLinkRepository = koinInject(),
+) {
     val queueData by musicServiceHandler.queueData.collectAsStateWithLifecycle()
     val current by musicServiceHandler.currentSongIndex.collectAsStateWithLifecycle()
+    val link by deviceLink.link.collectAsStateWithLifecycle()
     val items = queueData?.data?.listTracks.orEmpty()
-    val queued = remember(items, current) { queueView(items, current).queued }
-    val prevTrack = queueData?.data?.prevTrack
-    // Only what was added by hand: Play next and Add to queue, not the playlist.
-    val canClear = !musicServiceHandler.followingRoom && queued > 0
-    if (prevTrack == null && !canClear) return
-    val colors = rememberSurfaceDarkColors()
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 8.dp)) {
-        // Clicking a song throws the queue away; the one just played is in the queue kept.
-        if (prevTrack != null) {
-            TextButton(onClick = musicServiceHandler::backToPrevious, modifier = Modifier.weight(1f, fill = false)) {
-                Icon(LimusicIcons.Undo, contentDescription = null, modifier = Modifier.size(16.dp), tint = colors.subtitle)
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    stringResource(Res.string.back_to, prevTrack),
-                    style = typo().labelLarge,
-                    color = colors.subtitle,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+    val view = remember(items, current) { queueView(items, current) }
+    var open by remember { mutableStateOf(false) }
+    var saveTracks by remember { mutableStateOf<List<Track>?>(null) }
+    if (items.isNotEmpty()) {
+        Box {
+            IconButton(onClick = { open = true }, modifier = Modifier.size(40.dp)) {
+                Icon(LimusicIcons.MoreVert, stringResource(Res.string.more), tint = tint)
             }
-        }
-        Spacer(Modifier.weight(1f))
-        if (canClear) {
-            TextButton(onClick = musicServiceHandler::clearQueued) {
-                Text(stringResource(Res.string.clear_queue), style = typo().labelLarge, color = colors.subtitle)
+            DropdownMenu(expanded = open, onDismissRequest = { open = false }, shape = rounded(16.dp)) {
+                fun close(run: () -> Unit): () -> Unit = {
+                    open = false
+                    run()
+                }
+                QueueMenuRow(LimusicIcons.SelectAll, Res.string.select_tracks, enabled = !selection.active, onClick = close(selection::enter))
+                // The queue as it plays, without what autoplay brought.
+                QueueMenuRow(LimusicIcons.PlaylistAdd, Res.string.save_queue, onClick = close { saveTracks = items.take(view.autoplayFrom) })
+                // A guest follows the host's queue: nothing to clear.
+                if (!musicServiceHandler.followingRoom) {
+                    HorizontalDivider(Modifier.padding(vertical = 4.dp))
+                    QueueMenuRow(
+                        LimusicIcons.Remove,
+                        Res.string.clear_added_songs,
+                        Res.string.clear_added_songs_hint,
+                        enabled = view.queued > 0,
+                        onClick = close(musicServiceHandler::clearQueued),
+                    )
+                    // The computer this phone controls takes no such order.
+                    if (!link.controlling) {
+                        QueueMenuRow(
+                            LimusicIcons.Delete,
+                            Res.string.clear_entire_queue,
+                            Res.string.clear_entire_queue_hint,
+                            enabled = items.size > 1,
+                            onClick = close(musicServiceHandler::clearQueue),
+                        )
+                    }
+                }
             }
         }
     }
+    saveTracks?.let { SaveTracksSheet(it, onDismiss = { saveTracks = null }) }
+}
+
+@Composable
+private fun QueueMenuRow(
+    icon: ImageVector,
+    title: StringResource,
+    hint: StringResource? = null,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val fade = if (enabled) 1f else 0.38f
+    DropdownMenuItem(
+        leadingIcon = { Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp), tint = scheme.onSurface.copy(alpha = fade)) },
+        text = {
+            Column {
+                Text(stringResource(title), style = typo().titleSmall, color = scheme.onSurface.copy(alpha = fade))
+                if (hint != null) Text(stringResource(hint), style = typo().bodySmall, color = scheme.onSurfaceVariant.copy(alpha = fade))
+            }
+        },
+        enabled = enabled,
+        onClick = onClick,
+    )
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -704,6 +794,10 @@ private fun LazyItemScope.QueueRow(
     movable: Boolean,
     /** The queue is unlocked: the handle shows. */
     reordering: Boolean,
+    /** Select mode: a tap picks the row instead of playing it. */
+    selecting: Boolean,
+    picked: Boolean,
+    onPick: () -> Unit,
     onMoveUp: (() -> Unit)?,
     onMoveDown: (() -> Unit)?,
     onRemove: () -> Boolean,
@@ -739,6 +833,9 @@ private fun LazyItemScope.QueueRow(
                     suggested = track.suggested,
                     onClickListener = { onPlay() },
                     onMoreClickListener = { onMore() },
+                    selectionMode = selecting,
+                    isSelected = picked,
+                    onSelectToggle = { onPick() },
                     modifier = Modifier.fillMaxWidth(),
                     trailingView =
                         if (movable) {

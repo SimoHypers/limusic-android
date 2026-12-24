@@ -443,7 +443,11 @@
     <string name="duration_hours_short">%1$d hr</string>
     <string name="duration_minutes_short">%1$d min</string>
     <string name="back_to">Back to %1$s</string>
-    <string name="clear_queue">Clear queue</string>
+    <string name="clear_added_songs">Clear added songs</string>
+    <string name="clear_added_songs_hint">What you added with Play next or Add to queue</string>
+    <string name="clear_entire_queue">Clear entire queue</string>
+    <string name="clear_entire_queue_hint">Everything but the song playing</string>
+    <string name="save_queue">Save queue to a playlist</string>
     <string name="queue_ends">The queue ends after this song.</string>
     <string name="empty_queue">Queue is empty</string>
     <string name="queue_move_below_playing">Songs can only move below the one that's playing</string>
@@ -698,6 +702,10 @@
     <string name="select_all_count">Select all (%1$d)</string>
     <string name="selection_hidden">%1$d hidden</string>
     <string name="remove_from_this_playlist">Remove from this playlist</string>
+    <plurals name="remove_n_from_queue">
+        <item quantity="one">Remove %1$d song from the queue?</item>
+        <item quantity="other">Remove %1$d songs from the queue?</item>
+    </plurals>
     <plurals name="remove_n_from_playlist">
         <item quantity="one">Remove %1$d song from this playlist?</item>
         <item quantity="other">Remove %1$d songs from this playlist?</item>
