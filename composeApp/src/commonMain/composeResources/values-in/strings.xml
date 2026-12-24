@@ -88,7 +88,7 @@
     <string name="n_refused_by_youtube">%1$d ditolak oleh YouTube</string>
     <plurals name="songs_refused">
         <item quantity="one">YouTube won't play this song</item>
-        <item quantity="other">YouTube tidak mau memutar lagu ini</item>
+        <item quantity="other">Youtube menolak memainkan %1$d lagu</item>
     </plurals>
     <plurals name="download_refused">
         <item quantity="one">YouTube Music won't play %1$d song</item>
@@ -363,4 +363,8 @@
     <string name="lastfm_remove">Hapus</string>
     <string name="lastfm_login_failed">Tidak bisa masuk ke Last.fm. Silahkan coba lagi.</string>
     <string name="youtube_liked_music">Musik yang disukai</string>
+    <string name="lastfm_rule_applied">Mengubah lagu ini</string>
+    <string name="lastfm_rule_error">Pola ini tidak bekerja: %1$s</string>
+    <string name="lastfm_rule_preview">Di lagu yang dimainkan</string>
+    <string name="lastfm_rule_no_change">Tidak ada perubahan</string>
 </resources>
