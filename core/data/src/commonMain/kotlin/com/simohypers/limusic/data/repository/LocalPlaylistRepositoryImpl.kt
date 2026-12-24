@@ -7,13 +7,11 @@ import com.simohypers.limusic.data.db.Converters
 import com.simohypers.limusic.data.db.datasource.LocalDataSource
 import com.simohypers.limusic.data.io.readLocalImageBytes
 import com.simohypers.limusic.data.extension.getFullDataFromDB
-import com.simohypers.limusic.data.mapping.toTrack
 import com.simohypers.limusic.data.parser.parseSetVideoId
 import com.simohypers.limusic.domain.data.entities.LocalPlaylistEntity
 import com.simohypers.limusic.domain.data.entities.PairSongLocalPlaylist
 import com.simohypers.limusic.domain.data.entities.SetVideoIdEntity
 import com.simohypers.limusic.domain.data.entities.SongEntity
-import com.simohypers.limusic.domain.data.model.browse.album.Track
 import com.simohypers.limusic.domain.extension.now
 import com.simohypers.limusic.domain.repository.LocalPlaylistRepository
 import com.simohypers.limusic.domain.utils.LocalResource
@@ -23,9 +21,7 @@ import com.simohypers.limusic.kotlinytmusicscraper.YouTube
 import com.simohypers.limusic.kotlinytmusicscraper.extension.verifyYouTubePlaylistId
 import com.simohypers.limusic.kotlinytmusicscraper.models.MusicShelfRenderer
 import com.simohypers.limusic.kotlinytmusicscraper.models.SongItem
-import com.simohypers.limusic.kotlinytmusicscraper.models.response.SearchResponse
 import com.simohypers.limusic.kotlinytmusicscraper.pages.NextPage
-import com.simohypers.limusic.kotlinytmusicscraper.pages.SearchPage
 import com.simohypers.limusic.kotlinytmusicscraper.parser.getPlaylistContinuation
 import com.simohypers.limusic.logger.Logger
 import kotlinx.coroutines.Dispatchers
@@ -382,77 +378,6 @@ internal class LocalPlaylistRepositoryImpl(
             ?: localDataSource.getSetVideoId(videoId, listOf(""))
     }
 
-    override fun getSuggestionsTrackForPlaylist(id: Long): Flow<LocalResource<Pair<String?, List<Track>>>> =
-        flow {
-            val localPlaylist = localDataSource.getLocalPlaylist(id) ?: return@flow
-            val ytPlaylistId = localPlaylist.youtubePlaylistId ?: return@flow
-
-            youTube
-                .getSuggestionsTrackForPlaylist(ytPlaylistId)
-                .onSuccess { data ->
-                    val listSongItem = data?.second?.map { it.toTrack() }
-                    if (data != null && !listSongItem.isNullOrEmpty()) {
-                        emit(
-                            LocalResource.Success(
-                                Pair(
-                                    data.first,
-                                    listSongItem,
-                                ),
-                            ),
-                        )
-                    } else {
-                        emit(LocalResource.Error("List suggestions is null"))
-                    }
-                }.onFailure { e ->
-                    Logger.w(TAG, "getSuggestionsTrackForPlaylist: $e")
-                    emit(LocalResource.Error(e.message ?: "Error"))
-                }
-        }
-
-    override fun reloadSuggestionPlaylist(reloadParams: String): Flow<LocalResource<Pair<String?, List<Track>>>> =
-        flow {
-            runCatching {
-                emit(LocalResource.Loading())
-                youTube
-                    .customQuery(browseId = "", continuation = reloadParams, setLogin = true)
-                    .onSuccess { values ->
-                        val data = values.continuationContents?.musicShelfContinuation?.contents
-                        val dataResult:
-                            ArrayList<SearchResponse.ContinuationContents.MusicShelfContinuation.Content> =
-                            arrayListOf()
-                        if (!data.isNullOrEmpty()) {
-                            dataResult.addAll(data)
-                        }
-                        val reloadParamsNew =
-                            values.continuationContents
-                                ?.musicShelfContinuation
-                                ?.continuations
-                                ?.get(
-                                    0,
-                                )?.reloadContinuationData
-                                ?.continuation
-                        if (dataResult.isNotEmpty()) {
-                            val listTrack: ArrayList<Track> = arrayListOf()
-                            dataResult.forEach {
-                                listTrack.add(
-                                    (
-                                        SearchPage.toYTItem(
-                                            it.musicResponsiveListItemRenderer,
-                                        ) as SongItem
-                                    ).toTrack(),
-                                )
-                            }
-                            emit(LocalResource.Success(Pair(reloadParamsNew, listTrack.toList())))
-                        } else {
-                            emit(LocalResource.Error("Empty data"))
-                        }
-                    }.onFailure { exception ->
-                        Logger.w(TAG, "reloadSuggestionPlaylist: $exception")
-                        emit(LocalResource.Error(exception.message ?: "Error"))
-                    }
-            }
-        }.flowOn(Dispatchers.IO)
-
     override fun getYouTubeSetVideoId(youtubePlaylistId: String): Flow<List<SetVideoIdEntity>> =
         flow {
             runCatching {
@@ -562,7 +487,7 @@ internal class LocalPlaylistRepositoryImpl(
                                 ),
                             )
                         }
-                        emit(LocalResource.Success(it.status))
+                        emit(LocalResource.Success(it.playlistEditResults.first().playlistEditVideoAddedResultData.setVideoId))
                     } else {
                         emit(LocalResource.Error("FAILED"))
                     }

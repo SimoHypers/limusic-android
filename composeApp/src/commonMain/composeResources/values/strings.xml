@@ -282,7 +282,10 @@
     <string name="other_app">Other app</string>
     <string name="database">App database</string>
     <string name="free_space">Free space</string>
-    <string name="suggest">Suggestion</string>
+    <string name="suggestions">Suggestions</string>
+    <string name="suggestions_hint">Based on what's in this playlist</string>
+    <string name="suggestions_failed">Couldn't load suggestions.</string>
+    <string name="add_to_this_playlist">Add %1$s to this playlist</string>
     <string name="reload">Reload</string>
     <string name="sort_by">Sort by</string>
     <string name="copyright" translatable="false">©2023-%1$s Tuan Minh Nguyen Duc (maxrave-dev)</string>

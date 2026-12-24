@@ -33,6 +33,7 @@ import com.simohypers.limusic.kotlinytmusicscraper.models.WatchEndpoint
 import com.simohypers.limusic.kotlinytmusicscraper.models.response.LikeStatus
 import com.simohypers.limusic.kotlinytmusicscraper.pages.NextPage
 import com.simohypers.limusic.kotlinytmusicscraper.parser.getPlaylistContinuation
+import com.simohypers.limusic.kotlinytmusicscraper.parser.getPlaylistSuggestions
 import com.simohypers.limusic.logger.Logger
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -62,6 +63,9 @@ private const val LIKED_MUSIC_SYNC_EVERY_MS = 30 * 60 * 1000L
 private const val LIKED_MUSIC_BACKOFF_MS = 6 * 60 * 60 * 1000L
 private const val LIKED_MUSIC_PAGE_GAP_MS = 1500L
 private const val LIKED_MUSIC_MAX_PAGES = 50
+
+/** Marks a suggestions token as the playlist radio's: what follows is the radio's own, if any yet. */
+private const val RADIO_TOKEN = "radio:"
 
 internal class SongRepositoryImpl(
     private val dataStoreManager: DataStoreManager,
@@ -679,6 +683,29 @@ internal class SongRepositoryImpl(
                     }
             }
         }.flowOn(Dispatchers.IO)
+
+    override suspend fun getPlaylistSuggestions(
+        playlistId: String,
+        token: String?,
+    ): Pair<List<Track>, String?>? =
+        withContext(Dispatchers.IO) {
+            suspend fun picks(items: List<SongItem>) =
+                items.preferAudioWhenRadioAudioOnly(isRadio = true).toListTrack().withoutBlocked(dataStoreManager.pickFilter())
+
+            if (token != null && !token.startsWith(RADIO_TOKEN)) {
+                val (items, refresh) =
+                    youTube.customQuery(browseId = null, continuation = token, setLogin = true).getOrNull()?.getPlaylistSuggestions()
+                        ?: return@withContext null
+                val tracks = picks(items)
+                // A shelf with no refresh of its own hands the next batch to the radio.
+                if (tracks.isNotEmpty()) return@withContext Pair(tracks, refresh ?: RADIO_TOKEN)
+            }
+            val after = token?.takeIf { it.startsWith(RADIO_TOKEN) }?.removePrefix(RADIO_TOKEN)?.ifEmpty { null }
+            val next =
+                youTube.next(WatchEndpoint(playlistId = "RDAMPL${playlistId.removePrefix("VL")}"), after).getOrNull()
+                    ?: return@withContext null
+            Pair(picks(next.items), next.continuation?.let { RADIO_TOKEN + it })
+        }
 
     override fun getRadioFromEndpoint(endpoint: YouTubeWatchEndpoint): Flow<Resource<Pair<List<Track>, String?>>> =
         flow {

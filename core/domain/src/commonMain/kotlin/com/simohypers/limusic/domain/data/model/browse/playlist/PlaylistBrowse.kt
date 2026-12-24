@@ -28,4 +28,6 @@ data class PlaylistBrowse(
     val authorThumbnails: List<String> = emptyList(),
     val sortMenu: PlaylistSortMenu? = null,
     val collaborative: Boolean = false,
+    /** Fetches YouTube's suggestions for this playlist; only on one you own. */
+    val suggestionsToken: String? = null,
 )

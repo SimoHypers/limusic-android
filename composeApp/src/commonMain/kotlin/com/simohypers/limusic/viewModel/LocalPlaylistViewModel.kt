@@ -53,10 +53,7 @@ import kotlinx.datetime.LocalDateTime
 import org.koin.core.component.inject
 import limusic.composeapp.generated.resources.Res
 import limusic.composeapp.generated.resources.add_to_queue
-import limusic.composeapp.generated.resources.added_to_playlist
 import limusic.composeapp.generated.resources.added_to_queue
-import limusic.composeapp.generated.resources.added_to_youtube_playlist
-import limusic.composeapp.generated.resources.can_t_add_to_youtube_playlist
 import limusic.composeapp.generated.resources.can_t_delete_from_youtube_playlist
 import limusic.composeapp.generated.resources.delete
 import limusic.composeapp.generated.resources.delete_song_from_playlist
@@ -67,7 +64,6 @@ import limusic.composeapp.generated.resources.playlist_is_empty
 import limusic.composeapp.generated.resources.downloading
 import limusic.composeapp.generated.resources.removed_download
 import limusic.composeapp.generated.resources.removed_from_YouTube_playlist
-import limusic.composeapp.generated.resources.suggest
 import limusic.composeapp.generated.resources.updated
 import limusic.composeapp.generated.resources.updated_to_youtube_playlist
 import limusic.composeapp.generated.resources.updating
@@ -82,7 +78,6 @@ class LocalPlaylistViewModel(
 ) : BaseViewModel() {
     private val downloadUtils: DownloadHandler by inject<DownloadHandler>()
 
-    var loading: MutableStateFlow<Boolean> = MutableStateFlow(false)
 
     private val _uiState: MutableStateFlow<LocalPlaylistState> = MutableStateFlow(LocalPlaylistState.initial())
     val uiState: StateFlow<LocalPlaylistState> get() = _uiState
@@ -146,22 +141,7 @@ class LocalPlaylistViewModel(
                                 .collectLatest { downloadUtils.downloadTracks(localPlaylistRepository.getFullPlaylistTracks(id)) }
                         }
                 }
-            val resetSuggestions =
-                launch {
-                    uiState
-                        .map {
-                            it.id
-                        }.distinctUntilChanged()
-                        .collectLatest {
-                            _uiState.update {
-                                it.copy(
-                                    suggestions = null,
-                                )
-                            }
-                        }
-                }
             listTrackStringJob.join()
-            resetSuggestions.join()
         }
     }
 
@@ -189,83 +169,6 @@ class LocalPlaylistViewModel(
                     localPlaylistRepository.searchTracks(uiState.value.id, query)
                 }
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-    fun getSuggestions(playlistId: Long) {
-        loading.value = true
-        viewModelScope.launch {
-            localPlaylistRepository.getSuggestionsTrackForPlaylist(playlistId).collectLatestResource(
-                onSuccess = { res ->
-                    val reloadParams = res?.first
-                    val songs = res?.second
-                    if (reloadParams != null && songs != null) {
-                        _uiState.update {
-                            it.copy(
-                                suggestions =
-                                    LocalPlaylistState.SuggestionSongs(
-                                        reloadParams = reloadParams,
-                                        songs = songs,
-                                    ),
-                            )
-                        }
-                    } else {
-                        _uiState.update {
-                            it.copy(
-                                suggestions = null,
-                            )
-                        }
-                    }
-                    loading.value = false
-                },
-                onError = { e ->
-                    makeToast(e)
-                    loading.value = false
-                    _uiState.update {
-                        it.copy(
-                            suggestions = null,
-                        )
-                    }
-                },
-            )
-        }
-    }
-
-    fun reloadSuggestion() {
-        loading.value = true
-        viewModelScope.launch {
-            val param = uiState.value.suggestions?.reloadParams
-            if (param != null) {
-                localPlaylistRepository.reloadSuggestionPlaylist(param).collectLatestResource(
-                    onSuccess = { res ->
-                        val reloadParams = res?.first
-                        val songs = res?.second
-                        if (reloadParams != null && songs != null) {
-                            _uiState.update {
-                                it.copy(
-                                    suggestions =
-                                        LocalPlaylistState.SuggestionSongs(
-                                            reloadParams = reloadParams,
-                                            songs = songs,
-                                        ),
-                                )
-                            }
-                        } else {
-                            _uiState.update {
-                                it.copy(
-                                    suggestions = null,
-                                )
-                            }
-                        }
-                        loading.value = false
-                    },
-                    onError = {
-                        _uiState.update { it.copy(suggestions = null) }
-                        makeToast(getString(Res.string.error))
-                        loading.value = false
-                    },
-                )
-            }
-        }
-    }
-
     fun updatePlaylistDownloadState(
         id: Long,
         state: Int,
@@ -413,71 +316,12 @@ class LocalPlaylistViewModel(
         }
     }
 
-    fun removeListSuggestion() {
-        _uiState.update { it.copy(suggestions = null) }
-    }
-
-    fun addSuggestTrackToListTrack(track: Track) {
-        viewModelScope.launch {
-            _uiState.update { state ->
-                state.copy(
-                    suggestions =
-                        state.suggestions?.copy(
-                            songs = state.suggestions.songs.filter { it.videoId != track.videoId },
-                        ),
-                )
-            }
-            _uiState.value.id.let { id ->
-                localPlaylistRepository
-                    .addTrackToLocalPlaylist(
-                        id,
-                        track.toSongEntity(),
-                        getString(Res.string.added_to_playlist),
-                        getString(Res.string.added_to_youtube_playlist),
-                        getString(Res.string.can_t_add_to_youtube_playlist),
-                    ).collectLatestResource(
-                        onSuccess = { makeToast(it) },
-                        onError = {
-                            makeToast(it)
-                        },
-                    )
-            }
-        }
-    }
-
     fun onUIEvent(ev: LocalPlaylistUIEvent) {
         when (ev) {
             is LocalPlaylistUIEvent.ItemClick -> {
                 val list = tracks.value ?: return
                 val index = list.indexOfFirst { it.first.videoId == ev.videoId }
                 if (index >= 0) play(list.map { it.first.toTrack() }, index)
-            }
-
-            is LocalPlaylistUIEvent.SuggestionsItemClick -> {
-                val suggestionsList = uiState.value.suggestions?.songs ?: return
-                val clickedSong = suggestionsList.find { it.videoId == ev.videoId } ?: return
-
-                setQueueData(
-                    QueueData.Data(
-                        listTracks = suggestionsList.toCollection(ArrayList()),
-                        firstPlayedTrack = clickedSong,
-                        playlistId = "RDAMVM${clickedSong.videoId}",
-                        playlistName = "${
-                            getString(
-                                Res.string.playlist,
-                            )
-                        } \"${uiState.value.title}\" ${
-                            getString(Res.string.suggest)
-                        }",
-                        playlistType = PlaylistType.RADIO,
-                        continuation = null,
-                    ),
-                )
-                loadMediaItem(
-                    clickedSong,
-                    Config.PLAYLIST_CLICK,
-                    0,
-                )
             }
 
             is LocalPlaylistUIEvent.PlayClick -> {
@@ -701,10 +545,6 @@ sealed class LocalPlaylistUIEvent {
         val videoId: String,
     ) : LocalPlaylistUIEvent()
 
-    data class SuggestionsItemClick(
-        val videoId: String,
-    ) : LocalPlaylistUIEvent()
-
     data object PlayClick : LocalPlaylistUIEvent()
 
     data object ShuffleClick : LocalPlaylistUIEvent()
@@ -725,18 +565,7 @@ data class LocalPlaylistState(
     val isLoadedFull: Boolean = false,
     val loadState: PlaylistLoadState = PlaylistLoadState.Loading,
     val sort: ListSort = ListSort(),
-    val suggestions: SuggestionSongs? = null,
 ) {
-    sealed class SuggestionState {
-        data object Loading : SuggestionState()
-
-        data object Error : SuggestionState()
-
-        data class Success(
-            val suggestSongs: SuggestionSongs,
-        ) : SuggestionState()
-    }
-
     sealed class PlaylistLoadState {
         data object Loading : PlaylistLoadState()
 
@@ -744,11 +573,6 @@ data class LocalPlaylistState(
 
         data object Success : PlaylistLoadState()
     }
-
-    data class SuggestionSongs(
-        val reloadParams: String,
-        val songs: List<Track>,
-    )
 
     companion object {
         fun initial(): LocalPlaylistState =
