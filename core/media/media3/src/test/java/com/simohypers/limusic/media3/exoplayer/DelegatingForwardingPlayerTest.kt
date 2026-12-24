@@ -75,4 +75,43 @@ class DelegatingForwardingPlayerTest {
         assertEquals(1, precached.listeners.size)
         assertEquals(0, ended.listeners.size)
     }
+
+    @Test
+    fun stopGoesThroughTheAdapterNotTheRawPlayer() {
+        val playing = FakePlayer(Player.STATE_READY, playWhenReady = true)
+        val rawCalls = mutableListOf<String>()
+        val raw =
+            Proxy.newProxyInstance(Player::class.java.classLoader, arrayOf(Player::class.java)) { proxy, method, args ->
+                rawCalls += method.name
+                method.invoke(playing.player, *(args ?: emptyArray()))
+            } as Player
+        val forwarding = DelegatingForwardingPlayer(raw)
+        var adapterStops = 0
+        forwarding.playlistNavigationProvider =
+            object : DelegatingForwardingPlayer.PlaylistNavigationProvider {
+                override fun hasNextMediaItem() = false
+
+                override fun hasPreviousMediaItem() = false
+
+                override fun seekToNext() = Unit
+
+                override fun seekToPrevious() = Unit
+
+                override fun play() = Unit
+
+                override fun pause() = Unit
+
+                override fun setPlayWhenReady(playWhenReady: Boolean) = Unit
+
+                override fun stop() {
+                    adapterStops++
+                }
+            }
+
+        // A car turning off sends STOP over Bluetooth, through the session to this player.
+        forwarding.stop()
+
+        assertEquals(1, adapterStops)
+        assertEquals(false, "stop" in rawCalls)
+    }
 }

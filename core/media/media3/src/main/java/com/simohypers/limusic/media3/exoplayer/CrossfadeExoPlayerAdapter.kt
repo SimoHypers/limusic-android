@@ -626,6 +626,8 @@ internal class CrossfadeExoPlayerAdapter(
 
                 override fun pause(): Unit = this@CrossfadeExoPlayerAdapter.pause()
 
+                override fun stop(): Unit = this@CrossfadeExoPlayerAdapter.stop()
+
                 override fun setPlayWhenReady(playWhenReady: Boolean) {
                     this@CrossfadeExoPlayerAdapter.playWhenReady = playWhenReady
                 }
