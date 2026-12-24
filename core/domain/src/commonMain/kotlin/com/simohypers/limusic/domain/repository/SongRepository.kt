@@ -210,6 +210,16 @@ interface SongRepository {
     fun getRelatedData(videoId: String): Flow<Resource<Pair<List<Track>, String?>>>
 
     fun getRadioFromEndpoint(endpoint: YouTubeWatchEndpoint): Flow<Resource<Pair<List<Track>, String?>>>
+
+    /**
+     * One batch of songs that would fit a playlist you own, and the token for the next. [token] is
+     * the playlist page's own at first. YouTube's shelf, or the playlist's radio where it has none
+     * (a playlist past 100 songs). Null when the request failed.
+     */
+    suspend fun getPlaylistSuggestions(
+        playlistId: String,
+        token: String?,
+    ): Pair<List<Track>, String?>?
 }
 @OptIn(ExperimentalCoroutinesApi::class)
 fun SongRepository.collectionDownload(

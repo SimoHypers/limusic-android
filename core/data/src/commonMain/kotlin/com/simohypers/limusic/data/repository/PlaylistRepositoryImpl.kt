@@ -38,6 +38,7 @@ import com.simohypers.limusic.kotlinytmusicscraper.parser.CollaborationRefusedEx
 import com.simohypers.limusic.kotlinytmusicscraper.parser.getPlaylistContinuation
 import com.simohypers.limusic.kotlinytmusicscraper.parser.getPlaylistRadioEndpoint
 import com.simohypers.limusic.kotlinytmusicscraper.parser.getPlaylistShuffleEndpoint
+import com.simohypers.limusic.kotlinytmusicscraper.parser.getSuggestionsToken
 import com.simohypers.limusic.kotlinytmusicscraper.parser.params
 import com.simohypers.limusic.kotlinytmusicscraper.parser.playlistSortMenu
 import com.simohypers.limusic.logger.Logger
@@ -631,6 +632,7 @@ internal class PlaylistRepositoryImpl(
                                                 radioEndpoint = radioEndpoint?.toYouTubeWatchEndpoint(),
                                                 privacy = privacy ?: playlist.privacy,
                                                 owned = editableHeader != null || localCollab,
+                                                suggestionsToken = result.getSuggestionsToken().takeIf { editableHeader != null || localCollab },
                                                 saved = saved,
                                                 sortMenu = shelf?.header?.playlistSortMenu(),
                                                 collaborative = playlist.collaborative || localCollab,

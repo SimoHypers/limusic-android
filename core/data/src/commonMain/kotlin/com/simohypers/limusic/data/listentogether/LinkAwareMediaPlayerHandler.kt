@@ -389,6 +389,17 @@ class LinkAwareMediaPlayerHandler(
         row(position)?.let { (at, id) -> deviceLink.remote(LinkRemote.Remove(at, id)) }
     }
 
+    // The last first: a row taken out leaves the places before it as they were.
+    override fun removeMediaItems(positions: List<Int>) {
+        if (remote.value == null && !isGuest()) local.removeMediaItems(positions) else positions.sortedDescending().forEach(::removeMediaItem)
+    }
+
+    override fun moveItemsToPlayNext(positions: List<Int>) {
+        if (remote.value == null && !isGuest()) return local.moveItemsToPlayNext(positions)
+        val first = currentOrderIndex() + 1
+        positions.filter { it >= first }.sorted().forEachIndexed { k, from -> if (from != first + k) moveInQueue(from, first + k) }
+    }
+
     override fun moveInQueue(
         from: Int,
         to: Int,
@@ -430,6 +441,11 @@ class LinkAwareMediaPlayerHandler(
         if (hostOnly()) return
         if (remote.value == null) return local.clearQueued()
         deviceLink.remote(LinkRemote.ClearQueued)
+    }
+
+    // The link has no word for it, and a room's queue is the host's to clear.
+    override fun clearQueue() {
+        if (remote.value == null && !hostOnly()) local.clearQueue()
     }
 
     override fun currentOrderIndex(): Int = remoteQueue.value?.current ?: local.currentOrderIndex()

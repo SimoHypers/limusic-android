@@ -12,21 +12,12 @@ import limusic.composeapp.generated.resources.liked_songs_count
 import limusic.composeapp.generated.resources.playlist
 import limusic.composeapp.generated.resources.new_playlist_where_device
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -47,15 +38,12 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
@@ -79,19 +67,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.PointerInputChange
@@ -102,7 +81,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.simohypers.limusic.common.LOCAL_PLAYLIST_ID
-import com.simohypers.limusic.domain.data.entities.LocalPlaylistEntity
 import com.simohypers.limusic.domain.data.entities.SongEntity
 import com.simohypers.limusic.domain.utils.PlaylistSort
 import com.simohypers.limusic.domain.utils.toTrack
@@ -122,7 +100,6 @@ import com.simohypers.limusic.ui.component.RippleIconButton
 import com.simohypers.limusic.ui.component.SearchBarEnter
 import com.simohypers.limusic.ui.component.SearchBarExit
 import com.simohypers.limusic.ui.component.SongFullWidthItems
-import com.simohypers.limusic.ui.component.SuggestItems
 import com.simohypers.limusic.ui.component.painterPlaylistThumbnail
 import com.simohypers.limusic.ui.component.pillSurface
 import com.simohypers.limusic.ui.component.rememberDragDropState
@@ -137,7 +114,6 @@ import com.simohypers.limusic.ui.icon.MoreVert
 import com.simohypers.limusic.ui.icon.Search
 import com.simohypers.limusic.ui.icon.LimusicIcons
 import com.simohypers.limusic.ui.icon.Sort
-import com.simohypers.limusic.ui.icon.TipsAndUpdates
 import com.simohypers.limusic.ui.theme.typo
 import com.simohypers.limusic.ui.navigation.destination.list.PlaylistDestination
 import com.simohypers.limusic.viewModel.ListSort
@@ -151,7 +127,6 @@ import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.launch
@@ -159,12 +134,9 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import limusic.composeapp.generated.resources.Res
-import limusic.composeapp.generated.resources.cancel
 import limusic.composeapp.generated.resources.custom_order
-import limusic.composeapp.generated.resources.reload
 import limusic.composeapp.generated.resources.search
 import limusic.composeapp.generated.resources.sort_by
-import limusic.composeapp.generated.resources.suggest
 import limusic.composeapp.generated.resources.your_playlist
 
 private const val TAG = "LocalPlaylistScreen"
@@ -192,31 +164,6 @@ fun LocalPlaylistScreen(
 
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    val aiPainter = rememberVectorPainter(LimusicIcons.TipsAndUpdates)
-    val limit = 1.5f
-    val transition = rememberInfiniteTransition(label = "shimmer")
-    val progressAnimated by transition.animateFloat(
-        initialValue = -limit,
-        targetValue = limit,
-        animationSpec =
-            infiniteRepeatable(
-                animation = tween(5000, easing = LinearEasing),
-                repeatMode = RepeatMode.Reverse,
-            ),
-        label = "shimmer",
-    )
-    val infiniteTransition = rememberInfiniteTransition(label = "rotation")
-    val angle by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec =
-            infiniteRepeatable(
-                animation = tween(5000, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart,
-            ),
-        label = "rotation",
-    )
-
     val lazyState = rememberLazyListState()
     val firstItemVisible by remember {
         derivedStateOf {
@@ -225,11 +172,9 @@ fun LocalPlaylistScreen(
     }
     val download by viewModel.download.collectAsStateWithLifecycle()
     var shouldHideTopBar by rememberSaveable { mutableStateOf(false) }
-    var shouldShowSuggestions by rememberSaveable { mutableStateOf(false) }
 
     val selection = rememberTrackSelection()
     val tracks by viewModel.tracks.collectAsStateWithLifecycle()
-    var shouldShowSuggestButton by rememberSaveable { mutableStateOf(false) }
 
     val playingTrack by sharedViewModel.nowPlayingState
         .mapLatest {
@@ -244,8 +189,6 @@ fun LocalPlaylistScreen(
         }
     }
 
-    val suggestedTracks by viewModel.uiState.map { it.suggestions?.songs ?: emptyList() }.collectAsState(initial = emptyList())
-    val suggestionsLoading by viewModel.loading.collectAsStateWithLifecycle()
     var firstTimeGetLocalPlaylist by rememberSaveable {
         mutableStateOf(false)
     }
@@ -298,25 +241,13 @@ fun LocalPlaylistScreen(
         playlistBottomSheetShow = true
     }
 
-    LaunchedEffect(key1 = shouldShowSuggestions) {
-        if (suggestedTracks.isEmpty() && uiState.syncState != LocalPlaylistEntity.YouTubeSyncState.NotSynced) {
-            viewModel.getSuggestions(uiState.id)
-        }
-    }
-
     LaunchedEffect(key1 = id) {
         if (id != uiState.id) {
             Logger.d("PlaylistScreen", "new id: $id")
-            viewModel.removeListSuggestion()
             viewModel.updatePlaylistState(id, true)
             delay(100)
             firstTimeGetLocalPlaylist = true
         }
-    }
-    LaunchedEffect(key1 = uiState) {
-        shouldShowSuggestButton =
-            !uiState.ytPlaylistId.isNullOrEmpty() &&
-            uiState.syncState == LocalPlaylistEntity.YouTubeSyncState.Synced
     }
     LaunchedEffect(key1 = firstItemVisible) {
         shouldHideTopBar = !firstItemVisible
@@ -474,47 +405,6 @@ fun LocalPlaylistScreen(
                         ) {
                             // Only a playlist imported from a Spotify link draws it.
                             SpotifySourceButton(SpotifyImport.localKey(id))
-                            // YouTube's suggestions, only while synced with YouTube.
-                            if (shouldShowSuggestButton) {
-                                IconButton(
-                                    onClick = { shouldShowSuggestions = !shouldShowSuggestions },
-                                    modifier = Modifier.size(40.dp),
-                                ) {
-                                    Box(
-                                        modifier =
-                                            Modifier
-                                                .size(24.dp)
-                                                .graphicsLayer {
-                                                    compositingStrategy = CompositingStrategy.Offscreen
-                                                }.drawWithContent {
-                                                    val width = size.width
-                                                    val height = size.height
-                                                    val offsetDraw = width * progressAnimated
-                                                    val brush =
-                                                        Brush.linearGradient(
-                                                            colors =
-                                                                listOf(
-                                                                    Color(0xFF4C82EF),
-                                                                    Color(0xFFD96570),
-                                                                ),
-                                                            start = Offset(offsetDraw, 0f),
-                                                            end =
-                                                                Offset(
-                                                                    offsetDraw + width,
-                                                                    height,
-                                                                ),
-                                                        )
-                                                    with(aiPainter) {
-                                                        draw(size = Size(width, height))
-                                                    }
-                                                    drawRect(
-                                                        brush = brush,
-                                                        blendMode = BlendMode.SrcIn,
-                                                    )
-                                                },
-                                    )
-                                }
-                            }
                             IconButton(onClick = { showSearchBar = true }, modifier = Modifier.size(40.dp)) {
                                 Icon(LimusicIcons.Search, "Search in playlist", tint = MaterialTheme.colorScheme.onSurface)
                             }
@@ -561,65 +451,6 @@ fun LocalPlaylistScreen(
                     )
                 }
                 Column(Modifier.padding(horizontal = 16.dp)) {
-                    AnimatedVisibility(visible = shouldShowSuggestions) {
-                        Column(
-                            modifier = Modifier.animateContentSize(),
-                        ) {
-                            Spacer(modifier = Modifier.size(8.dp))
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = stringResource(Res.string.suggest),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    modifier =
-                                        Modifier
-                                            .padding(vertical = 8.dp)
-                                            .weight(1f),
-                                )
-                                TextButton(
-                                    onClick = { viewModel.reloadSuggestion() },
-                                    modifier = Modifier.padding(horizontal = 8.dp),
-                                ) {
-                                    Text(text = stringResource(Res.string.reload))
-                                }
-                            }
-                            Spacer(modifier = Modifier.size(8.dp))
-                            Crossfade(targetState = suggestionsLoading) {
-                                if (it) {
-                                    CenterLoadingBox(
-                                        modifier =
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .height(200.dp),
-                                    )
-                                } else {
-                                    Column {
-                                        suggestedTracks.forEach { track ->
-                                            SuggestItems(
-                                                track = track,
-                                                isPlaying = playingTrack?.videoId == track.videoId,
-                                                onAddClickListener = {
-                                                    viewModel.addSuggestTrackToListTrack(
-                                                        track,
-                                                    )
-                                                },
-                                                onClickListener = {
-                                                    viewModel.onUIEvent(LocalPlaylistUIEvent.SuggestionsItemClick(track.videoId))
-                                                },
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                            Spacer(modifier = Modifier.size(12.dp))
-                            HorizontalDivider(
-                                color = MaterialTheme.colorScheme.outlineVariant,
-                                thickness = 0.5.dp,
-                            )
-                            Spacer(modifier = Modifier.size(8.dp))
-                        }
-                    }
                     // Dragging is for the stored order: only on Custom order, and never reversed.
                     // Other sorts get the YouTube playlist page's gap instead.
                     if (uiState.sort.sort != PlaylistSort.DEFAULT) {

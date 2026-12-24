@@ -30,6 +30,8 @@ import com.simohypers.limusic.domain.repository.collectionDownload
 import com.simohypers.limusic.domain.utils.PlaylistSort
 import com.simohypers.limusic.domain.utils.PlaylistSortMenu
 import com.simohypers.limusic.domain.utils.Resource
+import com.simohypers.limusic.domain.utils.SuggestionShelf
+import com.simohypers.limusic.domain.utils.collectResource
 import com.simohypers.limusic.domain.utils.isRadioPlaylistId
 import com.simohypers.limusic.domain.utils.toListVideoId
 import com.simohypers.limusic.domain.utils.toPlaylistEntity
@@ -61,6 +63,8 @@ import kotlinx.coroutines.flow.singleOrNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import limusic.composeapp.generated.resources.loading_playlist
 import limusic.composeapp.generated.resources.starting_radio
 import org.jetbrains.compose.resources.getPluralString
@@ -88,6 +92,7 @@ import limusic.composeapp.generated.resources.removed_from_this_playlist
 import limusic.composeapp.generated.resources.shuffle
 import limusic.composeapp.generated.resources.sort_failed
 import limusic.composeapp.generated.resources.sort_not_saved
+import limusic.composeapp.generated.resources.suggestions
 import limusic.composeapp.generated.resources.view_count
 import limusic.composeapp.generated.resources.youtube_write_failed
 
@@ -267,7 +272,108 @@ class PlaylistViewModel(
         }
     }
 
+    // --- songs suggested under a playlist you own (SuggestionShelf.kt, desktop's picks) ---
+    private val _suggestions = MutableStateFlow(PlaylistSuggestions())
+    val suggestions: StateFlow<PlaylistSuggestions> = _suggestions
+
+    /** Where the next batch picks up: the page's token at first, then each batch's own. */
+    private var suggestionsToken: String? = null
+    private var suggestionsJob: Job? = null
+    private val adding = Mutex()
+
+    /** The foot of the list came on screen. Asked for once a visit, not with the page: most visits never get there. */
+    fun loadSuggestions() {
+        if (!_suggestions.value.asked) fetchSuggestions()
+    }
+
+    /** Reload: the rest of what was fetched first, then a new batch. */
+    fun nextSuggestions() {
+        val s = _suggestions.value
+        if (s.loading) return
+        if (s.shelf.dry) fetchSuggestions() else _suggestions.update { it.copy(shelf = it.shelf.deal()) }
+    }
+
+    private fun fetchSuggestions() {
+        val id = playlistId
+        _suggestions.update { it.copy(asked = true, loading = true, failed = false) }
+        suggestionsJob =
+            viewModelScope.launch {
+                // Up to three asks, like desktop: a radio page can be all songs offered before.
+                for (ask in 1..3) {
+                    val batch = songRepository.getPlaylistSuggestions(id, suggestionsToken)
+                    if (batch == null) {
+                        _suggestions.update { it.copy(loading = false, failed = true) }
+                        return@launch
+                    }
+                    suggestionsToken = batch.second
+                    val inPlaylist = _tracks.value.mapTo(HashSet()) { it.videoId }
+                    _suggestions.update { it.copy(shelf = it.shelf.stock(batch.first, inPlaylist)) }
+                    if (!_suggestions.value.shelf.dry) {
+                        _suggestions.update { it.copy(shelf = it.shelf.deal()) }
+                        break
+                    }
+                    if (batch.second == null) break
+                }
+                _suggestions.update { it.copy(loading = false) }
+            }
+    }
+
+    /** Puts a suggested song at the end of the playlist; [onAdded] runs once YouTube has it. */
+    fun addSuggestion(
+        track: Track,
+        onAdded: () -> Unit,
+    ) {
+        if (track.videoId in _suggestions.value.adding) return
+        val id = playlistId
+        _suggestions.update { it.copy(adding = it.adding + track.videoId) }
+        viewModelScope.launch {
+            var setVideoId: String? = null
+            // One at a time, so quick taps land in the order they were made.
+            adding.withLock {
+                localPlaylistRepository.addYouTubePlaylistItem(id, track.videoId).collectResource(onSuccess = { setVideoId = it })
+            }
+            val added = setVideoId
+            if (added != null) {
+                onAdded()
+                songRepository.insertSong(track.toSongEntity().copy(inLibrary = Config.REMOVED_SONG_DATE_TIME)).firstOrNull()
+            }
+            // Another playlist took this page over meanwhile: its rows are not these.
+            if (playlistId != id) return@launch
+            // The + comes back only as the song leaves the shelf, or a second tap adds it twice.
+            _suggestions.update {
+                it.copy(adding = it.adding - track.videoId, shelf = if (added != null) it.shelf.take(track.videoId) else it.shelf)
+            }
+            if (added == null) {
+                makeToast(getString(Res.string.youtube_write_failed))
+                return@launch
+            }
+            mutationRevision++
+            // A reload that landed meanwhile already brought the new row.
+            if (_tracks.value.none { it.setVideoId == added }) {
+                _tracks.update { it + track.copy(setVideoId = added, removableFromPlaylist = true) }
+                _removed.update { it - 1 }
+            }
+            if (_suggestions.value.shelf.items.isEmpty()) nextSuggestions()
+        }
+    }
+
+    /** A tapped suggestion plays the ones on screen as a queue of their own. */
+    fun playSuggestion(track: Track) {
+        val list = _suggestions.value.shelf.items
+        setQueueData(
+            QueueData.Data(
+                listTracks = list,
+                firstPlayedTrack = track,
+                playlistName = getString(Res.string.suggestions),
+                playlistType = PlaylistType.PLAYLIST,
+            ),
+        )
+        loadMediaItem(track, Config.PLAYLIST_CLICK, list.indexOf(track))
+    }
+
     private fun resetData() {
+        suggestionsJob?.cancel()
+        _suggestions.value = PlaylistSuggestions()
         _showAi.value = false
         _uiState.value = Loading
         _playlistEntity.value = null
@@ -397,6 +503,8 @@ class PlaylistViewModel(
         _tracksListState.value = if (data.second.isNullOrEmpty()) ListState.PAGINATION_EXHAUST else ListState.IDLE
         _removed.value = 0
         listFromYouTube = true
+        // A reload keeps the shelf that is up, and where it got to.
+        if (!_suggestions.value.asked) suggestionsToken = data.first.suggestionsToken
         _uiState.value =
             Success(
                 data =
@@ -918,7 +1026,7 @@ class PlaylistViewModel(
 
     private val _removed = MutableStateFlow(0)
 
-    /** Rows taken out with [removeTracks] this visit, off the header's song count. */
+    /** Rows taken out with [removeTracks] this visit, less those [addSuggestion] put in: off the header's song count. */
     val removed: StateFlow<Int> = _removed
 
     /**
@@ -995,6 +1103,18 @@ class PlaylistViewModel(
         super.onCleared()
         playlistEntityJob?.cancel()
     }
+}
+
+data class PlaylistSuggestions(
+    val shelf: SuggestionShelf = SuggestionShelf(),
+    val asked: Boolean = false,
+    val loading: Boolean = false,
+    val failed: Boolean = false,
+    /** On their way into the playlist. */
+    val adding: Set<String> = emptySet(),
+) {
+    /** Something to show, or about to be: a playlist YouTube suggests nothing for has no shelf. */
+    val live: Boolean get() = !asked || loading || failed || shelf.items.isNotEmpty()
 }
 
 data class PlaylistSortState(

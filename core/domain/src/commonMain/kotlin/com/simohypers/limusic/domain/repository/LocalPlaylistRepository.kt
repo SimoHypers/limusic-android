@@ -4,7 +4,6 @@ import com.simohypers.limusic.domain.data.entities.LocalPlaylistEntity
 import com.simohypers.limusic.domain.data.entities.PairSongLocalPlaylist
 import com.simohypers.limusic.domain.data.entities.SetVideoIdEntity
 import com.simohypers.limusic.domain.data.entities.SongEntity
-import com.simohypers.limusic.domain.data.model.browse.album.Track
 import com.simohypers.limusic.domain.utils.LocalResource
 import kotlinx.coroutines.flow.Flow
 
@@ -143,12 +142,9 @@ interface LocalPlaylistRepository {
         errorMessage: String,
     ): Flow<LocalResource<String>>
 
-    fun getSuggestionsTrackForPlaylist(id: Long): Flow<LocalResource<Pair<String?, List<Track>>>>
-
-    fun reloadSuggestionPlaylist(reloadParams: String): Flow<LocalResource<Pair<String?, List<Track>>>>
-
     fun getYouTubeSetVideoId(youtubePlaylistId: String): Flow<List<SetVideoIdEntity>>
 
+    /** Succeeds with the new row's setVideoId. YouTube refuses a song the playlist already holds. */
     fun addYouTubePlaylistItem(
         youtubePlaylistId: String,
         videoId: String,

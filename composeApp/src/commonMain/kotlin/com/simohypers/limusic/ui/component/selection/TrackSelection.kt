@@ -92,6 +92,7 @@ import limusic.composeapp.generated.resources.cancel
 import limusic.composeapp.generated.resources.clear
 import limusic.composeapp.generated.resources.download
 import limusic.composeapp.generated.resources.exit_selection
+import limusic.composeapp.generated.resources.delete_from_queue
 import limusic.composeapp.generated.resources.like
 import limusic.composeapp.generated.resources.loading
 import limusic.composeapp.generated.resources.n_selected
@@ -100,6 +101,7 @@ import limusic.composeapp.generated.resources.play_only_these_on_repeat
 import limusic.composeapp.generated.resources.remove
 import limusic.composeapp.generated.resources.remove_from_this_playlist
 import limusic.composeapp.generated.resources.remove_n_from_playlist
+import limusic.composeapp.generated.resources.remove_n_from_queue
 import limusic.composeapp.generated.resources.select_all_count
 import limusic.composeapp.generated.resources.selection_hidden
 import limusic.composeapp.generated.resources.selection_hint
@@ -210,6 +212,9 @@ fun rememberTrackSelection(): TrackSelection = remember { TrackSelection() }
  * [complete] says every page is in; until then [total] is the list's own length and [loadRest]
  * fetches the rest. [from] names the album or playlist for the queue. [onRemove] only where the
  * list is yours to edit.
+ *
+ * [inQueue] is the bar over the queue: its rows are queued already, so nothing here queues them
+ * again, and [onPlayNext] moves them.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -225,6 +230,8 @@ fun TrackSelectionBar(
     onRemove: ((tracks: List<Track>, onDone: () -> Unit) -> Unit)? = null,
     // A phone playlist is not offered as a place to add its own songs.
     exceptLocalId: Long? = null,
+    inQueue: Boolean = false,
+    onPlayNext: (() -> Unit)? = null,
 ) {
     val sharedViewModel: SharedViewModel = koinInject()
     val selectionViewModel: SongSelectionViewModel = koinViewModel()
@@ -336,7 +343,11 @@ fun TrackSelectionBar(
                             // Its own row, not a wider button among the icons: a bulk removal cannot be undone.
                             Row(Modifier.height(48.dp).padding(start = 12.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Text(
-                                    pluralStringResource(Res.plurals.remove_n_from_playlist, selection.count, selection.count),
+                                    pluralStringResource(
+                                        if (inQueue) Res.plurals.remove_n_from_queue else Res.plurals.remove_n_from_playlist,
+                                        selection.count,
+                                        selection.count,
+                                    ),
                                     style = typo().bodyMedium,
                                     color = ink,
                                     maxLines = 2,
@@ -393,12 +404,18 @@ fun TrackSelectionBar(
                                 // Done with these rows once one of these runs: the bar closing is what says it
                                 // worked. Add to playlist and Remove keep it, as they ask something first.
                                 val thenExit: ((List<Track>) -> Unit) -> (List<Track>) -> Unit = { run -> { run(it); selection.exit() } }
-                                action(LimusicIcons.SkipNext, stringResource(Res.string.play_next), thenExit { sharedViewModel.playListNext(it, from) })
-                                action(LimusicIcons.QueueMusic, stringResource(Res.string.add_to_queue), thenExit { sharedViewModel.addListToQueue(it, from) })
+                                if (!inQueue) {
+                                    action(LimusicIcons.SkipNext, stringResource(Res.string.play_next), thenExit { sharedViewModel.playListNext(it, from) })
+                                    action(LimusicIcons.QueueMusic, stringResource(Res.string.add_to_queue), thenExit { sharedViewModel.addListToQueue(it, from) })
+                                } else if (onPlayNext != null) {
+                                    action(LimusicIcons.SkipNext, stringResource(Res.string.play_next), thenExit { onPlayNext() })
+                                }
                                 action(LimusicIcons.PlaylistAdd, stringResource(Res.string.add_to_a_playlist)) { saveTracks = it }
                                 if (onRemove != null) {
-                                    action(LimusicIcons.Delete, stringResource(Res.string.remove_from_this_playlist)) { confirmRemove = true }
+                                    val label = if (inQueue) Res.string.delete_from_queue else Res.string.remove_from_this_playlist
+                                    action(LimusicIcons.Delete, stringResource(label)) { confirmRemove = true }
                                 }
+                                if (inQueue) return@Row
                                 action(LimusicIcons.Repeat, stringResource(Res.string.play_only_these_on_repeat), thenExit { sharedViewModel.playOnRepeat(it, from) })
                                 // Nothing to download or like when every pick is a music file from the phone.
                                 val picks = selection.tracks(rows)

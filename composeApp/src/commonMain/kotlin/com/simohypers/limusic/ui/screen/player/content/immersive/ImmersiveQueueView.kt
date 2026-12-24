@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -37,12 +36,10 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,11 +52,15 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.simohypers.limusic.domain.manager.DataStoreManager
 import com.simohypers.limusic.domain.mediaservice.handler.MediaPlayerHandler
-import com.simohypers.limusic.domain.mediaservice.handler.QueueData
 import com.simohypers.limusic.domain.mediaservice.handler.RepeatState
 import com.simohypers.limusic.expect.ui.DeviceVolumeController
 import com.simohypers.limusic.ui.component.DraggableItem
+import com.simohypers.limusic.ui.component.QueueBackTo
+import com.simohypers.limusic.ui.component.QueueMenu
+import com.simohypers.limusic.ui.component.selection.TrackSelection
+import com.simohypers.limusic.ui.component.QueueSelectionBar
 import com.simohypers.limusic.ui.component.QuickLongPressBox
+import com.simohypers.limusic.ui.component.rememberQueueSelection
 import com.simohypers.limusic.ui.component.detectLockedLongPress
 import com.simohypers.limusic.ui.component.ReorderHandle
 import com.simohypers.limusic.ui.component.SongFullWidthItems
@@ -83,7 +84,6 @@ import multiplatform.network.cmptoast.showToast
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import limusic.composeapp.generated.resources.Res
-import limusic.composeapp.generated.resources.continue_playing
 import limusic.composeapp.generated.resources.endless_queue
 import limusic.composeapp.generated.resources.now_playing
 import limusic.composeapp.generated.resources.queue_move_below_playing
@@ -166,6 +166,7 @@ internal fun ImmersiveQueueView(
         val canEdit = !musicServiceHandler.followingRoom
         // Unlocked: the rows show their drag handles and a long press drags too.
         var reordering by rememberSaveable { mutableStateOf(false) }
+        val selection = rememberQueueSelection(reordering) { reordering = it }
         ImmersiveQueuePillsRow(
             state = state,
             actions = actions,
@@ -177,12 +178,14 @@ internal fun ImmersiveQueueView(
         )
         ImmersiveContinuePlayingHeader(
             state = state,
+            selection = selection,
             dataStoreManager = dataStoreManager,
             typography = typography,
             activePillContainer = activePillContainer,
             activePillContent = activePillContent,
             modifier = Modifier.padding(bottom = 8.dp),
         )
+        QueueBackTo()
 
         val lazyListState = rememberLazyListState()
         // The offset at the drop, not at the first frame: the track playing may have changed since.
@@ -212,110 +215,113 @@ internal fun ImmersiveQueueView(
             }
         }
 
-        Box(
-            modifier =
-                Modifier
-                    .weight(1f)
-                    .immersiveVerticalFadeEdges(topFade = QUEUE_TOP_FADE, bottomFade = QUEUE_BOTTOM_FADE),
-        ) {
-            QuickLongPressBox(
-                gesture =
-                    Modifier.pointerInput(canEdit, reordering) {
-                        // Same guards as QueueBottomSheet: locked, or a room's follower, nothing moves.
-                        if (!canEdit) return@pointerInput
-                        if (!reordering) {
-                            // Locked: a long press on a row says where the lock is (every row here is upcoming).
-                            detectLockedLongPress { pressAt ->
-                                val onRow = dragDropState.itemAt(pressAt) != null
-                                if (onRow) showToast(unlockToReorder, ToastGravity.Bottom)
-                                onRow
+        Box(Modifier.weight(1f)) {
+            Box(Modifier.fillMaxSize().immersiveVerticalFadeEdges(topFade = QUEUE_TOP_FADE, bottomFade = QUEUE_BOTTOM_FADE)) {
+                QuickLongPressBox(
+                    gesture =
+                        Modifier.pointerInput(canEdit, reordering, selection.active) {
+                            // Same guards as QueueBottomSheet: locked, or a room's follower, nothing moves.
+                            if (!canEdit || selection.active) return@pointerInput
+                            if (!reordering) {
+                                // Locked: a long press on a row says where the lock is (every row here is upcoming).
+                                detectLockedLongPress { pressAt ->
+                                    val onRow = dragDropState.itemAt(pressAt) != null
+                                    if (onRow) showToast(unlockToReorder, ToastGravity.Bottom)
+                                    onRow
+                                }
+                                return@pointerInput
                             }
-                            return@pointerInput
-                        }
-                        detectDragGesturesAfterLongPress(
-                            onDrag = { change, dragOffset ->
-                                change.consume()
-                                // Also scrolls the list while the row is held near its top or bottom.
-                                dragDropState.onDrag(dragOffset)
-                            },
-                            onDragStart = { dragStartOffset -> dragDropState.onDragStart(dragStartOffset) },
-                            onDragEnd = { dragDropState.onDragInterrupted(true) },
-                            onDragCancel = { dragDropState.onDragInterrupted() },
-                        )
-                    },
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                LazyColumn(
-                    state = lazyListState,
-                    // Space at BOTH ends equal to the fade at that end, so each fade lands on blank
-                    // space instead of dissolving a real row. Only the bottom had it, which is why the
-                    // first upcoming track — the one you most want to read — came up half faded out.
-                    contentPadding = PaddingValues(top = QUEUE_TOP_FADE, bottom = QUEUE_BOTTOM_FADE),
+                            detectDragGesturesAfterLongPress(
+                                onDrag = { change, dragOffset ->
+                                    change.consume()
+                                    // Also scrolls the list while the row is held near its top or bottom.
+                                    dragDropState.onDrag(dragOffset)
+                                },
+                                onDragStart = { dragStartOffset -> dragDropState.onDragStart(dragStartOffset) },
+                                onDragEnd = { dragDropState.onDragInterrupted(true) },
+                                onDragCancel = { dragDropState.onDragInterrupted() },
+                            )
+                        },
                     modifier = Modifier.fillMaxSize(),
                 ) {
-                    itemsIndexed(
-                        rows,
-                        // Absolute index in the key: `upcoming` is a sublist, so a bare local index
-                        // shifts on every track change and invalidates every row.
-                        key = { _, item -> rowKeys.getOrElse(item.index) { item.value.videoId } },
-                    ) { localIndex, item ->
-                        val track = item.value
-                        // The queue-wide index this row actually has. Everything the PLAYER is told
-                        // uses this; only the drag gesture below uses localIndex, because that one is
-                        // genuinely about position within the visible list.
-                        val queueIndex = item.index
-                        DraggableItem(
-                            dragDropState = dragDropState,
-                            index = localIndex,
-                            key = rowKeys.getOrElse(queueIndex) { track.videoId },
-                            modifier = Modifier,
-                            // A white veil, like the rows' white text: the blurred cover stays visible through it.
-                            liftColor = translucentLift(Color.White),
-                        ) { _ ->
-                            // A leftward swipe takes it off the queue, like the queue sheet's rows: these
-                            // are all upcoming, so only a guest (or a reorder under way) can't.
-                            SwipeToRemoveQueueRow(
-                                index = queueIndex,
-                                videoId = track.videoId,
-                                enabled = canEdit && dragDropState.currentIndexOfDraggedItem == null,
-                                onRemove = { actions.onRemoveQueueItem(queueIndex, track.videoId) },
-                            ) {
-                                // Owner's call: the OLD queue sheet's row component, verbatim — no bespoke
-                                // row. Its handle, or a long press (list-level gesture above), reorders; ⋯ opens the
-                                // full song sheet with the queue's own rows, hosted by the player screen.
-                                SongFullWidthItems(
-                                    track = track,
-                                    isPlaying = false,
-                                    suggested = track.suggested,
-                                    modifier = Modifier.fillMaxWidth(),
-                                    onClickListener = { videoId ->
-                                        if (videoId == track.videoId) actions.onSeekToQueueIndex(queueIndex)
-                                    },
-                                    onMoreClickListener = {
-                                        actions.onQueueItemMore(queueIndex, track)
-                                    },
-                                    trailingView =
-                                        if (canEdit) {
-                                            {
-                                                val up = { actions.onMoveQueueItem(queueIndex, queueIndex - 1) }
-                                                val down = { actions.onMoveQueueItem(queueIndex, queueIndex + 1) }
-                                                ReorderHandle(
-                                                    dragDropState,
-                                                    index = localIndex,
-                                                    onMoveUp = up.takeIf { localIndex > 0 },
-                                                    onMoveDown = down.takeIf { localIndex < rows.lastIndex },
-                                                    visible = reordering,
-                                                )
-                                            }
-                                        } else {
-                                            null
+                    LazyColumn(
+                        state = lazyListState,
+                        // Space at BOTH ends equal to the fade at that end, so each fade lands on blank
+                        // space instead of dissolving a real row. Only the bottom had it, which is why the
+                        // first upcoming track — the one you most want to read — came up half faded out.
+                        contentPadding = PaddingValues(top = QUEUE_TOP_FADE, bottom = if (selection.active) 132.dp else QUEUE_BOTTOM_FADE),
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        itemsIndexed(
+                            rows,
+                            // Absolute index in the key: `upcoming` is a sublist, so a bare local index
+                            // shifts on every track change and invalidates every row.
+                            key = { _, item -> rowKeys.getOrElse(item.index) { item.value.videoId } },
+                        ) { localIndex, item ->
+                            val track = item.value
+                            // The queue-wide index this row actually has. Everything the PLAYER is told
+                            // uses this; only the drag gesture below uses localIndex, because that one is
+                            // genuinely about position within the visible list.
+                            val queueIndex = item.index
+                            val rowKey = rowKeys.getOrElse(queueIndex) { track.videoId }
+                            DraggableItem(
+                                dragDropState = dragDropState,
+                                index = localIndex,
+                                key = rowKey,
+                                modifier = Modifier,
+                                // A white veil, like the rows' white text: the blurred cover stays visible through it.
+                                liftColor = translucentLift(Color.White),
+                            ) { _ ->
+                                // A leftward swipe takes it off the queue, like the queue sheet's rows: these
+                                // are all upcoming, so only a guest (or a reorder under way) can't.
+                                SwipeToRemoveQueueRow(
+                                    index = queueIndex,
+                                    videoId = track.videoId,
+                                    enabled = canEdit && !selection.active && dragDropState.currentIndexOfDraggedItem == null,
+                                    onRemove = { actions.onRemoveQueueItem(queueIndex, track.videoId) },
+                                ) {
+                                    // Owner's call: the OLD queue sheet's row component, verbatim — no bespoke
+                                    // row. Its handle, or a long press (list-level gesture above), reorders; ⋯ opens the
+                                    // full song sheet with the queue's own rows, hosted by the player screen.
+                                    SongFullWidthItems(
+                                        track = track,
+                                        isPlaying = false,
+                                        suggested = track.suggested,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        onClickListener = { videoId ->
+                                            if (videoId == track.videoId) actions.onSeekToQueueIndex(queueIndex)
                                         },
-                                )
+                                        onMoreClickListener = {
+                                            actions.onQueueItemMore(queueIndex, track)
+                                        },
+                                        selectionMode = selection.active,
+                                        isSelected = selection.has(rowKey),
+                                        onSelectToggle = { selection.toggle(rowKey, track) },
+                                        trailingView =
+                                            if (canEdit) {
+                                                {
+                                                    val up = { actions.onMoveQueueItem(queueIndex, queueIndex - 1) }
+                                                    val down = { actions.onMoveQueueItem(queueIndex, queueIndex + 1) }
+                                                    ReorderHandle(
+                                                        dragDropState,
+                                                        index = localIndex,
+                                                        onMoveUp = up.takeIf { localIndex > 0 },
+                                                        onMoveDown = down.takeIf { localIndex < rows.lastIndex },
+                                                        visible = reordering,
+                                                    )
+                                                }
+                                            } else {
+                                                null
+                                            },
+                                    )
+                                }
                             }
                         }
                     }
                 }
             }
+            val pickRows = remember(rowKeys, state.artworkQueue) { rowKeys.zip(state.artworkQueue) }
+            QueueSelectionBar(selection, pickRows, shown = pickRows.drop(offset))
         }
 
         ImmersiveBottomCluster(
@@ -445,6 +451,7 @@ private fun ImmersiveQueuePill(
 @Composable
 private fun ImmersiveContinuePlayingHeader(
     state: NowPlayingContentState,
+    selection: TrackSelection,
     dataStoreManager: DataStoreManager,
     typography: ImmersiveTypography,
     activePillContainer: Color,
@@ -510,6 +517,8 @@ private fun ImmersiveContinuePlayingHeader(
                     ),
                 modifier = Modifier.immersivePressInflate(pressedScale = 1.08f),
             )
+            // 40dp at the row's end, right above the songs' own ⋮.
+            QueueMenu(selection, tint = Color.White)
         }
     }
 }

@@ -105,6 +105,7 @@ import com.simohypers.limusic.ui.component.pillSurface
 import com.simohypers.limusic.ui.component.selection.TrackSelectionBar
 import com.simohypers.limusic.ui.component.selection.keyedRows
 import com.simohypers.limusic.ui.component.selection.rememberTrackSelection
+import com.simohypers.limusic.ui.component.playlistSuggestions
 import com.simohypers.limusic.ui.icon.ArrowBackIosNew
 import com.simohypers.limusic.ui.icon.Close
 import com.simohypers.limusic.ui.icon.MoreVert
@@ -168,6 +169,7 @@ fun PlaylistScreen(
     val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
     val pullToRefreshState = rememberPullToRefreshState()
     val removed by viewModel.removed.collectAsStateWithLifecycle()
+    val suggestions by viewModel.suggestions.collectAsStateWithLifecycle()
 
     var showSearchBar by rememberSaveable { mutableStateOf(false) }
     var searchBarHeightPx by remember { mutableStateOf(0) }
@@ -519,6 +521,24 @@ fun PlaylistScreen(
                     }
                     if (rows.size > unfolded.size) {
                         item(key = "ai_fold") { AiFoldLine(rows.size - unfolded.size, viewModel::showAi) }
+                    }
+                    // Under every row, so a song added from here lands right above it.
+                    val suggests = data.owned && !data.isRadio && data.id != "LM" && !showSearchBar
+                    if (suggests && tracksListState == ListState.PAGINATION_EXHAUST && suggestions.live) {
+                        playlistSuggestions(
+                            suggestions = suggestions,
+                            playingId = playingTrack?.videoId?.takeIf { isPlaying },
+                            onLoad = viewModel::loadSuggestions,
+                            onNext = viewModel::nextSuggestions,
+                            onPlay = viewModel::playSuggestion,
+                            onAdd = { viewModel.addSuggestion(it, onAdded = sharedViewModel::youTubePlaylistsChanged) },
+                            onMore = {
+                                currentItem = it
+                                itemBottomSheetShow = true
+                            },
+                            onAddToQueue = { sharedViewModel.addListToQueue(listOf(it)) },
+                            onPlayNext = { sharedViewModel.playListNext(listOf(it)) },
+                        )
                     }
                     when (tracksListState) {
                         ListState.IDLE -> {

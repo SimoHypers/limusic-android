@@ -115,6 +115,10 @@ fun BrowseResponse.fromPlaylistContinuationToTrackWithSetVideoId(): List<Pair<So
         )
     } ?: emptyList()
 
+/**
+ * The token for the playlist's next page of tracks: the track shelf's own. The section list around
+ * it has a token too, which leads to suggestions ([getSuggestionsToken]) and never to tracks.
+ */
 fun BrowseResponse.getPlaylistContinuation(): String? =
     this.onResponseReceivedActions
         ?.firstOrNull()
@@ -138,21 +142,6 @@ fun BrowseResponse.getPlaylistContinuation(): String? =
             ?.continuationEndpoint
             ?.continuationCommand
             ?.token
-        ?: this.contents
-            ?.singleColumnBrowseResultsRenderer
-            ?.tabs
-            ?.firstOrNull()
-            ?.tabRenderer
-            ?.content
-            ?.sectionListRenderer
-            ?.continuations
-            ?.getContinuation()
-        ?: this.contents
-            ?.twoColumnBrowseResultsRenderer
-            ?.secondaryContents
-            ?.sectionListRenderer
-            ?.continuations
-            ?.getContinuation()
         ?: this.contents
             ?.singleColumnBrowseResultsRenderer
             ?.tabs
@@ -413,41 +402,38 @@ fun MusicShelfRenderer.Content.toSongItem(): SongItem? {
 }
 
 /**
- * Check if the browse response has reload params, if true, this has the suggestion tracks
+ * The token that fetches the suggestions under a playlist you own. On anyone else's playlist the
+ * same token leads to related playlists.
  */
-fun BrowseResponse.hasReloadParams(): Boolean =
-    this.continuationContents
-        ?.sectionListContinuation
-        ?.contents
-        ?.firstOrNull()
-        ?.musicShelfRenderer
-        ?.continuations
-        ?.firstOrNull()
-        ?.reloadContinuationData
-        ?.continuation != null
+fun BrowseResponse.getSuggestionsToken(): String? =
+    (
+        this.contents
+            ?.twoColumnBrowseResultsRenderer
+            ?.secondaryContents
+            ?.sectionListRenderer
+            ?: this.contents
+                ?.singleColumnBrowseResultsRenderer
+                ?.tabs
+                ?.firstOrNull()
+                ?.tabRenderer
+                ?.content
+                ?.sectionListRenderer
+    )?.continuations?.getContinuation()
 
-fun BrowseResponse.getReloadParams(): String? =
-    this.continuationContents
-        ?.sectionListContinuation
-        ?.contents
-        ?.firstOrNull()
-        ?.musicShelfRenderer
-        ?.continuations
-        ?.firstOrNull()
-        ?.reloadContinuationData
-        ?.continuation
-
-fun BrowseResponse.getSuggestionSongItems(): List<SongItem> =
-    if (hasReloadParams()) {
+/**
+ * The suggestions shelf, and the token that swaps it for a fresh one. The first batch comes inside
+ * a section list, a later one as a bare shelf.
+ */
+fun BrowseResponse.getPlaylistSuggestions(): Pair<List<SongItem>, String?> {
+    val first =
         this.continuationContents
             ?.sectionListContinuation
             ?.contents
-            ?.firstOrNull()
-            ?.musicShelfRenderer
-            ?.contents
-            ?.mapNotNull { content ->
-                content.toSongItem()
-            } ?: emptyList()
-    } else {
-        emptyList()
-    }
+            ?.firstNotNullOfOrNull { it.musicShelfRenderer }
+    val later = this.continuationContents?.musicShelfContinuation
+    val rows = first?.contents?.map { it.musicResponsiveListItemRenderer } ?: later?.contents?.map { it.musicResponsiveListItemRenderer }
+    return Pair(
+        rows.orEmpty().mapNotNull { MusicShelfRenderer.Content(it, null, null).toSongItem() },
+        (first?.continuations ?: later?.continuations)?.firstNotNullOfOrNull { it.reloadContinuationData?.continuation },
+    )
+}

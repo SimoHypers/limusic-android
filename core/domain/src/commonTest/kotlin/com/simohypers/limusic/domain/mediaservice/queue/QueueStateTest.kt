@@ -626,4 +626,55 @@ class QueueStateTest {
         q.absorbSongRadio(listOf(song("a"), song("b")), whole = false)
         assertEquals(listOf("a-video", "b"), ids(q.items))
     }
+
+    @Test
+    fun severalRowsGoAtOnceAndThePlayingOneStays() {
+        val q = queue(song("a"), song("b"), song("c"), song("d"), song("e"), current = 2)
+        q.shuffleOrig = q.items.toMutableList()
+        assertTrue(q.removeAll(listOf(0, 2, 4, 9)))
+        assertEquals(listOf("b", "c", "d"), ids(q.items))
+        assertEquals("c", q.items[q.current].videoId)
+        assertEquals(listOf("b", "c", "d"), ids(q.shuffleOrig!!))
+        assertFalse(q.removeAll(listOf(q.current)))
+    }
+
+    @Test
+    fun severalRowsPlayNextInTheOrderTheyHad() {
+        val q = queue(song("a"), song("b"), song("c"), song("d"), auto("e"), current = 1)
+        // Heard and playing rows stay put; one of autoplay's that was picked is the user's now.
+        assertTrue(q.moveToNext(listOf(4, 0, 1, 3)))
+        assertEquals(listOf("a", "b", "d", "e", "c"), ids(q.items))
+        assertFalse(q.items[3].autoplay)
+        assertFalse(q.moveToNext(listOf(2, 3)))
+    }
+
+    @Test
+    fun clearingLeavesThePlayingSongAndCanBeTakenBack() {
+        val q = queue(song("a"), queued("b"), song("c"), current = 1)
+        q.sourceName = "Hip Hop"
+        q.radioSeed = "RDAMPLx"
+        assertTrue(q.clearAround(42_000))
+        assertEquals(listOf(song("b")), q.items)
+        assertNull(q.radioSeed) // autoplay goes on from the song, not the playlist that went
+        assertNull(q.sourceName)
+        assertEquals("Hip Hop", q.prevTrackTitle()) // the song itself is still playing
+        assertFalse(q.clearAround(50_000)) // alone already: nothing to clear, and the way back stays
+
+        assertTrue(q.prev!!.cleared)
+        q.restoreContext(q.prev!!)
+        assertEquals(listOf("a", "b", "c"), ids(q.items))
+        assertEquals(1, q.current)
+        assertEquals("RDAMPLx", q.radioSeed)
+    }
+
+    @Test
+    fun theSameSongStartedAgainIsNotAClearedQueue() {
+        val q = queue(song("a"), song("b"), current = 1)
+        q.sourceName = "Hip Hop"
+        q.startSong(song("b"), positionMs = 90_000, radio = false, sticky = false, gen = 1)
+        // Back to it goes to where the song was, not on from the new play.
+        assertFalse(q.prev!!.cleared)
+        assertEquals("b", q.prevTrackTitle())
+        assertEquals("b" to 90_000L, q.restoreContext(q.prev!!))
+    }
 }
