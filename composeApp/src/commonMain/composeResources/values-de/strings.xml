@@ -63,4 +63,6 @@
     <string name="downloads_paused_at">Angehalten bei %1$d von %2$d</string>
     <string name="downloads_blocked_at">Angehalten von YouTube bei %1$d von %2$d</string>
     <string name="pause">Pause</string>
+    <string name="resume">Zusammenfassung</string>
+    <string name="downloaded_songs">Herunterladene Lieder</string>
 </resources>
