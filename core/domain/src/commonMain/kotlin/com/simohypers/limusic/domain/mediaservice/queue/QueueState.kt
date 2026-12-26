@@ -65,6 +65,12 @@ class QueueState {
     /** Bumped only when a different queue replaces this one, never by a skip within it. */
     var epoch = 0L
 
+    /**
+     * The ids the pointer has left in this queue, so turning shuffle on partway knows which of the
+     * rows behind the playing one were passed over and still have their turn to come.
+     */
+    var played: MutableSet<String> = mutableSetOf()
+
     val shuffled get() = shuffleOrig != null
 
     val shuffleMode
@@ -75,15 +81,19 @@ class QueueState {
                 else -> ShuffleMode.On
             }
 
-    /** Move the play pointer within this queue. Past the head, Previous has a track of its own. */
+    /**
+     * Move the play pointer within this queue, the one place that does: it notes the row it leaves
+     * as [played]. Past the head, Previous has a track of its own.
+     */
     fun seekTo(index: Int) {
+        items.getOrNull(current)?.let { played += it.videoId }
         current = index
         if (index > 0) prev = null
     }
 
     /**
-     * Set this queue aside so Previous can come back to it. Takes [items], [shuffleOrig] and
-     * [dynamic] rather than copying them: only a caller that replaces them right after may call
+     * Set this queue aside so Previous can come back to it. Takes [items], [shuffleOrig], [played]
+     * and [dynamic] rather than copying them: only a caller that replaces them right after may call
      * this, and anything that reads them (sticky shuffle) reads them first. [cleared] when its
      * playing track plays on in the queue that follows.
      */
@@ -102,6 +112,7 @@ class QueueState {
                 sourceName = sourceName,
                 sourceId = sourceId,
                 radio = radio,
+                played = played,
                 positionMs = positionMs,
                 cleared = cleared,
             )
@@ -111,6 +122,7 @@ class QueueState {
         radioSeed = null
         sourceName = null
         sourceId = null
+        played = mutableSetOf()
     }
 
     /** Put a kept queue back. Returns the track to start and where to resume it. */
@@ -124,6 +136,7 @@ class QueueState {
         sourceName = p.sourceName
         sourceId = p.sourceId
         radio = p.radio
+        played = p.played
         hydrating = null
         return items[current].videoId to p.positionMs
     }
@@ -143,6 +156,7 @@ class PrevContext(
     val sourceName: String?,
     val sourceId: String?,
     val radio: Boolean,
+    val played: MutableSet<String>,
     val positionMs: Long,
     /** Clear queue took it down around the track playing, which goes on when this comes back. */
     val cleared: Boolean,
@@ -492,10 +506,29 @@ fun QueueState.nextShuffleMode(): ShuffleMode =
 fun QueueState.toggleShuffle(whole: Boolean) = setShuffle(nextShuffleMode(), whole)
 
 /**
- * Move shuffle to [next]. On snapshots the order and shuffles what is upcoming; on to dynamic only
- * marks the queue, the suggestions arrive with their fetch. Back to plain shuffle drops the upcoming
- * suggestions. Off restores the snapshot without offering again what the shuffle already played;
- * the snapshot never holds a suggestion, so they all go with it. Returns whether anything changed.
+ * Move the playlist's rows before the playing one that this queue never played behind it, for
+ * shuffle to deal out with the rest: starting at track 55 and then turning shuffle on means the
+ * whole playlist, not what is left of it. What was played stays in front, as history. Not in a
+ * radio: what is behind the playing song there was passed over on purpose.
+ */
+private fun QueueState.takeBackUnplayed(whole: Boolean) {
+    if (radio) return
+    val playing = items[current].videoId
+    // By either version: a row may have been swapped for its other one since it played.
+    val (back, kept) =
+        items.take(current).partition {
+            takesSuggestion(it, whole) && it.videoId != playing && it.videoId !in played && it.counterpart?.videoId !in played
+        }
+    items = (kept + items.drop(current) + back).toMutableList()
+    current = kept.size
+}
+
+/**
+ * Move shuffle to [next]. On snapshots the order and shuffles what is still to play, the playlist's
+ * rows that were passed over included ([takeBackUnplayed]); on to dynamic only marks the queue, the
+ * suggestions arrive with their fetch. Back to plain shuffle drops the upcoming suggestions. Off
+ * restores the snapshot without offering again what the shuffle already played; the snapshot never
+ * holds a suggestion, so they all go with it. Returns whether anything changed.
  */
 fun QueueState.setShuffle(
     next: ShuffleMode,
@@ -506,6 +539,7 @@ fun QueueState.setShuffle(
     when {
         cur == ShuffleMode.Off -> {
             shuffleOrig = items.toMutableList()
+            takeBackUnplayed(whole)
             shuffleUpcoming(items, current, whole)
         }
         next == ShuffleMode.Off -> {

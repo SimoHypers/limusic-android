@@ -1564,6 +1564,7 @@ internal class MediaServiceHandlerImpl(
         q.sourceName = null
         q.sourceId = null
         q.radio = false
+        q.played = mutableSetOf()
         q.hydrating = null
         q.prev = null
         q.epoch++
@@ -1632,6 +1633,8 @@ internal class MediaServiceHandlerImpl(
         val shuffle: List<String>? = null,
         /** Dynamic shuffle, with [shuffle]. */
         val dynamic: Boolean = false,
+        /** [QueueState.played]: the system closes the app often, and shuffle must not replay those. */
+        val played: Set<String> = emptySet(),
     )
 
     private class QueueSnapshot(
@@ -1655,6 +1658,7 @@ internal class MediaServiceHandlerImpl(
                     type = playlistType?.name,
                     shuffle = q.shuffleOrig?.map { it.videoId },
                     dynamic = q.dynamic,
+                    played = q.played.toSet(),
                 ),
             positionMs = positionMs,
         )
@@ -1719,6 +1723,7 @@ internal class MediaServiceHandlerImpl(
                     ids.mapNotNullTo(mutableListOf()) { byId[it] }
                 }
             q.dynamic = q.shuffleOrig != null && meta?.dynamic == true
+            q.played = meta?.played.orEmpty().toMutableSet()
             playlistType = meta?.type?.let { runCatching { PlaylistType.valueOf(it) }.getOrNull() }
             player.setQueue(items.map { it.media() }, current, position, reload = true, playWhenReady = playWhenReady || playRequestedDuringRestore)
             // From here the track is in the player, so restoreQueueAndPlay can start it itself.
