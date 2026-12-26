@@ -1,3 +1,66 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="subscribers">%1$s Abonnenten</string>
+    <string name="view_count">%1$s Aufrufe</string>
+    <string name="liked">Gefällt mir</string>
+    <string name="liked_songs">Beliebte Lieder</string>
+    <string name="liked_songs_by">Von %1$s</string>
+    <plurals name="liked_songs_count">
+        <item quantity="one">%1$d Lied</item>
+        <item quantity="other">%1$d Lieder</item>
+    </plurals>
+    <string name="like">Gefällt mir</string>
+    <string name="dislike">Gefällt mir nicht</string>
+    <string name="remove_dislike">Gefällt mir nicht entfernen</string>
+    <string name="download">Herunterladen</string>
+    <string name="downloaded">Heruntergeladen</string>
+    <string name="library_downloads">Heruntergeladene Daten</string>
+    <string name="new_playlist">Neue Playlist</string>
+    <string name="see_all">Alle anzeigen</string>
+    <plurals name="library_followed_count">
+        <item quantity="one">%1$d gefolgt</item>
+        <item quantity="other">%1$d gefolgt</item>
+    </plurals>
+    <string name="downloading">Herunterladen</string>
+    <string name="show">Zeigen</string>
+    <string name="na_na">NA:NA</string>
+    <string name="live_badge">Live</string>
+    <string name="followed">Gefolgt</string>
+    <string name="most_played">Am meisten gespielt</string>
+    <string name="no_playlists_downloaded">Keine Playlists heruntergeladen</string>
+    <string name="your_playlists">Deine lokalen Playlists</string>
+    <string name="no_playlists_added">Keine Playlists hinzugefügt</string>
+    <string name="recently_added">Kürzlich hinzugefügt</string>
+    <string name="restore_failed">Wiederherstellung fehlgeschlagen</string>
+    <string name="restore_success">Wiederherstellung erfolgreich</string>
+    <string name="search">Suche</string>
+    <string name="recent_searches">Kürzliche Suchen</string>
+    <string name="songs">Lieder</string>
+    <string name="albums">Albums</string>
+    <string name="playlists">Playlists</string>
+    <string name="artists">Künstler</string>
+    <string name="library">Bibliothek</string>
+    <string name="home">Home</string>
+    <string name="popular">Populär</string>
+    <string name="error">Fehler</string>
+    <string name="retry">Erneut versuchen</string>
+    <string name="removed_download">Download entfernt</string>
+    <string name="remove">Entfernen</string>
+    <string name="remove_download">Entferne download</string>
+    <string name="tap_again_to_remove">Nochmals tippen um zu entfernen</string>
+    <string name="failed_downloads">Nicht erfolgreiche Downloads</string>
+    <string name="failed_downloads_reason">Meistens, weil sie nur für Premium-Nutzer verfügbar sind, in deinem Land gesperrt sind oder entfernt wurden.</string>
+    <string name="download_nothing_missing">Nichts Neues zum herunterladen</string>
+    <string name="download_progress_text">%1$d von %2$d Liedern auf diesem Gerät</string>
+    <string name="download_kept_note">Songs und andere Downloads bleiben erhalten</string>
+    <string name="download_missing_rereads">Außerdem werden seitdem Lieder hinzugefügt</string>
+    <string name="keep_updated">Auf dem Laufenden bleiben</string>
+    <string name="keep_updated_description">Die hinzugefügten Songs werden ebenfalls heruntergeladen; dies wird einmal täglich überprüft</string>
+    <string name="keep_updated_by_library">Solange die Option „Heruntergeladene Bibliothek behalten“ aktiviert ist</string>
+    <string name="download_missing">Download fehlt</string>
+    <string name="downloading_progress">Herunterladen %1$d von %2$d</string>
+    <string name="download_progress_short">%1$d von %2$d</string>
+    <string name="downloads_paused_at">Angehalten bei %1$d von %2$d</string>
+    <string name="downloads_blocked_at">Angehalten von YouTube bei %1$d von %2$d</string>
+    <string name="pause">Pause</string>
 </resources>
