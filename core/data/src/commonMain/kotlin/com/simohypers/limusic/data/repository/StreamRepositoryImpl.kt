@@ -13,6 +13,7 @@ import com.simohypers.limusic.domain.data.model.browse.album.Track
 import com.simohypers.limusic.domain.data.player.HlsAudioFallbacks
 import com.simohypers.limusic.domain.data.player.LiveStreamRegistry
 import com.simohypers.limusic.domain.data.player.PlaybackRefusals
+import com.simohypers.limusic.domain.data.player.StreamSilentException
 import com.simohypers.limusic.domain.data.player.UnreachableStreams
 import com.simohypers.limusic.domain.extension.isBefore
 import com.simohypers.limusic.domain.extension.now
@@ -253,7 +254,11 @@ internal class StreamRepositoryImpl(
                     }
                 }.onFailure {
                     // Nothing came back (DNS, a dead socket, a timeout): the network's fault, not the song's.
-                    if (it is java.io.IOException) UnreachableStreams.mark(videoId) else UnreachableStreams.clear(videoId)
+                    when (it) {
+                        is StreamSilentException -> UnreachableStreams.markSilent(videoId)
+                        is java.io.IOException -> UnreachableStreams.mark(videoId)
+                        else -> UnreachableStreams.clear(videoId)
+                    }
                     if (it is PlayerRefusedException) {
                         PlaybackRefusals.record(videoId, it.reason ?: it.status)
                         if (it.isBotCheck) PlaybackRefusals.block(it.reason ?: it.status)

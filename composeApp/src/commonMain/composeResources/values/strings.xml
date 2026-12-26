@@ -867,6 +867,8 @@
     <string name="playback_refused">YouTube won't play this song: %1$s</string>
     <string name="playback_bot_check">YouTube is blocking songs on this network for now. Try again in a minute, or switch between Wi-Fi and mobile data.</string>
     <string name="playback_skipped">Skipped %1$s: %2$s</string>
+    <string name="playback_skipped_silent">Skipped %1$s: its audio server didn't answer</string>
+    <string name="audio_servers_silent">YouTube's audio servers didn't answer. Check your connection, VPN or firewall, then press play.</string>
     <string name="play">Play</string>
     <string name="shuffle_play">Shuffle play</string>
     <string name="edit_home">Edit Home</string>

@@ -368,6 +368,14 @@ sealed class ToastType(
         val reason: String,
     ) : ToastType(reason)
 
+    /** The audio server that holds [title] did not answer, so the queue moved on to the next song. */
+    data class SilentStreamSkipped(
+        val title: String,
+    ) : ToastType(title)
+
+    /** No audio server answers, for this song or the one before it: the queue stays here. */
+    data object AudioServersSilent : ToastType()
+
     /** A music file on the phone that was moved, deleted, or is in a format it can't decode. */
     data class LocalSongUnplayable(
         val title: String,

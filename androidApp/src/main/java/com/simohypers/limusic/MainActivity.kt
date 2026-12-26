@@ -306,6 +306,14 @@ class MainActivity : AppCompatActivity() {
                         runBlocking { ComposeResUtils.getResString(ComposeResUtils.StringType.PLAYBACK_SKIPPED, type.title, type.reason) }
                     }
 
+                    is ToastType.SilentStreamSkipped -> {
+                        runBlocking { ComposeResUtils.getResString(ComposeResUtils.StringType.PLAYBACK_SKIPPED_SILENT, type.title) }
+                    }
+
+                    is ToastType.AudioServersSilent -> {
+                        runBlocking { ComposeResUtils.getResString(ComposeResUtils.StringType.AUDIO_SERVERS_SILENT) }
+                    }
+
                     is ToastType.LocalSongUnplayable -> {
                         runBlocking { ComposeResUtils.getResString(ComposeResUtils.StringType.LOCAL_SONG_UNPLAYABLE, type.title) }
                     }

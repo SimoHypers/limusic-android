@@ -1,5 +1,6 @@
 package com.simohypers.limusic.kotlinytmusicscraper
 
+import com.simohypers.limusic.domain.data.player.UnreachableStreams
 import com.simohypers.limusic.domain.extension.now
 import com.simohypers.limusic.kotlinytmusicscraper.extractor.Extractor
 import com.simohypers.limusic.kotlinytmusicscraper.models.Context
@@ -304,17 +305,20 @@ class Ytmusic {
         client: String,
     ): Boolean? =
         try {
-            if (contentLength == null || contentLength <= 0) {
-                httpClient.head(url).status.isSuccess()
-            } else {
-                httpClient
-                    .get(url) {
-                        header(HttpHeaders.Range, "bytes=${maxOf(0, contentLength - 256)}-${contentLength - 1}")
-                        header(HttpHeaders.AcceptEncoding, "identity")
-                    }.status
-                    .isSuccess()
-            }
+            val status =
+                if (contentLength == null || contentLength <= 0) {
+                    httpClient.head(url).status
+                } else {
+                    httpClient
+                        .get(url) {
+                            header(HttpHeaders.Range, "bytes=${maxOf(0, contentLength - 256)}-${contentLength - 1}")
+                            header(HttpHeaders.AcceptEncoding, "identity")
+                        }.status
+                }
+            UnreachableStreams.audioServerAnswered()
+            status.isSuccess()
         } catch (e: ResponseException) {
+            UnreachableStreams.audioServerAnswered()
             Logger.w(TAG, "$client stream probe refused: ${e.response.status}")
             false
         } catch (e: CancellationException) {
@@ -1241,7 +1245,9 @@ class Ytmusic {
 
     suspend fun is403Url(url: String): Boolean {
         return try {
-            return httpClient.head(url).status.value in 400..499
+            val status = httpClient.head(url).status
+            UnreachableStreams.audioServerAnswered()
+            status.value in 400..499
         } catch (e: Exception) {
             Logger.w(TAG, "is403Url: $e")
             true
