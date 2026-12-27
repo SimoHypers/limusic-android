@@ -1303,15 +1303,15 @@
     <string name="could_not_load_song_info">Impossible de charger les informations de la chanson</string>
     <string name="opening_link">Lien d'ouverture</string>
     <string name="listenbrainz_connect">Connecter à ListenBrainz</string>
-    <string name="listenbrainz_connect_hint">Collez ici votre token. Vous pouvez le copier depuis la page des paramètres de ListenBrainz.</string>
+    <string name="listenbrainz_connect_hint">Collez votre token utilisateur ici. Vous pouvez le copier depuis la page des paramètres de ListenBrainz.</string>
     <string name="listenbrainz_open_settings">Ouvrir les paramètres ListenBrainz</string>
     <string name="listenbrainz_user_token">Jeton utilisateur</string>
     <string name="listenbrainz_token_invalid">ListenBrainz ne reconnaît pas ce jeton. Veuillez le recopier intégralement.</string>
     <string name="listenbrainz_unreachable">Impossible de contacter ListenBrainz. Veuillez vérifier votre connexion et réessayer.</string>
     <string name="listenbrainz_scrobbling_as">Scrobbling vers ListenBrainz en tant que %1$s</string>
     <string name="listenbrainz_listens">Écoutes : %1$s</string>
-    <string name="listenbrainz_problem_email">Impossible de scrobbler: vérifiez votre adresse e-mail MetaBrainz pour que ListenBrainz accepte vos écoutes.</string>
-    <string name="listenbrainz_problem_rejected">Impossible de scrobbler: ListenBrainz n’accepte plus ce jeton. Déconnectez-vous, puis connectez-vous avec un nouveau.</string>
+    <string name="listenbrainz_problem_email">Impossible de scrobbler : vérifiez votre adresse e-mail MetaBrainz pour que ListenBrainz accepte vos écoutes.</string>
+    <string name="listenbrainz_problem_rejected">Impossible de scrobbler : ListenBrainz n’accepte plus ce jeton. Déconnectez-vous, puis connectez-vous avec un nouveau.</string>
     <string name="log_out_from_listenbrainz">Se déconnecter de ListenBrainz</string>
     <string name="listenbrainz_gets">ListenBrainz obtient</string>
     <string name="listenbrainz_status_disconnected">Connectez ListenBrainz pour scrobbler</string>
@@ -1333,9 +1333,10 @@
     <plurals name="ai_hidden">
         <item quantity="one">%1$d chanson d'un artiste IA cachée</item>
         <item quantity="many">%1$d chansons d'un artiste IA cachée</item>
+        <item quantity="other">%1$d chansons d'artistes IA cachées</item>
     </plurals>
     <string name="ai_show">Montrer</string>
-    <string name="ai_banner">Les listes communautaires classent cet artiste comme produisant de la musique générée par IA. Ses morceaux ne figurent pas sur les pages Home, les radios et les mixes.</string>
+    <string name="ai_banner">Les listes communautaires identifient cet artiste comme produisant de la musique générée par IA. Ses morceaux restent exclus de l'accueil, des radios et des mixes.</string>
     <string name="ai_not_ai">Pas de l'IA</string>
     <string name="ai_report">Signaler une erreur</string>
     <string name="ai_report_to_aislist">Signalez à AiSList</string>
