@@ -9,7 +9,7 @@
         <item quantity="many">%1$d músicas</item>
         <item quantity="other">%1$d músicas</item>
     </plurals>
-    <string name="like">Curtir</string>
+    <string name="like">Gostei</string>
     <string name="download">Baixar</string>
     <string name="downloaded">Baixado</string>
     <string name="library_downloads">Baixados</string>
