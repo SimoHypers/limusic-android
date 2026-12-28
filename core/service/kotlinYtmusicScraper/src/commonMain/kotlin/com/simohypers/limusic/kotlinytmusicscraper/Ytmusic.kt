@@ -1249,6 +1249,8 @@ class Ytmusic {
             UnreachableStreams.audioServerAnswered()
             status.value in 400..499
         } catch (e: Exception) {
+            // expectSuccess turns a 403 into this exception, and a refusal is still an answer.
+            if (e is ResponseException) UnreachableStreams.audioServerAnswered()
             Logger.w(TAG, "is403Url: $e")
             true
         }
