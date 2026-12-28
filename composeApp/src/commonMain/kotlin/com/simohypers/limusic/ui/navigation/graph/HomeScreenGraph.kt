@@ -1,5 +1,7 @@
 package com.simohypers.limusic.ui.navigation.graph
 
+import com.simohypers.limusic.ui.screen.home.FriendsSettingsScreen
+import com.simohypers.limusic.ui.navigation.destination.home.FriendsSettingsDestination
 import com.simohypers.limusic.ui.screen.home.DevicesSettingsScreen
 import com.simohypers.limusic.ui.navigation.destination.home.DevicesSettingsDestination
 import androidx.compose.foundation.layout.PaddingValues
@@ -111,6 +113,12 @@ fun NavGraphBuilder.homeScreenGraph(
     }
     composable<DevicesSettingsDestination> {
         DevicesSettingsScreen(
+            navController = navController,
+            innerPadding = innerPadding,
+        )
+    }
+    composable<FriendsSettingsDestination> {
+        FriendsSettingsScreen(
             navController = navController,
             innerPadding = innerPadding,
         )

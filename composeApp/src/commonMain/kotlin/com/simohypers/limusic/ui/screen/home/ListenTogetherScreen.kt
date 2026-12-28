@@ -968,9 +968,9 @@ internal fun RoundIcon(icon: ImageVector) {
     }
 }
 
-/** A saved host preference: the whole row toggles. */
+/** A saved preference: the whole row toggles. Friends has one too. */
 @Composable
-private fun SwitchRow(
+internal fun SwitchRow(
     title: String,
     line: String,
     checked: Boolean,

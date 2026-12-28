@@ -65,13 +65,15 @@ import limusic.composeapp.generated.resources.play
 import limusic.composeapp.generated.resources.play_next
 import limusic.composeapp.generated.resources.remove
 import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.koinInject
 import kotlin.time.Clock
 import kotlin.time.Instant
 
 /** The open sheets of Friends, over whatever screen is there. */
 @Composable
-fun FriendsSheets(viewModel: FriendsViewModel = koinInject()) {
+fun FriendsSheets(
+    viewModel: FriendsViewModel,
+    onSettings: () -> Unit,
+) {
     val pages by viewModel.pages.collectAsStateWithLifecycle()
     pages.forEach { page ->
         key(page) {
@@ -79,7 +81,7 @@ fun FriendsSheets(viewModel: FriendsViewModel = koinInject()) {
             when (page) {
                 FriendsPage.Everyone -> EveryoneSheet(viewModel, close)
                 is FriendsPage.Person -> PersonSheet(page.id, viewModel, close)
-                FriendsPage.Mine -> OwnSheet(viewModel, close)
+                FriendsPage.Mine -> OwnSheet(viewModel, onSettings, close)
                 is FriendsPage.Setup -> SetupSheet(page, viewModel, close)
                 FriendsPage.Edit -> EditSheet(viewModel, close)
                 is FriendsPage.Restore -> RestoreSheet(page, viewModel, close)

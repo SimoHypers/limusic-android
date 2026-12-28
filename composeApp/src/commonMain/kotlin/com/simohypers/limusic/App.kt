@@ -1,5 +1,6 @@
 package com.simohypers.limusic
 
+import com.simohypers.limusic.ui.navigation.destination.home.FriendsSettingsDestination
 import com.simohypers.limusic.data.spotify.LinkKind
 import com.simohypers.limusic.data.spotify.SpotifyReader
 import com.simohypers.limusic.ui.navigation.destination.library.SpotifyImportDestination
@@ -606,7 +607,7 @@ fun App(
                 }
 
                 SharedLinkPrompt()
-                FriendsSheets(friendsViewModel)
+                FriendsSheets(friendsViewModel, onSettings = { navController.navigate(FriendsSettingsDestination) { launchSingleTop = true } })
 
                 // Desktop's quiet update check: on open, then every six hours while the app stays up.
                 LaunchedEffect(Unit) {

@@ -97,7 +97,7 @@ import limusic.composeapp.generated.resources.save
 import org.jetbrains.compose.resources.stringResource
 import kotlin.random.Random
 
-private const val PRIVACY_PAGE = "https://limusic.app/privacy/"
+internal const val PRIVACY_PAGE = "https://limusic.app/privacy/"
 
 /** Making a profile: a nickname, which is never the Google account's, and a face. */
 @Composable

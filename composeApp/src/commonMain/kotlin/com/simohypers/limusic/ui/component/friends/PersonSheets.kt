@@ -282,6 +282,7 @@ internal fun YesButton(
 @Composable
 internal fun OwnSheet(
     viewModel: FriendsViewModel,
+    onSettings: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val view by viewModel.view.collectAsStateWithLifecycle()
@@ -329,7 +330,12 @@ internal fun OwnSheet(
                 trailing = { Switch(checked = me.sharing, onCheckedChange = null) },
             ) { viewModel.setSharing(!me.sharing) }
             ActionButton(LimusicIcons.Edit, Res.string.friends_edit_title) { run { viewModel.open(FriendsPage.Edit) } }
-            ActionButton(LimusicIcons.Settings, Res.string.friends_settings, enable = false) {}
+            ActionButton(LimusicIcons.Settings, Res.string.friends_settings) {
+                run {
+                    viewModel.closeAll()
+                    onSettings()
+                }
+            }
         }
     }
 }

@@ -1,5 +1,7 @@
 package com.simohypers.limusic.viewModel
 
+import com.simohypers.limusic.friends.Device
+import com.simohypers.limusic.friends.Blocked
 import limusic.composeapp.generated.resources.friends_err_room_gone
 import limusic.composeapp.generated.resources.friends_err_no_room
 import limusic.composeapp.generated.resources.friends_err_in_room
@@ -96,6 +98,24 @@ sealed interface FriendsPage {
     ) : FriendsPage
 }
 
+/** What only the page in Settings shows. */
+class FriendsAccount(
+    val devices: List<Device> = emptyList(),
+    val blocked: List<Blocked> = emptyList(),
+    /** Null on a device that came in with another one's code. */
+    val recovery: String? = null,
+    /** The code another device can come in with, while it works. */
+    val adding: String? = null,
+) {
+    // No data class: that would print the codes.
+    fun copy(
+        devices: List<Device> = this.devices,
+        blocked: List<Blocked> = this.blocked,
+        recovery: String? = this.recovery,
+        adding: String? = this.adding,
+    ) = FriendsAccount(devices, blocked, recovery, adding)
+}
+
 /**
  * Everything the Friends sheets do. One for the whole app: a face on Home, a link from outside and a
  * menu open the same sheets, and what was asked of the server goes on when its sheet is closed.
@@ -128,6 +148,10 @@ class FriendsViewModel(
     fun open(page: FriendsPage) = _pages.update { it - page + page }
 
     fun close(page: FriendsPage) = _pages.update { it - page }
+
+    fun closeAll() {
+        _pages.value = emptyList()
+    }
 
     // What went wrong is a toast in words.
     private fun act(block: suspend () -> Unit) =
@@ -212,6 +236,61 @@ class FriendsViewModel(
             }
         return (listOf(first, playing) + recent).filterNotNull().filter(::googleImage).distinct().take(COVERS)
     }
+
+    // --- Its page in Settings ---------------------------------------------------------------------
+
+    private val _account = MutableStateFlow(FriendsAccount())
+    val account: StateFlow<FriendsAccount> = _account.asStateFlow()
+
+    /** Reads the page's lists. Without the server they stay as they are: the page is of use without them. */
+    fun loadAccount() {
+        _account.update { it.copy(recovery = session.recovery(), adding = null) }
+        viewModelScope.launch {
+            try {
+                val devices = session.devices()
+                val blocked = session.blocked()
+                _account.update { it.copy(devices = devices, blocked = blocked) }
+            } catch (_: FriendsError) {
+            }
+        }
+    }
+
+    fun newRecovery() =
+        once {
+            val code = session.newRecovery()
+            _account.update { it.copy(recovery = code) }
+        }
+
+    fun addDevice() =
+        once {
+            val code = session.deviceCode()
+            _account.update { it.copy(adding = code) }
+        }
+
+    fun endDevice(id: String) =
+        act {
+            session.endDevice(id)
+            loadAccount()
+        }
+
+    fun unblock(id: String) =
+        act {
+            session.unblock(id)
+            loadAccount()
+        }
+
+    fun signOut() = leave { session.signOut() }
+
+    fun deleteProfile() = leave { session.delete() }
+
+    private fun leave(how: suspend () -> Unit) =
+        once {
+            how()
+            // The next profile here starts with nothing of this one.
+            _account.value = FriendsAccount()
+            _link.value = null
+            closeAll()
+        }
 
     // --- Friends ----------------------------------------------------------------------------------
 
@@ -364,7 +443,7 @@ class FriendsViewModel(
         once {
             // One on a server the user does not use is put to them on that page, as every invite is.
             val ask = room.invite.takeUnless { session.join(room) }
-            _pages.value = emptyList()
+            closeAll()
             _rooms.emit(ask)
         }
 
