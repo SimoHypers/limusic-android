@@ -59,6 +59,7 @@ import org.koin.core.context.loadKoinModules
 import org.koin.core.context.unloadKoinModules
 import org.koin.dsl.module
 import com.simohypers.limusic.crashlytics.pushPlayerError
+import com.simohypers.limusic.friends.FriendsSession
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 
@@ -70,6 +71,9 @@ class MainActivity : AppCompatActivity() {
 
     /** The device link's socket is open while paired and this activity is started (or playing). */
     private val deviceLink: DeviceLinkRepository by inject()
+
+    /** Its socket is open while there is a profile and this activity is started (or this phone plays). */
+    private val friends: FriendsSession by inject()
     private val downloadHandler: DownloadHandler by inject()
     private val artistRepository: ArtistRepository by inject()
 
@@ -98,6 +102,7 @@ class MainActivity : AppCompatActivity() {
         AppVisible.state.value = true
         startMusicService()
         deviceLink.setForeground(true)
+        friends.setForeground(true)
         viewModel.syncLikedMusic()
     }
 
@@ -105,9 +110,16 @@ class MainActivity : AppCompatActivity() {
         super.onStop()
         AppVisible.state.value = false
         deviceLink.setForeground(false)
+        friends.setForeground(false)
         if (shouldUnbind) {
             unbindService(serviceConnection)
         }
+    }
+
+    /** Whoever touches the app is not away. */
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        friends.used()
     }
 
     override fun onNewIntent(intent: Intent) {

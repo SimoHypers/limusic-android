@@ -9,9 +9,12 @@ import com.simohypers.limusic.data.listentogether.ListenTogetherPlaybackBridge
 import com.simohypers.limusic.data.listentogether.ListenTogetherPrefs
 import com.simohypers.limusic.data.listentogether.ListenTogetherRepositoryImpl
 import com.simohypers.limusic.data.listentogether.elapsedRealtime
+import com.simohypers.limusic.data.listentogether.noBackupDir
 import com.simohypers.limusic.domain.repository.DeviceLinkRepository
 import com.simohypers.limusic.domain.repository.ListenTogetherRepository
 import com.simohypers.limusic.domain.manager.DataStoreManager
+import com.simohypers.limusic.friends.AccountStore
+import com.simohypers.limusic.friends.FriendsSession
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -61,6 +64,24 @@ val listenTogetherModule =
                 handler = get(LOCAL_PLAYER_HANDLER),
                 scope = get<CoroutineScope>(named(Config.SERVICE_SCOPE)),
             ).also { it.start() }
+        }
+
+        single {
+            val settings = get<DataStoreManager>()
+            FriendsSession(
+                // A debug build can point at a local copy of the server (AppIdentity.friendsServer).
+                server = get<AppIdentity>().friendsServer,
+                version = "android/${get<AppIdentity>().versionName}",
+                userAgent = get<AppIdentity>().userAgent,
+                store =
+                    object : AccountStore {
+                        override suspend fun read() = settings.getString(FriendsSession.SETTING).first()
+
+                        override suspend fun write(account: String) = settings.putString(FriendsSession.SETTING, account)
+                    },
+                dir = noBackupDir().resolve("friends"),
+                now = ::elapsedRealtime,
+            )
         }
 
         // The device link (phone remote + Continue here): its own socket, apart from Listen
