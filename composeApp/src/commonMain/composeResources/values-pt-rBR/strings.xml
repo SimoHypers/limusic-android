@@ -1356,4 +1356,20 @@
     <string name="various_artists">Vários artistas</string>
     <string name="local_song_unplayable">Não foi possível tocar %1$s. O arquivo não existe mais ou o celular não é compatível com o formato dele.</string>
     <string name="local_song_stays_here">Os arquivos de música deste celular só podem ser reproduzidos nele.</string>
+    <string name="suggestions">Sugestões</string>
+    <string name="suggestions_hint">Com base no conteúdo desta playlist</string>
+    <string name="suggestions_failed">Não foi possível carregar as sugestões.</string>
+    <string name="add_to_this_playlist">Adicionar %1$s a esta playlist</string>
+    <string name="clear_added_songs">Limpar músicas adicionadas</string>
+    <string name="clear_added_songs_hint">O que você adicionou com Tocar a seguir ou Adicionar à fila</string>
+    <string name="clear_entire_queue">Limpar toda a fila</string>
+    <string name="clear_entire_queue_hint">Tudo, menos a música tocando</string>
+    <string name="save_queue">Salvar a fila em uma playlist</string>
+    <plurals name="remove_n_from_queue">
+        <item quantity="one">Remover %1$d música da fila?</item>
+        <item quantity="many">Remover %1$d músicas da fila?</item>
+        <item quantity="other">Remover %1$d músicas da fila?</item>
+    </plurals>
+    <string name="playback_skipped_silent">%1$s ignorado: o servidor de áudio não respondeu</string>
+    <string name="audio_servers_silent">Os servidores de áudio do YouTube não responderam. Verifique sua conexão, VPN ou firewall e, em seguida, clique em Tocar.</string>
 </resources>
