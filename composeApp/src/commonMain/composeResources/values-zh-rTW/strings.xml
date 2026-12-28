@@ -281,7 +281,6 @@
     <string name="other_app">其他應用程式</string>
     <string name="database">應用程式資料庫</string>
     <string name="free_space">可用空間</string>
-    <string name="suggest">建議</string>
     <string name="reload">重新載入</string>
     <string name="sort_by">排序方式</string>
     <string name="featured_inArtist">參與演出</string>
@@ -423,7 +422,6 @@
     <string name="duration_hours_short">%1$d 小時</string>
     <string name="duration_minutes_short">%1$d 分鐘</string>
     <string name="back_to">返回「%1$s」</string>
-    <string name="clear_queue">清除待播清單</string>
     <string name="queue_ends">此曲目為待播清單的最後一首。</string>
     <string name="empty_queue">待播清單是空的</string>
     <string name="queue_move_below_playing">歌曲只能移到正在播放的歌曲之後</string>
