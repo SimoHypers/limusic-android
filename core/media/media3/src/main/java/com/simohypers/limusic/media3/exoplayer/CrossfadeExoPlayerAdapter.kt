@@ -29,6 +29,7 @@ import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.audio.ForwardingAudioSink
 import androidx.media3.exoplayer.audio.SilenceSkippingAudioProcessor
+import androidx.media3.exoplayer.upstream.Loader
 import com.simohypers.limusic.common.AudioFiles
 import com.simohypers.limusic.common.DownloadTwins
 import com.simohypers.limusic.common.AppVisible
@@ -63,6 +64,7 @@ import com.simohypers.limusic.media3.service.mediasourcefactory.refusalReason
 import com.simohypers.limusic.media3.service.mediasourcefactory.MergingMediaSourceFactory
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -71,6 +73,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.nio.ByteBuffer
 import java.util.Collections
 import java.util.IdentityHashMap
@@ -180,6 +183,7 @@ internal class CrossfadeExoPlayerAdapter(
     private val audioAttributes: AudioAttributes,
     private val streamRepository: StreamRepository,
     private val downloadCache: Cache,
+    private val playerCache: Cache,
 ) : MediaPlayerInterface {
     // ========== Internal State Enum (same as GstreamerPlayerAdapter) ==========
 
@@ -560,6 +564,9 @@ internal class CrossfadeExoPlayerAdapter(
     // Track retry attempts per media item to avoid infinite retry loops
     private var retryCount = 0
     private var retryVideoId: String? = null
+
+    // The song whose kept bytes were thrown away for being broken: once each, or a broken download would loop.
+    private var brokenVideoId: String? = null
     private val maxRetryCount = 2
 
     /**
@@ -2177,12 +2184,18 @@ internal class CrossfadeExoPlayerAdapter(
                     //   lists FileNotFoundException as non-retriable, so this layer is the only chance
                     //   to recover; reloading re-runs the resolver, which now sees an incomplete cache
                     //   and resolves a real URL.
+                    val currentVideoId = playlist.getOrNull(localCurrentMediaItemIndex)?.mediaId
+                    // The parser fell over on what it was fed: two files' bytes in one cached song. Gone
+                    // from the cache, the song loads whole again.
+                    val isBrokenFile =
+                        generateSequence<Throwable>(error.cause) { it.cause }
+                            .any { it is Loader.UnexpectedLoaderException && it.cause is RuntimeException }
                     val isRetryableSourceError =
                         error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED ||
                             error.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS ||
-                            error.errorCode == PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND
+                            error.errorCode == PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND ||
+                            (isBrokenFile && brokenVideoId != currentVideoId)
 
-                    val currentVideoId = playlist.getOrNull(localCurrentMediaItemIndex)?.mediaId
                     // The progressive resolver found this track to be a live broadcast. Loading it
                     // again builds an HLS source instead — see LiveStreamDetectedException. Not a
                     // retry, and not counted as one: it is a different source, not the same one again.
@@ -2232,9 +2245,18 @@ internal class CrossfadeExoPlayerAdapter(
                             val resumePositionMs = cachedPosition.coerceAtLeast(0L)
                             coroutineScope.launch {
                                 try {
-                                    // Invalidate cached format so ResolvingDataSource fetches a fresh URL
-                                    streamRepository.invalidateFormat(currentVideoId)
-                                    streamRepository.invalidateFormat("${com.simohypers.limusic.common.MERGING_DATA_TYPE.VIDEO}$currentVideoId")
+                                    if (isBrokenFile) {
+                                        // The url is fine; what was kept of the song is not.
+                                        brokenVideoId = currentVideoId
+                                        withContext(Dispatchers.IO) {
+                                            playerCache.removeResource(currentVideoId)
+                                            playerCache.removeResource("${MERGING_DATA_TYPE.VIDEO}$currentVideoId")
+                                        }
+                                    } else {
+                                        // Invalidate cached format so ResolvingDataSource fetches a fresh URL
+                                        streamRepository.invalidateFormat(currentVideoId)
+                                        streamRepository.invalidateFormat("${MERGING_DATA_TYPE.VIDEO}$currentVideoId")
+                                    }
                                     // Evict from precache (it may hold a stale player)
                                     precachedPlayers.remove(currentVideoId)?.player?.release()
                                     // Reload the track at the saved position
