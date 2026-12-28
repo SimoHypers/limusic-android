@@ -5,6 +5,7 @@
     <locale android:name="es" />
     <locale android:name="fr" />
     <locale android:name="it" />
+    <locale android:name="ko" />
     <locale android:name="pt" />
     <locale android:name="vi" />
 </locale-config>
