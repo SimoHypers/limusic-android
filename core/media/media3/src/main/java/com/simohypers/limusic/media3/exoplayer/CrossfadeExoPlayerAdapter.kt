@@ -2259,8 +2259,13 @@ internal class CrossfadeExoPlayerAdapter(
                                     }
                                     // Evict from precache (it may hold a stale player)
                                     precachedPlayers.remove(currentVideoId)?.player?.release()
-                                    // Reload the track at the saved position
-                                    loadAndPlayTrackInternal(localCurrentMediaItemIndex, resumePositionMs, shouldPlay = true)
+                                    // Skipped meanwhile: the song at this index is another one now.
+                                    if (player != currentPlayer || playlist.getOrNull(localCurrentMediaItemIndex)?.mediaId != currentVideoId) return@launch
+                                    // Reload the track at the saved position, playing only if it was:
+                                    // a paused song reads ahead, and can fail there.
+                                    val play = player.playWhenReady && internalPlayWhenReady
+                                    internalPlayWhenReady = play
+                                    loadAndPlayTrackInternal(localCurrentMediaItemIndex, resumePositionMs, shouldPlay = play)
                                 } catch (e: Exception) {
                                     if (e is CancellationException) throw e
                                     Logger.e(TAG, "Retry failed: ${e.message}", e)
