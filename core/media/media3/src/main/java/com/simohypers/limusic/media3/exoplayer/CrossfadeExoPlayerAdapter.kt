@@ -627,7 +627,17 @@ internal class CrossfadeExoPlayerAdapter(
 
                 override fun pause(): Unit = this@CrossfadeExoPlayerAdapter.pause()
 
-                override fun stop(): Unit = this@CrossfadeExoPlayerAdapter.stop()
+                // A pause for the app, then the player let go. The adapter's own stop() leaves it idle
+                // with nothing to play: the app would show a spinner and its play button do nothing.
+                override fun stop() {
+                    this@CrossfadeExoPlayerAdapter.pause()
+                    if (isCastActive) return
+                    // Queued behind the pause, which runs in this scope too.
+                    coroutineScope.launch {
+                        currentPlayer?.stop()
+                        abandonAudioFocusInternal()
+                    }
+                }
 
                 override fun setPlayWhenReady(playWhenReady: Boolean) {
                     this@CrossfadeExoPlayerAdapter.playWhenReady = playWhenReady
@@ -892,9 +902,9 @@ internal class CrossfadeExoPlayerAdapter(
                             Logger.d(TAG, "Play: replaying from the start after end of queue")
                             player.seekTo(0L)
                         }
-                        // A controller's stop (system media controls, after a long pause) reaches the
-                        // ExoPlayer through the ForwardingPlayer without passing here: it sits idle at
-                        // its position while this adapter still says paused, and play() alone does nothing.
+                        // After a controller's stop (a car turning off, the notification swiped away)
+                        // it sits idle at its position while this adapter says paused, and play()
+                        // alone does nothing.
                         if (player.playbackState == Player.STATE_IDLE) player.prepare()
                         player.play()
                         Logger.i(PLAYBACK, "play at ${clock(player.currentPosition)}")
