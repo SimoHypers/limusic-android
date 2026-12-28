@@ -281,7 +281,6 @@
     <string name="other_app">Outra aplicação</string>
     <string name="database">Base de dados da aplicação</string>
     <string name="free_space">Espaço livre</string>
-    <string name="suggest">Sugestão</string>
     <string name="reload">Recarregar</string>
     <string name="sort_by">Ordenar por</string>
     <string name="featured_inArtist">Em destaque em</string>
@@ -423,7 +422,6 @@
     <string name="duration_hours_short">%1$d h</string>
     <string name="duration_minutes_short">%1$d min</string>
     <string name="back_to">Voltar a %1$s</string>
-    <string name="clear_queue">Limpar a fila</string>
     <string name="queue_ends">A fila termina após esta música.</string>
     <string name="empty_queue">A fila está vazia</string>
     <string name="queue_move_below_playing">As músicas só podem ser movidas para baixo da que está a tocar</string>

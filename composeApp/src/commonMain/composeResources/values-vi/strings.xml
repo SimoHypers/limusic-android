@@ -279,7 +279,6 @@
     <string name="other_app">Ứng dụng khác</string>
     <string name="database">Cơ sở dữ liệu</string>
     <string name="free_space">Dung lượng trống</string>
-    <string name="suggest">Gợi ý</string>
     <string name="reload">Tải lại</string>
     <string name="sort_by">Sắp xếp theo</string>
     <string name="featured_inArtist">Góp mặt trong</string>
@@ -421,7 +420,6 @@
     <string name="duration_hours_short">%1$d giờ</string>
     <string name="duration_minutes_short">%1$d phút</string>
     <string name="back_to">Quay lại %1$s</string>
-    <string name="clear_queue">Xóa hàng đợi</string>
     <string name="queue_ends">Hàng đợi kết thúc sau bài này.</string>
     <string name="empty_queue">Hàng đợi trống</string>
     <string name="queue_move_below_playing">Chỉ chuyển được bài xuống dưới bài đang phát</string>

@@ -281,7 +281,6 @@
     <string name="other_app">다른 앱</string>
     <string name="database">앱 데이터베이스</string>
     <string name="free_space">사용 가능한 공간</string>
-    <string name="suggest">추천</string>
     <string name="reload">새로고침</string>
     <string name="sort_by">정렬 기준</string>
     <string name="featured_inArtist">참여 앨범</string>
@@ -423,7 +422,6 @@
     <string name="duration_hours_short">%1$d시간</string>
     <string name="duration_minutes_short">%1$d분</string>
     <string name="back_to">%1$s(으)로 돌아가기</string>
-    <string name="clear_queue">대기열 비우기</string>
     <string name="queue_ends">이 곡이 끝나면 대기열이 종료됩니다.</string>
     <string name="empty_queue">대기열이 비어 있습니다</string>
     <string name="queue_move_below_playing">곡은 현재 재생 중인 트랙 아래로만 이동할 수 있습니다</string>

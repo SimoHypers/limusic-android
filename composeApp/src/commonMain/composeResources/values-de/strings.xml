@@ -281,7 +281,6 @@
     <string name="other_app">Andere App</string>
     <string name="database">App Datenbank</string>
     <string name="free_space">Freier Platz</string>
-    <string name="suggest">Vorschlag</string>
     <string name="reload">Neu Laden</string>
     <string name="sort_by">Sortieren nach</string>
     <string name="featured_inArtist">Vorgestellt auf</string>
@@ -423,7 +422,6 @@
     <string name="duration_hours_short">%1$d Std</string>
     <string name="duration_minutes_short">%1$d Min</string>
     <string name="back_to">Zurück zu %1$s</string>
-    <string name="clear_queue">Wiedergabeliste löschen</string>
     <string name="queue_ends">Die Wiedergabeliste endet nach diesem Stück.</string>
     <string name="empty_queue">Wiedergabeliste ist leer</string>
     <string name="queue_move_below_playing">Lieder können nur unter das gerade abgespielte Lied verschoben werden</string>

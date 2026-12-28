@@ -288,7 +288,6 @@
     <string name="other_app">Autre application</string>
     <string name="database">Base de données de l'application</string>
     <string name="free_space">Espace libre</string>
-    <string name="suggest">Suggestion</string>
     <string name="reload">Recharger</string>
     <string name="sort_by">Trier par</string>
     <string name="featured_inArtist">Présent sur</string>
@@ -430,7 +429,6 @@
     <string name="duration_hours_short">%1$d h</string>
     <string name="duration_minutes_short">%1$d min</string>
     <string name="back_to">Retour vers %1$s</string>
-    <string name="clear_queue">Vider la file d'attente</string>
     <string name="queue_ends">La file d'attente se termine après ce morceau.</string>
     <string name="empty_queue">La file d'attente est vide</string>
     <string name="queue_move_below_playing">Les morceaux ne peuvent être déplacés qu'en dessous de celui en cours de lecture</string>
