@@ -1,3 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="subscribers">%1$s подписчики</string>
+    <string name="view_count">%1$s просмотры</string>
+    <string name="liked">Понравилось</string>
+    <string name="liked_songs">Понравившиеся треки</string>
+    <string name="liked_songs_by">Автор: %1$s</string>
+    <plurals name="liked_songs_count">
+        <item quantity="one">%1$d песня</item>
+        <item quantity="few">%1$d песни</item>
+        <item quantity="many">%1$d песни</item>
+        <item quantity="other">%1$d songs</item>
+    </plurals>
+    <string name="like">Нравиться</string>
+    <string name="dislike">Не нравится</string>
+    <string name="remove_dislike">Удалить дизлайк</string>
+    <string name="download">Скачать</string>
+    <string name="downloaded">Скачано</string>
+    <string name="library_downloads">Загрузки</string>
+    <string name="new_playlist">Новый плейлист</string>
 </resources>
