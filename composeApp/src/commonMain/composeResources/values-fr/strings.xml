@@ -1356,4 +1356,20 @@
     <string name="local_song_stays_here">Les fichiers musicaux présents sur ce téléphone ne peuvent être lus que sur ce téléphone.</string>
     <string name="ai_banner_own">Vous avez marqué cet artiste comme IA. Ses chansons ne sont pas diffusées sur la page d'accueil, à la radio ni dans les mix.</string>
     <string name="listenbrainz_timing_hint">Le premier des deux atteint. Selon les règle de ListenBrainz, la moitié du morceau ou 4 minutes d'écoute. Les morceaux de moins de 30 secondes ne comptent jamais.</string>
+    <string name="suggestions">Suggestions</string>
+    <string name="suggestions_hint">Selon le contenu de cette playlist</string>
+    <string name="suggestions_failed">Impossible de charger les suggestions.</string>
+    <string name="add_to_this_playlist">Ajouter %1$s à cette playlist</string>
+    <string name="clear_added_songs">Effacer les morceaux ajoutés</string>
+    <string name="clear_added_songs_hint">Ce que vous avez ajouté avec Lire ensuite ou Ajouter à la file d'attente</string>
+    <string name="clear_entire_queue">Vider toute la file d'attente</string>
+    <string name="clear_entire_queue_hint">Tout sauf le morceau en cours de lecture</string>
+    <string name="save_queue">Enregistrer la file d'attente dans une playlist</string>
+    <plurals name="remove_n_from_queue">
+        <item quantity="one">Retirer %1$d morceau de la file d'attente ?</item>
+        <item quantity="many">Retirer %1$d morceaux de la file d'attente ?</item>
+        <item quantity="other">Retirer %1$d morceaux de la file d'attente ?</item>
+    </plurals>
+    <string name="playback_skipped_silent">%1$s ignoré : son serveur audio n'a pas répondu</string>
+    <string name="audio_servers_silent">Les serveurs audio de YouTube n'ont pas répondu. Vérifiez votre connexion, votre VPN ou votre pare-feu, puis appuyez sur lecture.</string>
 </resources>
