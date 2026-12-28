@@ -61,6 +61,7 @@ import com.simohypers.limusic.ui.component.LimusicNavigationRail
 import com.simohypers.limusic.ui.component.BusyPill
 import com.simohypers.limusic.ui.component.SharedLinkPrompt
 import com.simohypers.limusic.ui.component.UpdateBanner
+import com.simohypers.limusic.ui.component.friends.FriendsSheets
 import com.simohypers.limusic.ui.screen.home.SharePrompt
 import com.simohypers.limusic.ui.icon.ArrowForwardIos
 import com.simohypers.limusic.ui.icon.LimusicIcons
@@ -90,7 +91,9 @@ import com.simohypers.limusic.ui.theme.desktopWindowLight
 import com.simohypers.limusic.updater.Updater
 import com.simohypers.limusic.utils.isAppLinkAvailable
 import com.simohypers.limusic.utils.libraryTabOf
+import com.simohypers.limusic.viewModel.FriendsViewModel
 import com.simohypers.limusic.viewModel.ListenTogetherViewModel
+import com.simohypers.limusic.friends.codeInLink
 import com.simohypers.limusic.viewModel.SharedViewModel
 import com.simohypers.limusic.viewModel.songLinkVideoId
 import com.simohypers.limusic.viewModel.base.BaseViewModel
@@ -108,6 +111,7 @@ import kotlin.time.ExperimentalTime
 @Composable
 fun App(
     viewModel: SharedViewModel = koinInject(),
+    friendsViewModel: FriendsViewModel = koinInject(),
 ) {
     val windowSize = currentWindowAdaptiveInfo().windowSizeClass
     val navController = rememberNavController()
@@ -265,6 +269,17 @@ fun App(
                         } else {
                             viewModel.requestListenInvite(invite)
                             navController.navigate(ListenTogetherDestination) { launchSingleTop = true }
+                        }
+                    }
+
+                    // limusic://friend/CODE → the link that makes two people friends, off its web page.
+                    // Shows who it is from and asks, for the same reason.
+                    "friend" -> {
+                        val code = codeInLink(data.toString())
+                        if (code == null) {
+                            viewModel.makeToast(getString(Res.string.this_link_is_not_supported))
+                        } else {
+                            friendsViewModel.openLink(code)
                         }
                     }
 
@@ -577,6 +592,7 @@ fun App(
                 }
 
                 SharedLinkPrompt()
+                FriendsSheets(friendsViewModel)
 
                 // Desktop's quiet update check: on open, then every six hours while the app stays up.
                 LaunchedEffect(Unit) {

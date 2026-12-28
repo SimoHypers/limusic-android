@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
@@ -26,6 +27,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -43,22 +45,14 @@ import com.simohypers.limusic.ui.theme.typo
 fun SettingSheet(
     title: String,
     onDismiss: () -> Unit,
+    fieldOnTop: Boolean = false,
     content: @Composable ColumnScope.(SurfaceDarkColors) -> Unit,
 ) {
     AppThemeContent {
         val colors = rememberSurfaceDarkColors()
-        val ime = WindowInsets.ime.getBottom(LocalDensity.current).toFloat()
-        val lift by animateFloatAsState(
-            ime,
-            // The keyboard drops faster than it rises, speeding up; a slower fall opens a gap under the sheet.
-            if (ime > 0f) tween(285, easing = CubicBezierEasing(0.2f, 0f, 0f, 1f)) else tween(90, easing = FastOutLinearInEasing),
-        )
         ModalBottomSheet(
             onDismissRequest = onDismiss,
-            // Ride the keyboard. Padding would resize the sheet, which only re-anchors after the
-            // keyboard has finished, so it trailed behind. The sheet's window gets the keyboard
-            // height in one step, so the lift copies the system keyboard curve.
-            modifier = Modifier.graphicsLayer { translationY = -lift },
+            modifier = Modifier.rideKeyboard(keepTop = fieldOnTop),
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = Color.Transparent,
             contentColor = Color.Transparent,
@@ -88,4 +82,22 @@ fun SettingSheet(
             }
         }
     }
+}
+
+/**
+ * A bottom sheet with a text field rides the keyboard. Padding would resize the sheet, which only
+ * re-anchors after the keyboard has finished, so it trailed behind. The sheet's window gets the
+ * keyboard height in one step, so the lift copies the system keyboard curve. [keepTop]: the field is
+ * at the top of a tall sheet, which stops at the status bar and leaves its end under the keyboard.
+ */
+@Composable
+internal fun Modifier.rideKeyboard(keepTop: Boolean = false): Modifier {
+    val ime = WindowInsets.ime.getBottom(LocalDensity.current).toFloat()
+    val lift by animateFloatAsState(
+        ime,
+        // The keyboard drops faster than it rises, speeding up; a slower fall opens a gap under the sheet.
+        if (ime > 0f) tween(285, easing = CubicBezierEasing(0.2f, 0f, 0f, 1f)) else tween(90, easing = FastOutLinearInEasing),
+    )
+    val room = LocalWindowInfo.current.containerSize.height - WindowInsets.statusBars.getTop(LocalDensity.current)
+    return graphicsLayer { translationY = -if (keepTop) lift.coerceAtMost((room - size.height).coerceAtLeast(0f)) else lift }
 }

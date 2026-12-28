@@ -114,6 +114,7 @@ import limusic.composeapp.generated.resources.ltd_scan_hint
 import limusic.composeapp.generated.resources.ltd_scan_not_room
 import limusic.composeapp.generated.resources.ltd_scan_title
 import limusic.composeapp.generated.resources.retry
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.PI
 import kotlin.math.atan2
@@ -126,13 +127,18 @@ import kotlin.math.max
  * first room link it reads wins: the frame flies onto the code, the phone ticks, and after a beat
  * the scanner fades and hands the invite to [onRoom]. Any other QR code gets a short "not a room"
  * line and scanning goes on.
+ *
+ * [read] and [words] make it the scanner of another kind of link: what a code's text stands for (null:
+ * something else), and what the page says. Without a [name] nobody is told who comes.
  */
 @Composable
 fun RoomQrScanner(
-    name: String,
+    name: String?,
     origin: Offset?,
     onRoom: (invite: String) -> Unit,
     onDismiss: () -> Unit,
+    read: (text: String) -> String? = ListenTogetherViewModel::inviteOfLink,
+    words: ScannerWords = ScannerWords(Res.string.ltd_scan_title, Res.string.ltd_scan_hint, Res.string.ltd_scan_not_room, Res.string.ltd_scan_found),
 ) {
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
@@ -231,7 +237,7 @@ fun RoomQrScanner(
                     QrCameraPreview(
                         onSighting = { sighting ->
                             if (found != null || closing) return@QrCameraPreview
-                            val invite = ListenTogetherViewModel.inviteOfLink(sighting.text)
+                            val invite = read(sighting.text)
                             if (invite == null) {
                                 notRoomSeen++
                                 return@QrCameraPreview
@@ -327,10 +333,10 @@ fun RoomQrScanner(
                     },
                 ) { invite ->
                     Text(
-                        if (invite == null) {
-                            stringResource(Res.string.ltd_scan_title)
+                        if (invite == null || words.found == null) {
+                            stringResource(words.title)
                         } else {
-                            stringResource(Res.string.ltd_scan_found, invite.substringBefore('@').chunked(4).joinToString(" "))
+                            stringResource(words.found, invite.substringBefore('@').chunked(4).joinToString(" "))
                         },
                         style = typo().titleMedium,
                         color = if (invite == null) Color.White else lockColor,
@@ -339,7 +345,7 @@ fun RoomQrScanner(
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    stringResource(Res.string.ltd_scan_hint),
+                    stringResource(words.hint),
                     style = typo().bodySmall,
                     color = Color.White.copy(alpha = if (found == null) 0.7f else 0f),
                     textAlign = TextAlign.Center,
@@ -356,9 +362,9 @@ fun RoomQrScanner(
                     enter = fadeIn(tween(160)) + slideInVertically { it / 2 },
                     exit = fadeOut(tween(200)),
                 ) {
-                    Pill(stringResource(Res.string.ltd_scan_not_room), Color(0xFFFFB4AB), Color(0xFF93000A).copy(alpha = 0.55f))
+                    Pill(stringResource(words.wrong), Color(0xFFFFB4AB), Color(0xFF93000A).copy(alpha = 0.55f))
                 }
-                Pill(stringResource(Res.string.ltd_scan_as, name), Color.White, Color.White.copy(alpha = 0.14f))
+                if (name != null) Pill(stringResource(Res.string.ltd_scan_as, name), Color.White, Color.White.copy(alpha = 0.14f))
             }
 
             IconButton(
@@ -376,6 +382,14 @@ fun RoomQrScanner(
         }
     }
 }
+
+/** What the scanner says for one kind of link; [found] takes the code. */
+class ScannerWords(
+    val title: StringResource,
+    val hint: StringResource,
+    val wrong: StringResource,
+    val found: StringResource? = null,
+)
 
 private enum class CameraStep { Asking, Ready, Denied, Blocked, None, Failed }
 

@@ -28,6 +28,13 @@ class HomeShelvesTest {
     }
 
     @Test
+    fun friendsLeadUntilTheyAreMoved() {
+        val shown = listOf(FRIENDS_SECTION, SHORTCUTS_SECTION, "a")
+        assertEquals(listOf(FRIENDS_SECTION, "a", SHORTCUTS_SECTION), HomeLayout(order = listOf("a", SHORTCUTS_SECTION)).arrange(shown) { it })
+        assertEquals(listOf("a", FRIENDS_SECTION, SHORTCUTS_SECTION), HomeLayout(order = listOf("a", FRIENDS_SECTION)).arrange(shown) { it })
+    }
+
+    @Test
     fun layoutSurvivesARoundTripAndBadInput() {
         val layout = HomeLayout(order = listOf("x"), hidden = setOf("y"), chips = false, cards = HomeLayout.CardSize.LARGE)
         assertEquals(layout, HomeLayout.parse(HomeLayout.encode(layout)))

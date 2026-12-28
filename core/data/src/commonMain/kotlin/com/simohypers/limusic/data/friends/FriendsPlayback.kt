@@ -1,7 +1,9 @@
 package com.simohypers.limusic.data.friends
 
 import com.simohypers.limusic.common.MERGING_DATA_TYPE
+import com.simohypers.limusic.data.listentogether.toTrack
 import com.simohypers.limusic.domain.data.model.browse.album.Track
+import com.simohypers.limusic.domain.data.model.listentogether.RoomTrack
 import com.simohypers.limusic.domain.mediaservice.handler.MediaPlayerHandler
 import com.simohypers.limusic.domain.mediaservice.handler.NowPlayingTrackState
 import com.simohypers.limusic.friends.FriendTrack
@@ -25,7 +27,7 @@ internal fun FriendsSession.follow(
     scope.launch { player.controlState.map { it.isPlaying }.distinctUntilChanged().collect { playing(it) } }
 }
 
-internal fun NowPlayingTrackState.toFriendTrack(): FriendTrack? {
+fun NowPlayingTrackState.toFriendTrack(): FriendTrack? {
     track?.let { return it.toFriendTrack() }
     val id = mediaItem.mediaId.removePrefix(MERGING_DATA_TYPE.VIDEO)
     if (!isYouTubeId(id)) return null
@@ -40,3 +42,6 @@ fun Track.toFriendTrack(): FriendTrack? {
     if (!isYouTubeId(videoId) || videoType == "MUSIC_VIDEO_TYPE_PRIVATELY_OWNED_TRACK") return null
     return FriendTrack(videoId, title, artists.orEmpty().joinToString(", ") { it.name }, thumbnails?.lastOrNull()?.url?.takeIf(::googleImage))
 }
+
+/** A friend's song as this app plays it: what came with it, and nothing looked up. */
+fun FriendTrack.toTrack(): Track = RoomTrack(id = id, title = title, artist = artist, thumbnail = thumbnail.orEmpty()).toTrack()

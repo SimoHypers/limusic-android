@@ -1,0 +1,291 @@
+package com.simohypers.limusic.viewModel
+
+import androidx.lifecycle.viewModelScope
+import com.simohypers.limusic.common.Config
+import com.simohypers.limusic.data.friends.toFriendTrack
+import com.simohypers.limusic.data.friends.toTrack
+import com.simohypers.limusic.domain.data.entities.AlbumEntity
+import com.simohypers.limusic.domain.data.entities.SongEntity
+import com.simohypers.limusic.domain.mediaservice.handler.PlaylistType
+import com.simohypers.limusic.domain.mediaservice.handler.QueueData
+import com.simohypers.limusic.domain.repository.CommonRepository
+import com.simohypers.limusic.friends.Face
+import com.simohypers.limusic.friends.Friend
+import com.simohypers.limusic.friends.FriendTrack
+import com.simohypers.limusic.friends.FriendsError
+import com.simohypers.limusic.friends.FriendsSession
+import com.simohypers.limusic.friends.FriendsView
+import com.simohypers.limusic.friends.Item
+import com.simohypers.limusic.friends.Link
+import com.simohypers.limusic.friends.LinkOwner
+import com.simohypers.limusic.friends.Status
+import com.simohypers.limusic.friends.cleanCode
+import com.simohypers.limusic.friends.codeInLink
+import com.simohypers.limusic.friends.googleImage
+import com.simohypers.limusic.viewModel.base.BaseViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import limusic.composeapp.generated.resources.Res
+import limusic.composeapp.generated.resources.added_to_queue
+import limusic.composeapp.generated.resources.friends_err_already
+import limusic.composeapp.generated.resources.friends_err_bad_name
+import limusic.composeapp.generated.resources.friends_err_full
+import limusic.composeapp.generated.resources.friends_err_gone
+import limusic.composeapp.generated.resources.friends_err_internal
+import limusic.composeapp.generated.resources.friends_err_offline
+import limusic.composeapp.generated.resources.friends_err_own
+import limusic.composeapp.generated.resources.friends_err_slow_down
+import limusic.composeapp.generated.resources.friends_err_waiting
+import limusic.composeapp.generated.resources.friends_now
+import limusic.composeapp.generated.resources.friends_reported
+import limusic.composeapp.generated.resources.friends_sent_to
+import limusic.composeapp.generated.resources.friends_signed_out_note
+import limusic.composeapp.generated.resources.opening_link
+import limusic.composeapp.generated.resources.play_next
+import org.jetbrains.compose.resources.getString
+
+/** A sheet of Friends. */
+sealed interface FriendsPage {
+    data object Everyone : FriendsPage
+
+    data class Person(
+        val id: String,
+    ) : FriendsPage
+
+    data object Mine : FriendsPage
+
+    /** Making a profile. [then]: the code of the friend whose link led here. */
+    data class Setup(
+        val then: String? = null,
+    ) : FriendsPage
+
+    data object Edit : FriendsPage
+
+    /** Signing in to one, with [then] as in [Setup]. */
+    data class Restore(
+        val then: String? = null,
+    ) : FriendsPage
+
+    data object Add : FriendsPage
+
+    data class Confirm(
+        val code: String,
+        val owner: LinkOwner,
+    ) : FriendsPage
+}
+
+/**
+ * Everything the Friends sheets do. One for the whole app: a face on Home, a link from outside and a
+ * menu open the same sheets, and what was asked of the server goes on when its sheet is closed.
+ */
+class FriendsViewModel(
+    private val session: FriendsSession,
+    private val commonRepository: CommonRepository,
+) : BaseViewModel() {
+    val view: StateFlow<FriendsView> = session.view
+
+    private val _pages = MutableStateFlow(emptyList<FriendsPage>())
+
+    /** The open sheets, each over the one before it. */
+    val pages: StateFlow<List<FriendsPage>> = _pages.asStateFlow()
+
+    private val _busy = MutableStateFlow(false)
+
+    /** A sheet's one button waits for the server. */
+    val busy: StateFlow<Boolean> = _busy.asStateFlow()
+
+    // This profile's: another one starts without.
+    private val _link = MutableStateFlow<Link?>(null)
+    val link: StateFlow<Link?> = _link.asStateFlow()
+
+    /** What plays, as friends can be sent it. */
+    val playing: StateFlow<FriendTrack?> =
+        mediaPlayerHandler.nowPlayingState.map { it.toFriendTrack() }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun open(page: FriendsPage) = _pages.update { it - page + page }
+
+    fun close(page: FriendsPage) = _pages.update { it - page }
+
+    // What went wrong is a toast in words.
+    private fun act(block: suspend () -> Unit) =
+        viewModelScope.launch {
+            try {
+                block()
+            } catch (e: FriendsError) {
+                makeToast(getString(words(e.code)))
+            }
+        }
+
+    /** [act], one at a time: a second tap on a button that waits does nothing. */
+    private fun once(block: suspend () -> Unit) {
+        if (_busy.compareAndSet(expect = false, update = true)) act(block).invokeOnCompletion { _busy.value = false }
+    }
+
+    // --- The own profile --------------------------------------------------------------------------
+
+    /** Makes a profile and goes on to what it is for: [then]'s owner, or the own link. */
+    fun create(
+        page: FriendsPage.Setup,
+        name: String,
+        face: Face,
+    ) = once {
+        session.create(name, face, sharing = true)
+        _link.value = null
+        close(page)
+        page.then?.let { accept(it) } ?: open(FriendsPage.Add)
+    }
+
+    /** With a recovery code, or the shorter one another device shows. */
+    fun restore(
+        page: FriendsPage.Restore,
+        typed: String,
+    ) = once {
+        val code = cleanCode(typed)
+        if (code.length >= RECOVERY_CODE_LENGTH) session.recover(code) else session.claim(code)
+        _link.value = null
+        close(page)
+        page.then?.let { accept(it) }
+    }
+
+    fun save(
+        name: String,
+        face: Face,
+    ) = once {
+        val was = view.value.me
+        if (name != was.name) session.setName(name)
+        if (face != was.face) session.setFace(face)
+        close(FriendsPage.Edit)
+    }
+
+    fun setStatus(status: Status) = act { session.setStatus(status) }
+
+    fun setNote(note: String) = act { session.setNote(note) }
+
+    fun setSharing(on: Boolean) = act { session.setSharing(on) }
+
+    /**
+     * Covers of music they played to wear, [first] in front of them. No playlist's: that can be a
+     * picture of their own, from their account.
+     */
+    suspend fun covers(first: String?): List<String> {
+        val playing = mediaPlayerHandler.nowPlayingState.value.toFriendTrack()?.thumbnail
+        val recent =
+            commonRepository.getAllRecentData().firstOrNull().orEmpty().mapNotNull {
+                when (it) {
+                    is SongEntity -> it.thumbnails
+                    is AlbumEntity -> it.thumbnails
+                    else -> null
+                }
+            }
+        return (listOf(first, playing) + recent).filterNotNull().filter(::googleImage).distinct().take(COVERS)
+    }
+
+    // --- Friends ----------------------------------------------------------------------------------
+
+    fun loadLink(fresh: Boolean = false) = act { _link.value = session.link(fresh) }
+
+    /** Asks who a code is from, then asks the user: nobody becomes a friend by a link alone. */
+    fun enter(typed: String) {
+        val code = codeInLink(typed) ?: cleanCode(typed)
+        if (code.isNotEmpty()) once { open(FriendsPage.Confirm(code, session.look(code))) }
+    }
+
+    /** [enter] for a link from outside the app, where no button shows that it is at work. */
+    fun openLink(code: String) = act { busy(Res.string.opening_link) { open(FriendsPage.Confirm(code, session.look(code))) } }
+
+    fun accept(page: FriendsPage.Confirm) =
+        once {
+            accept(page.code)
+            close(page)
+            close(FriendsPage.Add)
+        }
+
+    private suspend fun accept(code: String) {
+        val friend = session.add(code)
+        makeToast(getString(Res.string.friends_now, friend.name))
+    }
+
+    fun setShows(
+        id: String,
+        on: Boolean,
+    ) = act { session.setShows(id, on) }
+
+    fun report(id: String) =
+        act {
+            session.report(id)
+            makeToast(getString(Res.string.friends_reported))
+        }
+
+    fun block(id: String) = act { session.block(id) }
+
+    fun remove(id: String) = act { session.remove(id) }
+
+    fun markSeen() = session.markSeen()
+
+    fun retry() = session.retry()
+
+    // --- Songs ------------------------------------------------------------------------------------
+
+    /** Plays it as a tap on any song does: autoplay goes on from it. */
+    fun play(song: FriendTrack) {
+        val track = song.toTrack()
+        setQueueData(
+            QueueData.Data(
+                listTracks = arrayListOf(track),
+                firstPlayedTrack = track,
+                playlistId = "RDAMVM${song.id}",
+                playlistName = "\"${song.title}\" Radio",
+                playlistType = PlaylistType.RADIO,
+                continuation = null,
+            ),
+        )
+        loadMediaItem(track, type = Config.SONG_CLICK)
+    }
+
+    fun queue(
+        song: FriendTrack,
+        next: Boolean,
+    ) = viewModelScope.launch {
+        val track = listOf(song.toTrack())
+        if (next) mediaPlayerHandler.playNext(track) else mediaPlayerHandler.addToQueue(track)
+        makeToast(getString(if (next) Res.string.play_next else Res.string.added_to_queue))
+    }
+
+    fun dismiss(item: Item) = session.dismiss(item.id)
+
+    fun sendPlaying(friend: Friend) {
+        val song = playing.value ?: return
+        act {
+            session.sendSong(listOf(friend.id), song)
+            makeToast(getString(Res.string.friends_sent_to, friend.name))
+        }
+    }
+
+    private companion object {
+        /** Letters of a recovery code; one for another device is shorter. */
+        const val RECOVERY_CODE_LENGTH = 24
+        const val COVERS = 7
+    }
+}
+
+/** What an error of the friends server means. */
+private fun words(code: String) =
+    when (code) {
+        "offline" -> Res.string.friends_err_offline
+        "bad_name" -> Res.string.friends_err_bad_name
+        "slow_down" -> Res.string.friends_err_slow_down
+        "waiting" -> Res.string.friends_err_waiting
+        "gone" -> Res.string.friends_err_gone
+        "own" -> Res.string.friends_err_own
+        "already" -> Res.string.friends_err_already
+        "full" -> Res.string.friends_err_full
+        "signed_out" -> Res.string.friends_signed_out_note
+        else -> Res.string.friends_err_internal
+    }

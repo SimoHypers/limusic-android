@@ -30,6 +30,16 @@ class FriendsPlaybackTest {
         assertNull(track(type = "MUSIC_VIDEO_TYPE_PRIVATELY_OWNED_TRACK").toFriendTrack())
     }
 
+    /** What a friend sent plays as it came, and could be sent on. */
+    @Test
+    fun aFriendsSongIsATrack() {
+        val song = FriendTrack(id, "T", "Ann, Bob", cover)
+        assertEquals(id, song.toTrack().videoId)
+        assertEquals(song, song.toTrack().toFriendTrack())
+        // Without a cover it wears the one every video has.
+        assertEquals("https://i.ytimg.com/vi/$id/hqdefault.jpg", song.copy(thumbnail = null).toTrack().toFriendTrack()?.thumbnail)
+    }
+
     @Test
     fun thePlayersOwnWordsUntilTheTrackIsThere() {
         val meta = GenericMediaMetadata.EMPTY.copy(title = "T", artist = "Ann", artworkUri = cover)

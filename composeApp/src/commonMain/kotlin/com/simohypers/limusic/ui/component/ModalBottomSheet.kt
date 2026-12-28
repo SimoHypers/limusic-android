@@ -2228,6 +2228,8 @@ fun CollectionDownloadSheet(
 @Composable
 internal fun MenuSheet(
     onDismiss: () -> Unit,
+    // A menu with a text field rides the keyboard ([rideKeyboard]).
+    modifier: Modifier = Modifier,
     content: @Composable ColumnScope.(run: (() -> Unit) -> Unit) -> Unit,
 ) {
     AppThemeContent {
@@ -2242,6 +2244,7 @@ internal fun MenuSheet(
         }
         ModalBottomSheet(
             onDismissRequest = onDismiss,
+            modifier = modifier,
             sheetState = sheetState,
             containerColor = Color.Transparent,
             contentColor = Color.Transparent,

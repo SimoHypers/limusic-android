@@ -5,6 +5,7 @@ import com.simohypers.limusic.viewModel.AlbumViewModel
 import com.simohypers.limusic.viewModel.ListenTogetherViewModel
 import com.simohypers.limusic.viewModel.ArtistViewModel
 import com.simohypers.limusic.viewModel.BrowseViewModel
+import com.simohypers.limusic.viewModel.FriendsViewModel
 import com.simohypers.limusic.viewModel.HomeViewModel
 import com.simohypers.limusic.viewModel.ImportViewModel
 import com.simohypers.limusic.viewModel.LibraryDynamicPlaylistViewModel
@@ -34,6 +35,7 @@ val viewModelModule =
         single { YouTubeAccounts(get(), get(), get()) }
         // One for the app, like the store desktop keeps: reopening the sheet on the same track sends nothing.
         single { CommentsViewModel(get()) }
+        single { FriendsViewModel(get(), get()) }
         single {
             SharedViewModel(
                 get(),

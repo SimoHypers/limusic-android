@@ -63,9 +63,11 @@ import com.simohypers.limusic.ui.icon.DragHandle
 import com.simohypers.limusic.ui.icon.GridView
 import com.simohypers.limusic.ui.icon.LibraryMusic
 import com.simohypers.limusic.ui.icon.LimusicIcons
+import com.simohypers.limusic.ui.icon.PeopleAlt
 import com.simohypers.limusic.ui.icon.Tune
 import com.simohypers.limusic.ui.theme.AppThemeContent
 import com.simohypers.limusic.ui.theme.typo
+import com.simohypers.limusic.viewModel.FRIENDS_SECTION
 import com.simohypers.limusic.viewModel.HomeLayout
 import com.simohypers.limusic.viewModel.SHORTCUTS_SECTION
 import kotlinx.coroutines.launch
@@ -82,6 +84,7 @@ import limusic.composeapp.generated.resources.card_small
 import limusic.composeapp.generated.resources.done
 import limusic.composeapp.generated.resources.edit_home
 import limusic.composeapp.generated.resources.edit_home_desc
+import limusic.composeapp.generated.resources.friends
 import limusic.composeapp.generated.resources.home_kind_albums_for_you
 import limusic.composeapp.generated.resources.home_kind_community
 import limusic.composeapp.generated.resources.home_kind_daily_discover
@@ -330,7 +333,11 @@ private fun SheetBody(
                             Icon(LimusicIcons.DragHandle, contentDescription = null, tint = colors.subtitle, modifier = Modifier.size(20.dp))
                         }
                         Icon(
-                            if (section == SHORTCUTS_SECTION) LimusicIcons.GridView else LimusicIcons.LibraryMusic,
+                            when (section) {
+                                SHORTCUTS_SECTION -> LimusicIcons.GridView
+                                FRIENDS_SECTION -> LimusicIcons.PeopleAlt
+                                else -> LimusicIcons.LibraryMusic
+                            },
                             contentDescription = null,
                             tint = if (on) MaterialTheme.colorScheme.primary.copy(alpha = 0.7f) else colors.disabled,
                             modifier = Modifier.size(20.dp),
@@ -374,6 +381,7 @@ private val SectionRowHeight = 52.dp
 private val SectionLabels: Map<String, StringResource> =
     mapOf(
         SHORTCUTS_SECTION to Res.string.shortcuts,
+        FRIENDS_SECTION to Res.string.friends,
         "quick_picks" to Res.string.home_kind_quick_picks,
         "listen_again" to Res.string.home_kind_listen_again,
         "mixed_for_you" to Res.string.home_kind_mixed_for_you,

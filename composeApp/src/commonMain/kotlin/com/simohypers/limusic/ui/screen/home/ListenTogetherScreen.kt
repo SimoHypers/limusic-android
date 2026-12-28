@@ -739,7 +739,8 @@ private fun CodeCard(
             Spacer(Modifier.height(8.dp))
             QrToggle(
                 link = ListenTogetherViewModel.makeLink(serverUrl, code),
-                code = code,
+                description = stringResource(Res.string.ltd_qr_description, code.chunked(4).joinToString(" ")),
+                hint = stringResource(Res.string.ltd_qr_hint),
                 live = state.connection is RoomConnection.Connected,
             )
             if (alone) {
@@ -756,15 +757,16 @@ private fun CodeCard(
 }
 
 /**
- * "Show QR code", which grows in place into the room's QR code on a white tile: the button stretches
+ * "Show QR code", which grows in place into [link]'s QR code on a white tile: the button stretches
  * into a square, then the code builds itself. Tapping the tile or Hide folds it back. While it
  * shows, the screen is at full brightness; while the connection is down the code dims behind a
  * loader, since a scan then finds nobody to let the guest in.
  */
 @Composable
-private fun QrToggle(
+internal fun QrToggle(
     link: String,
-    code: String,
+    description: String,
+    hint: String,
     live: Boolean,
 ) {
     val matrix = remember(link) { encodeQr(link) } ?: return
@@ -827,7 +829,7 @@ private fun QrToggle(
                     reveal = { reveal.value },
                     ink = ink,
                     eyeInk = eyeInk,
-                    description = stringResource(Res.string.ltd_qr_description, code.chunked(4).joinToString(" ")),
+                    description = description,
                     modifier = Modifier.fillMaxSize().graphicsLayer { alpha = dim },
                 )
             }
@@ -841,7 +843,7 @@ private fun QrToggle(
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    stringResource(Res.string.ltd_qr_hint),
+                    hint,
                     style = typo().bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
