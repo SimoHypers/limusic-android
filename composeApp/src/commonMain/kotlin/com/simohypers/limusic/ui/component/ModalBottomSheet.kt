@@ -1384,7 +1384,7 @@ fun PlaybackSpeedPitchBottomSheet(
                         Spacer(modifier = Modifier.weight(1f))
                         IconButton(
                             onClick = {
-                                val newSpeed = (kotlin.math.floor((playbackSpeed - 0.1f) * 10f) / 10f).coerceIn(0.2f, 2f)
+                                val newSpeed = (kotlin.math.round((playbackSpeed - 0.1f) * 10f) / 10f).coerceIn(0.2f, 2f)
                                 onSet(
                                     newSpeed,
                                     pitch,
@@ -1406,7 +1406,7 @@ fun PlaybackSpeedPitchBottomSheet(
                         )
                         IconButton(
                             onClick = {
-                                val newSpeed = (kotlin.math.floor((playbackSpeed + 0.1f) * 10f) / 10f).coerceIn(0.2f, 2f)
+                                val newSpeed = (kotlin.math.round((playbackSpeed + 0.1f) * 10f) / 10f).coerceIn(0.2f, 2f)
                                 onSet(
                                     newSpeed,
                                     pitch,
