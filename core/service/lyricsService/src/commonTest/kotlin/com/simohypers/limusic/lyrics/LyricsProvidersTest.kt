@@ -54,8 +54,8 @@ class LyricsProvidersTest {
         val line = parseTtml(xml).single()
         assertEquals("Hello world", line.text)
         assertEquals(1_500L to 3_000L, line.timeMs to line.endMs)
-        // Syllables join into words: "Hel" + "lo " is one word starting at 1.5s.
-        assertEquals("<00:01.500>Hello <00:02.400>world<00:03.000>", line.words!!.toRichSync())
+        // "Hel" + "lo " is one word in two timed pieces: no space between their stamps.
+        assertEquals("<00:01.500>Hel<00:02.000>lo <00:02.400>world<00:03.000>", line.words!!.toRichSync())
     }
 
     @Test

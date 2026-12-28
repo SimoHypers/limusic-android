@@ -389,7 +389,7 @@ internal class Found(
 
 /**
  * Into the shape the lyrics view reads: RICH_SYNCED lines carry `<mm:ss.mmm>word` runs, one per
- * word, background vocals in a run string of their own. Null when there is nothing to show. An
+ * timed piece, background vocals in a run string of their own. Null when there is nothing to show. An
  * instrumental is one timed line, so it counts as a synced answer and stops the chain the way it
  * does in Limusic.
  */
@@ -423,41 +423,27 @@ private fun line(
 ) = Lyrics.LyricsX.Line(endTimeMs = end, startTimeMs = start, syllables = listOf(), words = words)
 
 /**
- * Apple times syllables ("beau", "ti", "ful "), and the view draws one run per word with a space
- * between runs. So syllables join into words, a word ending where a syllable ends in whitespace,
- * and the word starts with its first syllable. A word that ends before the next one starts carries
- * its end as a stamp with nothing after it (`<00:01.500>Hello<00:02.100> <00:02.400>world`), so the
- * view stops its sweep with the singer and knows a held note from a word before a pause.
+ * One stamp per timed piece, with a space only where the lyric has one: Apple times syllables and
+ * Limusic's editor splits words on `|`, so `<00:01.000>beau<00:01.200>ti<00:01.400>ful <00:02.000>day`
+ * is two words, the first in three pieces. A piece that ends before the next one starts carries its
+ * end as a stamp with nothing after it (`<00:01.500>Hello<00:02.100> <00:02.400>world`), so the view
+ * stops its sweep with the singer and knows a held note from a word before a pause.
  */
-internal fun List<LyricWord>.toRichSync(): String {
-    // Each word's first syllable, and when its last one ends.
-    val starts = mutableListOf<Long>()
-    val texts = mutableListOf<StringBuilder>()
-    val ends = mutableListOf<Long?>()
-    var wordEnded = true
-    for (w in this) {
-        if (w.text.isBlank()) {
-            wordEnded = true
-            continue
-        }
-        if (wordEnded || w.text.first().isWhitespace()) {
-            starts += w.startMs
-            texts += StringBuilder()
-            ends += null
-        }
-        texts.last().append(w.text.trim())
-        ends[ends.lastIndex] = w.endMs
-        wordEnded = w.text.last().isWhitespace()
-    }
-    return buildString {
-        for (i in starts.indices) {
-            if (i > 0) append(' ')
-            append(richStamp(starts[i])).append(texts[i])
-            val end = ends[i]
-            if (end != null && end > starts[i] && end != starts.getOrNull(i + 1)) append(richStamp(end))
+internal fun List<LyricWord>.toRichSync(): String =
+    buildString {
+        var spaced = false
+        for ((i, w) in this@toRichSync.withIndex()) {
+            if (w.text.isBlank()) {
+                spaced = true
+                continue
+            }
+            if (isNotEmpty() && (spaced || w.text.first().isWhitespace())) append(' ')
+            append(richStamp(w.startMs)).append(w.text.trim())
+            val next = this@toRichSync.drop(i + 1).firstOrNull { it.text.isNotBlank() }?.startMs
+            if (w.endMs != null && w.endMs > w.startMs && w.endMs != next) append(richStamp(w.endMs))
+            spaced = w.text.last().isWhitespace()
         }
     }
-}
 
 private fun richStamp(ms: Long): String {
     fun pad(v: Long, n: Int) = v.toString().padStart(n, '0')

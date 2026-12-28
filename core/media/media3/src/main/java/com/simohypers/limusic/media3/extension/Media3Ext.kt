@@ -8,6 +8,7 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.cache.Cache
 import androidx.media3.datasource.cache.ContentMetadata
+import androidx.media3.datasource.cache.ContentMetadataMutations
 import androidx.media3.session.CommandButton
 import androidx.media3.session.SessionCommand
 import com.simohypers.limusic.common.isLocalSong
@@ -207,6 +208,40 @@ fun GenericCommandButton.toCommandButton(context: Context): CommandButton =
                 ).build()
         }
     }
+
+/**
+ * Which of a song's files [url] serves: YouTube has one per quality, and two of them share no bytes.
+ * The rest of the url (server, expiry, signature) changes with every lookup of the same file.
+ */
+internal fun streamFile(url: String): String {
+    val query = url.substringAfter('?').split('&')
+    return listOf("itag", "lmt", "clen").joinToString("/") { name -> query.firstOrNull { it.startsWith("$name=") }?.substringAfter('=').orEmpty() }
+}
+
+private const val STREAM_FILE = "limusic_file"
+
+/** Whether [key]'s bytes are known to come from [file] ([streamFile]). */
+@UnstableApi
+internal fun Cache.holds(
+    key: String,
+    file: String,
+): Boolean = getContentMetadata(key).get(STREAM_FILE, null as String?) == file
+
+/**
+ * Drops [key]'s bytes unless they come from [file], which is what gets written from here on. The cache
+ * goes by song alone, so half a song kept at one quality was finished with another's bytes, and
+ * playback died where the two met, every time.
+ */
+@UnstableApi
+internal fun Cache.keepOnly(
+    key: String,
+    file: String,
+) {
+    if (holds(key, file)) return
+    removeResource(key)
+    // The length goes too: a resource something still reads outlives removeResource, with its metadata.
+    applyContentMetadataMutations(key, ContentMetadataMutations().remove(ContentMetadata.KEY_CONTENT_LENGTH).set(STREAM_FILE, file))
+}
 
 /**
  * True only when every byte of [key] is on disk *at this moment* and [position] falls

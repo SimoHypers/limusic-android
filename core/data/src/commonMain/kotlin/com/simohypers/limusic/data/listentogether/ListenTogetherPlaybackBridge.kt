@@ -429,7 +429,7 @@ class ListenTogetherPlaybackBridge(
     /** Republishes the queue whenever the host's own queue changes, or its shuffle or repeat (the guests' buttons). */
     private suspend fun publishQueueAsHost() {
         combine(
-            handler.queueData.map { (it as? QueueData.Data)?.listTracks?.map { t -> t.videoId }.orEmpty() },
+            handler.queueData.map { it?.data?.listTracks?.map { t -> t.videoId }.orEmpty() },
             handler.controlState.map { it.isShuffle to it.repeatState },
         ) { ids, modes -> ids to modes }
             .distinctUntilChanged()
@@ -441,7 +441,7 @@ class ListenTogetherPlaybackBridge(
     }
 
     private fun publishQueue() {
-        val data = handler.queueData.value as? QueueData.Data ?: return
+        val data = handler.queueData.value?.data ?: return
         if (data.listTracks.isEmpty()) return
         val tracks = upcoming(data)
         val control = handler.controlState.value
@@ -467,7 +467,7 @@ class ListenTogetherPlaybackBridge(
         val item = handler.nowPlaying.value ?: return
         if (item.mediaId.isBlank()) return
         lastPublishedTrackId = item.mediaId
-        val data = handler.queueData.value as? QueueData.Data
+        val data = handler.queueData.value?.data
         val control = handler.controlState.value
         val shared = item.takeIf { !it.mediaId.isLocalSong() }
         session.sendPlaybackAction(
@@ -503,7 +503,7 @@ class ListenTogetherPlaybackBridge(
                 if (item.mediaId == lastPublishedTrackId) return@collect
                 lastPublishedTrackId = item.mediaId
                 Logger.i(TAG, "Host publishing track change: ${item.mediaId}")
-                val data = handler.queueData.value as? QueueData.Data
+                val data = handler.queueData.value?.data
                 val control = handler.controlState.value
                 // A file on this phone: the room hears that the song changed, not to what, and waits
                 // for the next one, as with a desktop host.

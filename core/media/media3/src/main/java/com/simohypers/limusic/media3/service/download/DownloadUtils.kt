@@ -47,7 +47,9 @@ import com.simohypers.limusic.domain.repository.SongRepository
 import com.simohypers.limusic.domain.repository.StreamRepository
 import com.simohypers.limusic.logger.Logger
 import com.simohypers.limusic.media3.R
+import com.simohypers.limusic.media3.extension.holds
 import com.simohypers.limusic.media3.extension.isFullyCached
+import com.simohypers.limusic.media3.extension.streamFile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -96,6 +98,8 @@ internal class DownloadUtils(
             CacheDataSource
                 .Factory()
                 .setCache(playerCache)
+                // Read only: a song that streams while it downloads, at another quality, shares the key.
+                .setCacheWriteDataSinkFactory(null)
                 .setUpstreamDataSourceFactory(
                     ChunkedDataSource.Factory(
                         OkHttpDataSource.Factory(
@@ -184,6 +188,11 @@ internal class DownloadUtils(
                 Logger.e("Stream", "Failed to resolve download stream URL for $mediaId")
                 if (mediaId in UnreachableStreams) throw StreamUnreachableException(mediaId)
                 throw NoStreamException(mediaId)
+            }
+            // What was streamed of the song counts only when it is this very file: at another quality
+            // the download would be two files in one. A key nothing is kept under reads the network.
+            if (!playerCache.holds(mediaId, streamFile(dataSpecReturn.uri.toString()))) {
+                dataSpecReturn = dataSpecReturn.buildUpon().setKey("$mediaId.download").build()
             }
             return@Factory dataSpecReturn
         }

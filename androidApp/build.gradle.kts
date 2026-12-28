@@ -49,7 +49,7 @@ android {
 
         @Suppress("UnstableApiUsage")
         androidResources {
-            localeFilters += listOf("en", "es", "fr", "it", "ko", "pt", "vi") // one per language in SUPPORTED_LANGUAGE (core/common Config.kt)
+            localeFilters += listOf("en", "es", "fr", "it", "ko", "pt", "pt-rBR", "vi") // one per language in SUPPORTED_LANGUAGE (core/common Config.kt)
         }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

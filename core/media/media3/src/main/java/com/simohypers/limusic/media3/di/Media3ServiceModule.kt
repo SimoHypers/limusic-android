@@ -80,6 +80,8 @@ import com.simohypers.limusic.media3.cast.CastHandoffManager
 import com.simohypers.limusic.media3.cast.CastStreamResolver
 import com.simohypers.limusic.media3.exoplayer.CrossfadeExoPlayerAdapter
 import com.simohypers.limusic.media3.extension.isFullyCached
+import com.simohypers.limusic.media3.extension.keepOnly
+import com.simohypers.limusic.media3.extension.streamFile
 import com.simohypers.limusic.media3.repository.CacheRepositoryImpl
 import com.simohypers.limusic.media3.service.SimpleMediaService
 import com.simohypers.limusic.media3.service.callback.SimpleMediaSessionCallback
@@ -224,6 +226,7 @@ private val mediaServiceModule =
                 audioAttributes = get(),
                 streamRepository = get(),
                 downloadCache = get<SimpleCache>(named(DOWNLOAD_CACHE)),
+                playerCache = get<SimpleCache>(named(PLAYER_CACHE)),
             )
         }
 
@@ -427,6 +430,7 @@ private fun provideResolvingDataSourceFactory(
             Logger.e("Stream", "Failed to resolve stream URL for $mediaId")
             throw java.io.IOException("Failed to resolve stream URL for $mediaId")
         }
+        playerCache.keepOnly(mediaId, streamFile(dataSpecReturn.uri.toString()))
         if (dataSpec.position == 0L) Logger.i("Stream", "$mediaId: audio from the network")
         return@Factory dataSpecReturn
     }

@@ -29,6 +29,7 @@ import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.audio.ForwardingAudioSink
 import androidx.media3.exoplayer.audio.SilenceSkippingAudioProcessor
+import androidx.media3.exoplayer.upstream.Loader
 import com.simohypers.limusic.common.AudioFiles
 import com.simohypers.limusic.common.DownloadTwins
 import com.simohypers.limusic.common.AppVisible
@@ -63,6 +64,7 @@ import com.simohypers.limusic.media3.service.mediasourcefactory.refusalReason
 import com.simohypers.limusic.media3.service.mediasourcefactory.MergingMediaSourceFactory
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -71,6 +73,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.nio.ByteBuffer
 import java.util.Collections
 import java.util.IdentityHashMap
@@ -180,6 +183,7 @@ internal class CrossfadeExoPlayerAdapter(
     private val audioAttributes: AudioAttributes,
     private val streamRepository: StreamRepository,
     private val downloadCache: Cache,
+    private val playerCache: Cache,
 ) : MediaPlayerInterface {
     // ========== Internal State Enum (same as GstreamerPlayerAdapter) ==========
 
@@ -560,6 +564,9 @@ internal class CrossfadeExoPlayerAdapter(
     // Track retry attempts per media item to avoid infinite retry loops
     private var retryCount = 0
     private var retryVideoId: String? = null
+
+    // The song whose kept bytes were thrown away for being broken: once each, or a broken download would loop.
+    private var brokenVideoId: String? = null
     private val maxRetryCount = 2
 
     /**
@@ -626,6 +633,18 @@ internal class CrossfadeExoPlayerAdapter(
                 override fun play(): Unit = this@CrossfadeExoPlayerAdapter.play()
 
                 override fun pause(): Unit = this@CrossfadeExoPlayerAdapter.pause()
+
+                // A pause for the app, then the player let go. The adapter's own stop() leaves it idle
+                // with nothing to play: the app would show a spinner and its play button do nothing.
+                override fun stop() {
+                    this@CrossfadeExoPlayerAdapter.pause()
+                    if (isCastActive) return
+                    // Queued behind the pause, which runs in this scope too.
+                    coroutineScope.launch {
+                        currentPlayer?.stop()
+                        abandonAudioFocusInternal()
+                    }
+                }
 
                 override fun setPlayWhenReady(playWhenReady: Boolean) {
                     this@CrossfadeExoPlayerAdapter.playWhenReady = playWhenReady
@@ -890,9 +909,9 @@ internal class CrossfadeExoPlayerAdapter(
                             Logger.d(TAG, "Play: replaying from the start after end of queue")
                             player.seekTo(0L)
                         }
-                        // A controller's stop (system media controls, after a long pause) reaches the
-                        // ExoPlayer through the ForwardingPlayer without passing here: it sits idle at
-                        // its position while this adapter still says paused, and play() alone does nothing.
+                        // After a controller's stop (a car turning off, the notification swiped away)
+                        // it sits idle at its position while this adapter says paused, and play()
+                        // alone does nothing.
                         if (player.playbackState == Player.STATE_IDLE) player.prepare()
                         player.play()
                         Logger.i(PLAYBACK, "play at ${clock(player.currentPosition)}")
@@ -2165,12 +2184,18 @@ internal class CrossfadeExoPlayerAdapter(
                     //   lists FileNotFoundException as non-retriable, so this layer is the only chance
                     //   to recover; reloading re-runs the resolver, which now sees an incomplete cache
                     //   and resolves a real URL.
+                    val currentVideoId = playlist.getOrNull(localCurrentMediaItemIndex)?.mediaId
+                    // The parser fell over on what it was fed: two files' bytes in one cached song. Gone
+                    // from the cache, the song loads whole again.
+                    val isBrokenFile =
+                        generateSequence<Throwable>(error.cause) { it.cause }
+                            .any { it is Loader.UnexpectedLoaderException && it.cause is RuntimeException }
                     val isRetryableSourceError =
                         error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED ||
                             error.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS ||
-                            error.errorCode == PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND
+                            error.errorCode == PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND ||
+                            (isBrokenFile && brokenVideoId != currentVideoId)
 
-                    val currentVideoId = playlist.getOrNull(localCurrentMediaItemIndex)?.mediaId
                     // The progressive resolver found this track to be a live broadcast. Loading it
                     // again builds an HLS source instead — see LiveStreamDetectedException. Not a
                     // retry, and not counted as one: it is a different source, not the same one again.
@@ -2220,13 +2245,27 @@ internal class CrossfadeExoPlayerAdapter(
                             val resumePositionMs = cachedPosition.coerceAtLeast(0L)
                             coroutineScope.launch {
                                 try {
-                                    // Invalidate cached format so ResolvingDataSource fetches a fresh URL
-                                    streamRepository.invalidateFormat(currentVideoId)
-                                    streamRepository.invalidateFormat("${com.simohypers.limusic.common.MERGING_DATA_TYPE.VIDEO}$currentVideoId")
+                                    if (isBrokenFile) {
+                                        // The url is fine; what was kept of the song is not.
+                                        brokenVideoId = currentVideoId
+                                        withContext(Dispatchers.IO) {
+                                            playerCache.removeResource(currentVideoId)
+                                            playerCache.removeResource("${MERGING_DATA_TYPE.VIDEO}$currentVideoId")
+                                        }
+                                    } else {
+                                        // Invalidate cached format so ResolvingDataSource fetches a fresh URL
+                                        streamRepository.invalidateFormat(currentVideoId)
+                                        streamRepository.invalidateFormat("${MERGING_DATA_TYPE.VIDEO}$currentVideoId")
+                                    }
                                     // Evict from precache (it may hold a stale player)
                                     precachedPlayers.remove(currentVideoId)?.player?.release()
-                                    // Reload the track at the saved position
-                                    loadAndPlayTrackInternal(localCurrentMediaItemIndex, resumePositionMs, shouldPlay = true)
+                                    // Skipped meanwhile: the song at this index is another one now.
+                                    if (player != currentPlayer || playlist.getOrNull(localCurrentMediaItemIndex)?.mediaId != currentVideoId) return@launch
+                                    // Reload the track at the saved position, playing only if it was:
+                                    // a paused song reads ahead, and can fail there.
+                                    val play = player.playWhenReady && internalPlayWhenReady
+                                    internalPlayWhenReady = play
+                                    loadAndPlayTrackInternal(localCurrentMediaItemIndex, resumePositionMs, shouldPlay = play)
                                 } catch (e: Exception) {
                                     if (e is CancellationException) throw e
                                     Logger.e(TAG, "Retry failed: ${e.message}", e)

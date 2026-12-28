@@ -11,6 +11,8 @@ data class WordTiming(
     val startTimeMs: Long,
     /** When the singer lets go of it, if the source said; else the word runs to the next one. */
     val endTimeMs: Long? = null,
+    /** No space before it: it continues the word before it ("Psilo|cybin", or any Japanese line). */
+    val glued: Boolean = false,
 )
 
 /**
@@ -27,6 +29,7 @@ data class ParsedRichSyncLine(
  *
  * Expected format: <MM:SS.mm> word <MM:SS.mm> word ...
  * Example: <00:16.62> Và <00:16.64> em <00:16.68> nói
+ * No space between two of them means one word in pieces: <00:16.62>Psilo<00:16.90>cybin
  * A stamp with no text after it is when the word before it ends: <00:16.62>Và<00:16.63> <00:16.64>em
  *
  * @param words The rich sync string containing timestamps and words
@@ -52,6 +55,7 @@ fun parseRichSyncWords(
     val timestampRegex = Regex("""<(\d{2}):(\d{2})\.(\d{2,3})>""")
 
     val wordTimings = mutableListOf<WordTiming>()
+    var spaced = true
 
     // Find all timestamp matches with their positions
     val timestamps = timestampRegex.findAll(words).toList()
@@ -77,13 +81,22 @@ fun parseRichSyncWords(
                 words.length
             }
 
-        // Get the text between timestamps and trim it
-        val textBetween = words.substring(startPos, endPos).trim()
+        val between = words.substring(startPos, endPos)
 
-        if (textBetween.isNotBlank()) {
-            wordTimings.add(WordTiming(text = decodeHtmlEntities(textBetween), startTimeMs = timeMs))
-        } else if (wordTimings.isNotEmpty() && wordTimings.last().endTimeMs == null) {
-            wordTimings[wordTimings.lastIndex] = wordTimings.last().copy(endTimeMs = timeMs)
+        if (between.isNotBlank()) {
+            wordTimings.add(
+                WordTiming(
+                    text = decodeHtmlEntities(between.trim()),
+                    startTimeMs = timeMs,
+                    glued = !spaced && !between.first().isWhitespace(),
+                ),
+            )
+            spaced = between.last().isWhitespace()
+        } else {
+            if (wordTimings.isNotEmpty() && wordTimings.last().endTimeMs == null) {
+                wordTimings[wordTimings.lastIndex] = wordTimings.last().copy(endTimeMs = timeMs)
+            }
+            if (between.isNotEmpty()) spaced = true
         }
     }
 

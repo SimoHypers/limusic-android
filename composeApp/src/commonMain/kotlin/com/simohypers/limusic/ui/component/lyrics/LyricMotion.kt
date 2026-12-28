@@ -22,10 +22,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.gestures.scrollBy
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyListState
@@ -47,7 +44,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
@@ -59,6 +55,7 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextLayoutResult
@@ -67,10 +64,12 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.ResolvedTextDirection
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.simohypers.limusic.extension.ParsedRichSyncLine
+import com.simohypers.limusic.extension.WordTiming
 import java.text.BreakIterator
 import kotlin.math.abs
 import kotlin.math.exp
@@ -98,6 +97,75 @@ internal fun ParsedRichSyncLine.endOf(i: Int): Long {
     words.getOrNull(i + 1)?.let { return it.startTimeMs }
     return lineEndTimeMs.takeIf { it != Long.MAX_VALUE && it > w.startTimeMs } ?: (w.startTimeMs + LAST_WORD_FALLBACK_MS)
 }
+
+/**
+ * The line in runs a row may not break inside, each in the pieces that light on their own: a word
+ * split on `|` is one run of two pieces. Rows break where plain text would, at a space, after a
+ * hyphen and between the letters of a script written without spaces, also inside a piece the source
+ * timed as one, which shares its time out by length. A joined script (Arabic, Devanagari...) would
+ * lose its shaping cut into boxes, so its pieces go back together.
+ */
+internal fun ParsedRichSyncLine.runs(): List<List<WordTiming>> {
+    val pieces = mutableListOf<WordTiming>()
+    words.forEachIndexed { i, w ->
+        val last = pieces.lastOrNull()
+        if (last != null && w.glued && !(standsAlone(last.text.last()) && standsAlone(w.text.first()) && !isMark(w.text.first()))) {
+            pieces[pieces.lastIndex] = last.copy(text = last.text + w.text, endTimeMs = endOf(i))
+        } else {
+            pieces += w.copy(endTimeMs = endOf(i))
+        }
+    }
+    val out = mutableListOf<MutableList<WordTiming>>()
+    var i = 0
+    while (i < pieces.size) {
+        var next = i + 1
+        while (next < pieces.size && pieces[next].glued) next++
+        val word = pieces.subList(i, next)
+        val text = word.joinToString("") { it.text }
+        val breaks = rowBreaks(text)
+        var at = 0
+        for (p in word) {
+            val end = p.endTimeMs ?: p.startTimeMs
+            // A held note is letters already, and too short to need a second row.
+            val inside = if (heldLetters(p.text, p.startTimeMs, end) != null) emptyList() else breaks.filter { it > at && it < at + p.text.length }
+            for ((from, to) in (listOf(at) + inside + (at + p.text.length)).zipWithNext()) {
+                val part =
+                    WordTiming(
+                        text = text.substring(from, to).trim(),
+                        startTimeMs = p.startTimeMs + (end - p.startTimeMs) * (from - at) / p.text.length,
+                        endTimeMs = p.startTimeMs + (end - p.startTimeMs) * (to - at) / p.text.length,
+                        glued = from > 0 && !text[from - 1].isWhitespace(),
+                    )
+                if (from == 0 || from in breaks) out += mutableListOf(part) else out.last() += part
+            }
+            at += p.text.length
+        }
+        i = next
+    }
+    return out
+}
+
+/** Where a row may break inside a word. Korean stays whole, as its own spaces are the breaks. */
+private fun rowBreaks(text: String): List<Int> {
+    if (text.none { it.isWhitespace() || it in HYPHENS || unspaced(it) }) return emptyList()
+    val it = BreakIterator.getLineInstance()
+    it.setText(text)
+    return generateSequence { it.next().takeIf { i -> i != BreakIterator.DONE } }
+        .filter { i ->
+            i < text.length && (text[i - 1].isWhitespace() || text[i - 1] in HYPHENS || unspaced(text[i - 1]) || unspaced(text[i]))
+        }.toList()
+}
+
+private const val HYPHENS = "-\u2010\u2013"
+
+/** Scripts written without spaces between words: kana, Han, Thai, Lao, Myanmar, Khmer, and their punctuation. */
+private fun unspaced(c: Char) =
+    c in '\u3000'..'\u30FF' || c in '\u3400'..'\u4DBF' || c in '\u4E00'..'\u9FFF' || c in '\uF900'..'\uFAFF' ||
+        c in '\uFF00'..'\uFFEF' || c in '\u0E00'..'\u0EFF' || c in '\u1000'..'\u109F' || c in '\u1780'..'\u17FF'
+
+private fun standsAlone(c: Char) = unspaced(c) || c in '\uAC00'..'\uD7A3' || c.toString().separable()
+
+private fun isMark(c: Char) = Character.getType(c) == Character.NON_SPACING_MARK.toInt()
 
 /** How far the singer has got through a span, 0 to 1. */
 internal fun progress(
@@ -439,14 +507,14 @@ private const val GLOW_EM = 0.32f
 private const val GLOW_ALPHA = 0.55f
 
 /**
- * A word-synced line's words, wrapping like text. On the line being sung ([active]) each word is lit
+ * A word-synced line's words, wrapping like text. On the line being sung ([active]) each word, or each
+ * timed piece of one, is lit
  * up to the singer with a soft edge half an em wide, rises a little as it begins and stays up, and
  * on a dark page glows while it is sung; a held note lights, crests and glows letter by letter.
  * Words not sung yet read at [unsung] of the [ink] (read when drawn, so it can animate). Off the
  * sung line the words are plain [ink], dimmed by the line. [singleLine] keeps them on one row for a
  * marquee.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SungWords(
     line: ParsedRichSyncLine,
@@ -461,21 +529,62 @@ internal fun SungWords(
     maxLines: Int = Int.MAX_VALUE,
     singleLine: Boolean = false,
 ) {
-    val gap = with(LocalDensity.current) { (style.fontSize * WORD_GAP_EM).toDp() }
-    val words: @Composable () -> Unit = {
-        line.words.forEachIndexed { i, w ->
-            SungWord(w.text, w.startTimeMs, line.endOf(i), active, playhead, style, ink, unsung, glow)
+    val runs = remember(line) { line.runs() }
+    // shortcut: a single Latin word wider than the page is still cut, scale it down if one turns up.
+    Layout(
+        content = {
+            for (run in runs) {
+                val pieces: @Composable () -> Unit = {
+                    for (p in run) SungWord(p.text, p.startTimeMs, p.endTimeMs ?: p.startTimeMs, active, playhead, style, ink, unsung, glow)
+                }
+                // Only left-to-right scripts stay in pieces, so they read that way in any line.
+                if (run.size == 1) pieces() else CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) { Row { pieces() } }
+            }
+        },
+        modifier = if (singleLine) modifier else modifier.fillMaxWidth(),
+    ) { measurables, constraints ->
+        val gap = (style.fontSize * WORD_GAP_EM).roundToPx()
+        val max = if (singleLine) Constraints.Infinity else constraints.maxWidth
+        val placeables = measurables.map { it.measure(Constraints(maxWidth = max)) }
+        val (xs, rows) = wrapRows(placeables.map { it.width }, runs.map { !it.first().glued }, gap, max)
+        val shown = placeables.indices.filter { rows[it] < maxLines }
+        val widths = shown.groupBy { rows[it] }.mapValues { (_, r) -> r.maxOf { xs[it] + placeables[it].width } }
+        val heights = shown.groupBy { rows[it] }.mapValues { (_, r) -> r.maxOf { placeables[it].height } }
+        val width = if (singleLine) widths[0] ?: 0 else max
+        layout(width, heights.values.sum()) {
+            for (i in shown) {
+                val y = (0 until rows[i]).sumOf { heights.getValue(it) }
+                placeables[i].placeRelative(xs[i] + if (far) width - widths.getValue(rows[i]) else 0, y)
+            }
         }
     }
-    if (singleLine) {
-        Row(modifier, horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.Bottom) { words() }
-    } else {
-        FlowRow(
-            modifier = modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(gap, if (far) Alignment.End else Alignment.Start),
-            maxLines = maxLines,
-        ) { words() }
+}
+
+/**
+ * Lays [widths] out in rows no wider than [max], [gap] apart where [spaced]: each one's x and its
+ * row. The space a row breaks at takes no room on either row.
+ */
+internal fun wrapRows(
+    widths: List<Int>,
+    spaced: List<Boolean>,
+    gap: Int,
+    max: Int,
+): Pair<List<Int>, List<Int>> {
+    val xs = mutableListOf<Int>()
+    val rows = mutableListOf<Int>()
+    var x = 0
+    var row = 0
+    widths.forEachIndexed { i, w ->
+        var left = if (x > 0 && spaced[i]) x + gap else x
+        if (x > 0 && left + w > max) {
+            row++
+            left = 0
+        }
+        xs += left
+        rows += row
+        x = left + w
     }
+    return xs to rows
 }
 
 @Composable

@@ -159,8 +159,13 @@ object SUPPORTED_LOCATION {
  * are two. A stored language that is not listed here falls back to English (MainActivity).
  */
 object SUPPORTED_LANGUAGE {
-    val items: Array<CharSequence> = arrayOf("English", "Español", "Français", "Italiano", "Português", "Tiếng Việt", "한국어")
-    val codes: Array<String> = arrayOf("en-US", "es-ES", "fr-FR", "it-IT", "pt-PT", "vi-VN", "ko-KR")
+    val items: Array<CharSequence> = arrayOf("English", "Español", "Français", "Italiano", "Português (Portugal)", "Português (Brasil)", "Tiếng Việt", "한국어")
+    val codes: Array<String> = arrayOf("en-US", "es-ES", "fr-FR", "it-IT", "pt-PT", "pt-BR", "vi-VN", "ko-KR")
+
+    /** The shipped code for a language tag: that very one, else the first of the same language. */
+    fun match(tag: String?): String? =
+        codes.firstOrNull { it == tag }
+            ?: codes.firstOrNull { it.substringBefore('-') == tag?.substringBefore('-') }
 
     fun getLanguageFromCode(code: String?): String {
         val index = codes.indexOf(code)
