@@ -58,6 +58,7 @@ import com.simohypers.limusic.common.isLocalSong
 import com.simohypers.limusic.domain.data.player.HlsAudioFallbacks
 import com.simohypers.limusic.domain.data.player.LiveStreamRegistry
 import com.simohypers.limusic.domain.data.player.PlaybackRefusals
+import com.simohypers.limusic.domain.data.player.StreamSilentException
 import com.simohypers.limusic.domain.data.player.UnreachableStreams
 import com.simohypers.limusic.common.AudioFiles
 import com.simohypers.limusic.common.DownloadTwins
@@ -420,6 +421,8 @@ private fun provideResolvingDataSourceFactory(
         if (!resolved) {
             if (videoOfDownload) dropVideo()
             PlaybackRefusals.reasonFor(videoId)?.let { throw StreamRefusedException(videoId, it) }
+            // Only at a song's start, where the queue can still move on: one already playing waits.
+            if (dataSpec.position == 0L && UnreachableStreams.isSilent(videoId)) throw StreamSilentException(videoId)
             if (videoId in UnreachableStreams) throw StreamUnreachableException(videoId)
             Logger.e("Stream", "Failed to resolve stream URL for $mediaId")
             throw java.io.IOException("Failed to resolve stream URL for $mediaId")

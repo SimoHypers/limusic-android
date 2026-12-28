@@ -13,6 +13,7 @@ import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import com.simohypers.limusic.common.Connectivity
 import com.simohypers.limusic.common.MERGING_DATA_TYPE
+import com.simohypers.limusic.domain.data.player.StreamSilentException
 import com.simohypers.limusic.domain.data.player.UnreachableStreams
 import com.simohypers.limusic.logger.Logger
 import java.io.IOException
@@ -63,6 +64,9 @@ class VideoDroppedException(
 
 internal fun Throwable.isVideoDropped(): Boolean = generateSequence(this) { it.cause }.take(8).any { it is VideoDroppedException }
 
+/** Whether this error, or anything that led to it, is a [StreamSilentException]. */
+internal fun Throwable.isStreamSilent(): Boolean = generateSequence(this) { it.cause }.take(8).any { it is StreamSilentException }
+
 /**
  * Thrown by a stream resolver when it could not ask for [videoId] at all: no network, or a lookup
  * that got no answer ([com.simohypers.limusic.domain.data.player.UnreachableStreams]).
@@ -94,7 +98,7 @@ internal fun Throwable.isNetworkFailure(): Boolean =
  * - A [LiveStreamDetectedException], [VideoDroppedException] or [StreamRefusedException] never
  *   does: a live track is rebuilt as HLS, a download without its video on its audio alone, and a
  *   refusal was YouTube's answer, which each retry would ask for again while the listener sits in
- *   silence.
+ *   silence. Nor does a [StreamSilentException]: the queue skips that song, or stops on it.
  * - A network failure retries for as long as it takes, and never reaches the player (except for a
  *   downloaded track's video, which is dropped after three; see [DroppedVideos]): the player
  *   plays what it has buffered, then waits in buffering, and plays on from the same spot by itself
@@ -111,7 +115,7 @@ internal class PlaybackLoadErrorPolicy(
         val error = loadErrorInfo.exception
         val tries = loadErrorInfo.errorCount
         return when {
-            error.isLiveStreamDetected() || error.isVideoDropped() || error.refusalReason() != null -> C.TIME_UNSET
+            error.isLiveStreamDetected() || error.isVideoDropped() || error.refusalReason() != null || error.isStreamSilent() -> C.TIME_UNSET
             error.isNetworkFailure() -> {
                 // The first failure of a run, and then every 30th: enough to see in the App log what
                 // the network did without a line a second.

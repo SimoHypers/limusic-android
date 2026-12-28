@@ -7,6 +7,7 @@ import limusic.composeapp.generated.resources.spotify_import_notification_creati
 import limusic.composeapp.generated.resources.spotify_import_notification_matching
 import limusic.composeapp.generated.resources.spotify_import_stop
 import limusic.composeapp.generated.resources.added_to_queue
+import limusic.composeapp.generated.resources.audio_servers_silent
 import limusic.composeapp.generated.resources.explicit_content_blocked
 import limusic.composeapp.generated.resources.local_song_stays_here
 import limusic.composeapp.generated.resources.local_song_unplayable
@@ -18,6 +19,7 @@ import limusic.composeapp.generated.resources.new_singles
 import limusic.composeapp.generated.resources.playback_bot_check
 import limusic.composeapp.generated.resources.playback_refused
 import limusic.composeapp.generated.resources.playback_skipped
+import limusic.composeapp.generated.resources.playback_skipped_silent
 import limusic.composeapp.generated.resources.time_out_check_internet_connection_or_change_piped_instance_in_settings
 import limusic.composeapp.generated.resources.youtube_write_failed
 import limusic.composeapp.generated.resources.update_notification_channel
@@ -50,6 +52,14 @@ object ComposeResUtils {
 
             StringType.PLAYBACK_SKIPPED -> {
                 getString(Res.string.playback_skipped, *format)
+            }
+
+            StringType.PLAYBACK_SKIPPED_SILENT -> {
+                getString(Res.string.playback_skipped_silent, *format)
+            }
+
+            StringType.AUDIO_SERVERS_SILENT -> {
+                getString(Res.string.audio_servers_silent)
             }
 
             StringType.LOCAL_SONG_UNPLAYABLE -> {
@@ -115,6 +125,8 @@ object ComposeResUtils {
         TIME_OUT_ERROR,
         PLAYBACK_REFUSED,
         PLAYBACK_SKIPPED,
+        PLAYBACK_SKIPPED_SILENT,
+        AUDIO_SERVERS_SILENT,
         LOCAL_SONG_UNPLAYABLE,
         LOCAL_SONG_STAYS_HERE,
         NEW_SINGLES,

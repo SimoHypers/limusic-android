@@ -2,6 +2,7 @@ package com.simohypers.limusic.kotlinytmusicscraper
 
 import com.eygraber.uri.toKmpUri
 import com.simohypers.limusic.common.ITAG
+import com.simohypers.limusic.domain.data.player.StreamSilentException
 import com.simohypers.limusic.domain.utils.PlaylistSort
 import com.simohypers.limusic.kotlinytmusicscraper.YouTube.Companion.DEFAULT_VISITOR_DATA
 import com.simohypers.limusic.kotlinytmusicscraper.extractor.ExtractSource
@@ -1597,7 +1598,9 @@ class YouTube {
         // mobile data a timed-out probe of WEB_REMIX's stream left the anonymous fallbacks' bot
         // check as the verdict, and that paused every download.
         if (probeUnanswered && !streamRefused) {
-            throw lastError ?: java.io.IOException("No answer from googlevideo for $videoId")
+            // A lookup the network cut short says the network is going. With every client heard, only
+            // the audio servers are silent.
+            throw lastError?.takeIf { it is java.io.IOException } ?: StreamSilentException(videoId)
         }
         // Some networks get every file URL cut off after its first MiB, from every client, while the
         // same audio streams whole as HLS segments (#802).

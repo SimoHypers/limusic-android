@@ -11,12 +11,8 @@ import com.simohypers.limusic.logger.Logger
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -54,7 +50,7 @@ private const val TAG = "PoToken"
 internal class WebPoTokenMinter(
     private val context: Context,
 ) {
-    private val lock = Mutex()
+    private val gate = BotGuardGate(BUDGET_MS, STUCK_AFTER_MS, GRACE_MS, ::close)
     private val http = OkHttpClient()
     private var webView: WebView? = null
     private var sessionId: String? = null
@@ -78,22 +74,11 @@ internal class WebPoTokenMinter(
         videoId: String,
         visitorData: String,
     ): WebPoTokens? =
-        lock.withLock {
-            try {
-                withTimeout(BUDGET_MS) {
-                    if (webView == null || dropped || sessionId != visitorData || System.currentTimeMillis() >= expiresAtMs) {
-                        bootstrap(visitorData)
-                    }
-                    WebPoTokens(session = sessionToken!!, video = mint(videoId))
-                }
-            } catch (e: Exception) {
-                // A timeout is ours to handle; any other cancellation belongs to the caller.
-                if (e is kotlinx.coroutines.CancellationException && e !is TimeoutCancellationException) throw e
-                Logger.w(TAG, "no PoToken: ${e.message}")
-                close()
-                null
+        gate.run({
+            if (webView == null || dropped || sessionId != visitorData || System.currentTimeMillis() >= expiresAtMs) {
+                bootstrap(visitorData)
             }
-        }
+        }) { WebPoTokens(session = sessionToken!!, video = mint(videoId)) }
 
     /**
      * googlevideo refused a stream carrying this minter's pot. A rejected-class token is dropped so
@@ -322,6 +307,10 @@ internal class WebPoTokenMinter(
 
     private companion object {
         const val BUDGET_MS = 20_000L
+
+        // Desktop's STUCK_AFTER, and what a song gives the retry behind it while stuck (BotGuardGate).
+        const val STUCK_AFTER_MS = 5_000L
+        const val GRACE_MS = 2_000L
 
         // Desktop's ACCEPTED_MAX_IT: googlevideo takes an anonymous session's pots only when the
         // integrity token is <= 64 bytes, and #115 showed a signed-in one can need it too.

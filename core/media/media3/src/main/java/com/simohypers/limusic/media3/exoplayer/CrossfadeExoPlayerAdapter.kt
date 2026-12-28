@@ -58,6 +58,7 @@ import com.simohypers.limusic.media3.service.mediasourcefactory.isLiveStreamDete
 import com.simohypers.limusic.media3.service.mediasourcefactory.isVideoDropped
 import com.simohypers.limusic.media3.service.mediasourcefactory.isNetworkFailure
 import com.simohypers.limusic.media3.service.mediasourcefactory.DroppedVideos
+import com.simohypers.limusic.media3.service.mediasourcefactory.isStreamSilent
 import com.simohypers.limusic.media3.service.mediasourcefactory.refusalReason
 import com.simohypers.limusic.media3.service.mediasourcefactory.MergingMediaSourceFactory
 import kotlinx.coroutines.CancellationException
@@ -1779,6 +1780,7 @@ internal class CrossfadeExoPlayerAdapter(
                 errorCodeName = error.errorCodeName,
                 message = error.message,
                 refusal = error.refusalReason(),
+                streamSilent = error.isStreamSilent(),
             )
         // Media3's OkHttpDataSource folds every OkHttp failure (DNS, TLS, refused, timeout, EMFILE)
         // into ERROR_CODE_IO_NETWORK_CONNECTION_FAILED, so the code alone says nothing: log the

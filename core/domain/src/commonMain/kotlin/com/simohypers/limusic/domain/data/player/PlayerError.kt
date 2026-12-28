@@ -9,4 +9,6 @@ data class PlayerError(
     val message: String?,
     /** YouTube's reason when its player refused the video ([PlaybackRefusals]); null otherwise. */
     val refusal: String? = null,
+    /** No audio server answered for the video ([UnreachableStreams.isSilent]), though YouTube did. */
+    val streamSilent: Boolean = false,
 )

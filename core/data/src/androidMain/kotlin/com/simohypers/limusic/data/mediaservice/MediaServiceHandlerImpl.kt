@@ -34,6 +34,7 @@ import com.simohypers.limusic.domain.data.player.GenericTracks
 import com.simohypers.limusic.domain.data.player.LiveStreamRegistry
 import com.simohypers.limusic.domain.data.player.PlayerConstants
 import com.simohypers.limusic.domain.data.player.PlaybackRefusals
+import com.simohypers.limusic.domain.data.player.UnreachableStreams
 import com.simohypers.limusic.domain.data.player.PlayerError
 import com.simohypers.limusic.domain.extension.isVideo
 import com.simohypers.limusic.domain.extension.now
@@ -1564,6 +1565,7 @@ internal class MediaServiceHandlerImpl(
         q.sourceName = null
         q.sourceId = null
         q.radio = false
+        q.played = mutableSetOf()
         q.hydrating = null
         q.prev = null
         q.epoch++
@@ -1632,6 +1634,8 @@ internal class MediaServiceHandlerImpl(
         val shuffle: List<String>? = null,
         /** Dynamic shuffle, with [shuffle]. */
         val dynamic: Boolean = false,
+        /** [QueueState.played]: the system closes the app often, and shuffle must not replay those. */
+        val played: Set<String> = emptySet(),
     )
 
     private class QueueSnapshot(
@@ -1655,6 +1659,7 @@ internal class MediaServiceHandlerImpl(
                     type = playlistType?.name,
                     shuffle = q.shuffleOrig?.map { it.videoId },
                     dynamic = q.dynamic,
+                    played = q.played.toSet(),
                 ),
             positionMs = positionMs,
         )
@@ -1719,6 +1724,7 @@ internal class MediaServiceHandlerImpl(
                     ids.mapNotNullTo(mutableListOf()) { byId[it] }
                 }
             q.dynamic = q.shuffleOrig != null && meta?.dynamic == true
+            q.played = meta?.played.orEmpty().toMutableSet()
             playlistType = meta?.type?.let { runCatching { PlaylistType.valueOf(it) }.getOrNull() }
             player.setQueue(items.map { it.media() }, current, position, reload = true, playWhenReady = playWhenReady || playRequestedDuringRestore)
             // From here the track is in the player, so restoreQueueAndPlay can start it itself.
@@ -2039,14 +2045,21 @@ internal class MediaServiceHandlerImpl(
                 Logger.e("Player Error", "onPlayerError (${error.errorCode}): ${error.message}")
                 pushPlayerError(error)
                 // YouTube refused this song (taken down, region locked), or it is a file on the phone that
-                // is gone or can't be decoded: skip it like desktop does.
+                // is gone or can't be decoded, or its audio server is silent and the song before it
+                // played (a second silent song in a row is an outage): skip it like desktop does. A
+                // silent song that was only loaded, not played (a restored queue), keeps its place.
                 // Not on a bot check, which refuses every song (it is what blocked holds); not past the
                 // last track, where repeat-all would spin on a queue that never plays; not as a room
                 // guest, whose host decides what plays.
                 val refusal = error.refusal
                 val skipped = q.items.getOrNull(q.current)
                 val badFile = skipped?.takeIf { it.videoId.isLocalSong() }?.let { ToastType.LocalSongUnplayable(it.title) }
-                val skipToast = badFile ?: refusal?.takeIf { it != PlaybackRefusals.blocked.value }?.let { ToastType.PlaybackSkipped(skipped?.title.orEmpty(), it) }
+                val silent =
+                    skipped
+                        ?.takeIf { error.streamSilent && player.playWhenReady && UnreachableStreams.isOnlySilent(it.videoId) }
+                        ?.let { ToastType.SilentStreamSkipped(it.title) }
+                val skipToast =
+                    badFile ?: silent ?: refusal?.takeIf { it != PlaybackRefusals.blocked.value }?.let { ToastType.PlaybackSkipped(skipped?.title.orEmpty(), it) }
                 if (skipToast != null && !followingRoom && skipped != null && q.current + 1 < q.items.size) {
                     Logger.w("Player Error", "Skipping ${skipped.videoId}: ${refusal ?: error.errorCodeName}")
                     if (isAppInForeground()) showToast(skipToast)
@@ -2054,7 +2067,12 @@ internal class MediaServiceHandlerImpl(
                     return
                 }
                 if (isAppInForeground()) {
-                    showToast(badFile ?: error.refusal?.let(ToastType::PlaybackRefused) ?: ToastType.PlayerError(error.errorCodeName))
+                    showToast(
+                        badFile
+                            ?: ToastType.AudioServersSilent.takeIf { error.streamSilent }
+                            ?: error.refusal?.let(ToastType::PlaybackRefused)
+                            ?: ToastType.PlayerError(error.errorCodeName),
+                    )
                 } else {
                     Logger.d("Player Error", "App is not in foreground, skipping toast")
                 }
