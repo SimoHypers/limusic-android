@@ -154,11 +154,11 @@ class MainActivity : AppCompatActivity() {
         // Check if the migration has already been done or not
         if (getString(FIRST_TIME_MIGRATION) != STATUS_DONE) {
             Logger.d("Locale Key", "onCreate: ${Locale.getDefault().toLanguageTag()}")
-            // Match on the language alone, so an es-MX or pt-BR phone gets es-ES or pt-PT, not English.
-            val systemLanguage = Locale.getDefault().language
+            // Not toLanguageTag(), which can carry extensions such as the phone's temperature unit.
+            val system = Locale.getDefault()
             putString(
                 SELECTED_LANGUAGE,
-                SUPPORTED_LANGUAGE.codes.firstOrNull { it.substringBefore('-') == systemLanguage } ?: "en-US",
+                SUPPORTED_LANGUAGE.match("${system.language}-${system.country}") ?: "en-US",
             )
             // The content region follows the phone's country whatever its language, so an en-GB phone
             // gets GB rather than the stored default.
@@ -192,10 +192,7 @@ class MainActivity : AppCompatActivity() {
         // YouTube's hl alike.
         val stored = getString(SELECTED_LANGUAGE)
         if (stored !in SUPPORTED_LANGUAGE.codes) {
-            val code =
-                SUPPORTED_LANGUAGE.codes.firstOrNull {
-                    it.substringBefore('-') == stored?.substringBefore('-')
-                } ?: SUPPORTED_LANGUAGE.codes.first()
+            val code = SUPPORTED_LANGUAGE.match(stored) ?: SUPPORTED_LANGUAGE.codes.first()
             putString(SELECTED_LANGUAGE, code)
             AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(code))
         }
