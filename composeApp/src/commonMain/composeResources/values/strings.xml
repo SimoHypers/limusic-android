@@ -1408,6 +1408,9 @@
     <string name="friends_last_played">Last played</string>
     <string name="friends_send_playing">Send what you're playing</string>
     <string name="friends_sent_to">Sent to %1$s</string>
+    <string name="friends_send_to_friend">Send to a friend</string>
+    <string name="friends_send_title">Send a song</string>
+    <string name="friends_sent">Sent</string>
     <string name="friends_sees">Sees what I play</string>
     <string name="friends_report">Report</string>
     <string name="friends_reported">Thanks, we will take a look.</string>
@@ -1427,6 +1430,8 @@
     <string name="friends_nickname">Nickname</string>
     <string name="friends_name_placeholder">Pick a nickname</string>
     <string name="friends_picture">Picture</string>
+    <string name="friends_choose_picture">Choose a picture</string>
+    <string name="friends_crop_picture">Crop picture</string>
     <string name="friends_picture_cover">A cover from your music</string>
     <string name="friends_picture_colour">A colour, %1$d of %2$d</string>
     <string name="friends_setup_note">Friends see this, and the song you have on or the last one. You can turn that off whenever you like, and none of it is linked to your Google account. For ages 16 and up.</string>
@@ -1459,6 +1464,7 @@
     <string name="friends_update_note">Update Limusic to use Friends again.</string>
     <string name="friends_err_offline">Friends can't be reached right now. Try again in a moment.</string>
     <string name="friends_err_bad_name">That nickname doesn't work. Use up to 24 letters.</string>
+    <string name="friends_err_bad_photo">That file isn't a picture Limusic can open.</string>
     <string name="friends_err_slow_down">That was a lot at once. Wait a bit and try again.</string>
     <string name="friends_err_waiting">They still have a lot of songs from you waiting.</string>
     <string name="friends_err_gone">That code doesn't work any more. Ask for a new one.</string>

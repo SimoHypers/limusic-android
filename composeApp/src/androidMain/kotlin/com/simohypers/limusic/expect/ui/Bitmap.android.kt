@@ -10,9 +10,9 @@ import coil3.Image
 import coil3.toBitmap
 import java.io.ByteArrayOutputStream
 
-actual fun ImageBitmap.toByteArray(): ByteArray? {
+actual fun ImageBitmap.toByteArray(quality: Int): ByteArray? {
     val byteArrayOutputStream = ByteArrayOutputStream()
-    this.asAndroidBitmap().compress(JPEG, 100, byteArrayOutputStream)
+    this.asAndroidBitmap().compress(JPEG, quality, byteArrayOutputStream)
     val bytesArray = byteArrayOutputStream.toByteArray()
     return bytesArray
 }

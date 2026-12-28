@@ -249,6 +249,19 @@ class FriendsSessionTest {
             until("and the song again") { maya.view.value.friends[0].now != null }
             sam.song(null)
 
+            // A picture of their own, as small as a JPEG gets; the next one takes its place.
+            for (side in 1..2) {
+                val jpeg = byteArrayOf(-1, -40, -1, -32, 0, 4, 1, 1, -1, -64, 0, 11, 8, 0, side.toByte(), 0, side.toByte(), 1, 0, 0, 0, -1, -39)
+                sam.setPhoto(jpeg)
+                assertTrue(sam.photo(sam.view.value.me.face)!!.readBytes().contentEquals(jpeg))
+                until("Maya has the picture") {
+                    maya.view.value.friends[0].face.let { it.photo == sam.view.value.me.face.photo && maya.photo(it)?.readBytes()?.contentEquals(jpeg) == true }
+                }
+            }
+            until("and only the new one") { maya.view.value.photos.size == 1 }
+            sam.setFace(Face(3))
+            until("a colour takes it away") { maya.view.value.friends[0].face == Face(3) }
+
             sam.setNote(" exam  week ")
             sam.setStatus(Status.Dnd)
             until("a status and its line") { maya.view.value.friends[0].let { it.status == Status.Dnd && it.note == "exam week" } }

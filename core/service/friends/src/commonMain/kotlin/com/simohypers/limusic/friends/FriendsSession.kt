@@ -49,7 +49,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.JsonObject
 import java.io.File
 import kotlin.random.Random
 
@@ -570,6 +569,16 @@ class FriendsSession(
 
     /** A colour or a cover; either takes a picture away. */
     suspend fun setFace(face: Face) = update(Profile(face = face))
+
+    /** A picture of their own: a square JPEG of [PHOTO_MAX_BYTES] at most. */
+    suspend fun setPhoto(jpeg: ByteArray) {
+        val was = synchronized(lock) { profile }
+        val me: Me = get(HttpMethod.Put, "/v1/me/photo", jpeg)
+        me.face.photo?.let { keepPhoto(it, jpeg, was) }
+        change(keep = true) { it.copy(me = me) }
+        // Takes the one before it away.
+        photosWanted.trySend(Unit)
+    }
 
     /** Shown at once, and put back if it did not arrive. */
     private suspend fun show(

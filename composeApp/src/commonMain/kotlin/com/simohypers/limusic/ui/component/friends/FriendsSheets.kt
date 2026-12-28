@@ -85,6 +85,7 @@ fun FriendsSheets(viewModel: FriendsViewModel = koinInject()) {
                 is FriendsPage.Restore -> RestoreSheet(page, viewModel, close)
                 FriendsPage.Add -> AddFriendSheet(viewModel, close)
                 is FriendsPage.Confirm -> ConfirmFriendSheet(page, viewModel, close)
+                is FriendsPage.Send -> SendSheet(page.song, viewModel, close)
             }
         }
     }

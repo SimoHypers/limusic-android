@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -21,6 +22,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,12 +30,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -51,19 +55,30 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import com.simohypers.limusic.expect.ui.photoPickerResult
 import com.simohypers.limusic.friends.Face
 import com.simohypers.limusic.friends.NAME_MAX
 import com.simohypers.limusic.friends.TINTS
 import com.simohypers.limusic.friends.cleanCode
 import com.simohypers.limusic.friends.cleanName
+import com.simohypers.limusic.ui.component.ImageCropperDialog
 import com.simohypers.limusic.ui.component.SettingSheet
 import com.simohypers.limusic.ui.component.SurfaceDarkColors
+import com.simohypers.limusic.ui.icon.AddPhotoAlternate
+import com.simohypers.limusic.ui.icon.LimusicIcons
 import com.simohypers.limusic.ui.theme.rounded
 import com.simohypers.limusic.ui.theme.typo
+import com.simohypers.limusic.utils.openPicture
+import com.simohypers.limusic.utils.profilePicture
 import com.simohypers.limusic.viewModel.FriendsPage
 import com.simohypers.limusic.viewModel.FriendsViewModel
+import kotlinx.coroutines.launch
 import limusic.composeapp.generated.resources.Res
+import limusic.composeapp.generated.resources.cancel
+import limusic.composeapp.generated.resources.friends_choose_picture
 import limusic.composeapp.generated.resources.friends_code
+import limusic.composeapp.generated.resources.friends_crop_picture
 import limusic.composeapp.generated.resources.friends_edit_title
 import limusic.composeapp.generated.resources.friends_go
 import limusic.composeapp.generated.resources.friends_have_profile
@@ -100,7 +115,7 @@ internal fun SetupSheet(
         face = start,
         viewModel = viewModel,
         onDismiss = onDismiss,
-        onDone = { name, face -> viewModel.create(page, name, face) },
+        onDone = { name, face, photo -> viewModel.create(page, name, face, photo) },
         note = { colors -> SetupNote(colors) },
     ) {
         FilledTonalButton(
@@ -153,20 +168,46 @@ private fun ProfileSheet(
     face: Face,
     viewModel: FriendsViewModel,
     onDismiss: () -> Unit,
-    onDone: (String, Face) -> Unit,
+    onDone: (String, Face, ByteArray?) -> Unit,
     note: (@Composable (SurfaceDarkColors) -> Unit)? = null,
     other: (@Composable () -> Unit)? = null,
 ) {
     var typed by rememberSaveable { mutableStateOf(name) }
     var worn by remember { mutableStateOf(face) }
+    // Picked here and not sent yet. A colour or a cover takes it away.
+    var photo by remember { mutableStateOf<ByteArray?>(null) }
+    val wear = { next: Face ->
+        worn = next
+        photo = null
+    }
+    var cropping by remember { mutableStateOf<ImageBitmap?>(null) }
+    val scope = rememberCoroutineScope()
+    val context = LocalPlatformContext.current
+    val picker =
+        photoPickerResult { uri ->
+            if (uri != null) scope.launch { cropping = openPicture(context, uri) ?: return@launch viewModel.noPicture() }
+        }
+    cropping?.let { art ->
+        ImageCropperDialog(
+            art,
+            titleText = stringResource(Res.string.friends_crop_picture),
+            confirmText = stringResource(Res.string.save),
+            cancelText = stringResource(Res.string.cancel),
+            onDismiss = { cropping = null },
+            onCropped = { square ->
+                cropping = null
+                scope.launch { photo = profilePicture(square) ?: return@launch viewModel.noPicture() }
+            },
+        )
+    }
     val busy by viewModel.busy.collectAsStateWithLifecycle()
     val covers by produceState(emptyList<String>()) { value = viewModel.covers(first = face.cover) }
     val clean = cleanName(typed)
-    val go = { if (clean != null) onDone(clean, worn) }
+    val go = { if (clean != null) onDone(clean, worn, photo) }
     SettingSheet(title, onDismiss, fieldOnTop = true) { colors ->
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                FaceCircle(worn, typed, 60.dp)
+                FaceCircle(worn, typed, 60.dp, picture = photo)
                 Spacer(Modifier.width(16.dp))
                 OutlinedTextField(
                     value = typed,
@@ -182,18 +223,24 @@ private fun ProfileSheet(
             }
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(stringResource(Res.string.friends_picture), style = typo().bodySmall, color = colors.subtitle)
-                val own = worn.photo != null
-                if (covers.isNotEmpty()) {
-                    val cover = stringResource(Res.string.friends_picture_cover)
-                    Row {
-                        covers.forEach { url ->
-                            Choice(!own && worn.cover == url, cover, colors, { worn = Face(tint = worn.tint, cover = url) }) {
-                                AsyncImage(url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                            }
+                val own = photo != null || worn.photo != null
+                Row {
+                    // Their own first. The one they wear already stays until another is picked.
+                    Choice(own, stringResource(Res.string.friends_choose_picture), colors, picker::launch) {
+                        Box(Modifier.fillMaxSize().background(colors.content.copy(alpha = .1f)), contentAlignment = Alignment.Center) {
+                            if (own) FaceCircle(worn, typed, 40.dp, picture = photo)
+                            else Icon(LimusicIcons.AddPhotoAlternate, contentDescription = null, tint = colors.content, modifier = Modifier.size(18.dp))
                         }
-                        // As wide as the colours below, however few covers there are.
-                        if (covers.size < TINTS) Spacer(Modifier.weight((TINTS - covers.size).toFloat()))
                     }
+                    val cover = stringResource(Res.string.friends_picture_cover)
+                    covers.forEach { url ->
+                        Choice(!own && worn.cover == url, cover, colors, { wear(Face(tint = worn.tint, cover = url)) }) {
+                            AsyncImage(url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                        }
+                    }
+                    // As wide as the colours below, however few covers there are.
+                    val empty = TINTS - 1 - covers.size
+                    if (empty > 0) Spacer(Modifier.weight(empty.toFloat()))
                 }
                 Row {
                     repeat(TINTS) { n ->
@@ -201,7 +248,7 @@ private fun ProfileSheet(
                             !own && worn.cover == null && worn.tint == n,
                             stringResource(Res.string.friends_picture_colour, n + 1, TINTS),
                             colors,
-                            { worn = Face(tint = n) },
+                            { wear(Face(tint = n)) },
                         ) { Box(Modifier.fillMaxSize().background(tint(n))) }
                     }
                 }

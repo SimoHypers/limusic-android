@@ -36,6 +36,7 @@ import limusic.composeapp.generated.resources.Res
 import limusic.composeapp.generated.resources.added_to_queue
 import limusic.composeapp.generated.resources.friends_err_already
 import limusic.composeapp.generated.resources.friends_err_bad_name
+import limusic.composeapp.generated.resources.friends_err_bad_photo
 import limusic.composeapp.generated.resources.friends_err_full
 import limusic.composeapp.generated.resources.friends_err_gone
 import limusic.composeapp.generated.resources.friends_err_internal
@@ -78,6 +79,11 @@ sealed interface FriendsPage {
     data class Confirm(
         val code: String,
         val owner: LinkOwner,
+    ) : FriendsPage
+
+    /** Whom to send [song] to. */
+    data class Send(
+        val song: FriendTrack,
     ) : FriendsPage
 }
 
@@ -135,9 +141,12 @@ class FriendsViewModel(
         page: FriendsPage.Setup,
         name: String,
         face: Face,
+        photo: ByteArray?,
     ) = once {
         session.create(name, face, sharing = true)
         _link.value = null
+        // A profile without its picture is a profile all the same.
+        if (photo != null) act { session.setPhoto(photo) }
         close(page)
         page.then?.let { accept(it) } ?: open(FriendsPage.Add)
     }
@@ -157,11 +166,17 @@ class FriendsViewModel(
     fun save(
         name: String,
         face: Face,
+        photo: ByteArray?,
     ) = once {
         val was = view.value.me
         if (name != was.name) session.setName(name)
-        if (face != was.face) session.setFace(face)
+        if (photo != null) session.setPhoto(photo) else if (face != was.face) session.setFace(face)
         close(FriendsPage.Edit)
+    }
+
+    /** The file they picked is none. */
+    fun noPicture() {
+        act { throw FriendsError("bad_photo") }
     }
 
     fun setStatus(status: Status) = act { session.setStatus(status) }
@@ -260,6 +275,49 @@ class FriendsViewModel(
 
     fun dismiss(item: Item) = session.dismiss(item.id)
 
+    private val _sent = MutableStateFlow(emptyMap<Pair<String, String>, String?>())
+
+    /** Friend and song to what takes it back, null while it is on its way. */
+    val sent: StateFlow<Map<Pair<String, String>, String?>> = _sent.asStateFlow()
+
+    /** Asks whom to send it to. */
+    fun send(song: FriendTrack) {
+        // One sent earlier can be sent again.
+        _sent.update { it.filterKeys { (_, id) -> id != song.id } }
+        open(FriendsPage.Send(song))
+    }
+
+    /** Sends it, or takes it back when this friend has it already. */
+    fun toggleSent(
+        friend: Friend,
+        song: FriendTrack,
+    ) {
+        val key = friend.id to song.id
+        if (key !in _sent.value) {
+            _sent.update { it + (key to null) }
+            act {
+                try {
+                    val id = session.sendSong(listOf(friend.id), song).firstOrNull()
+                    _sent.update { if (key in it) it + (key to id) else it }
+                } catch (e: FriendsError) {
+                    _sent.update { it - key }
+                    throw e
+                }
+            }
+            return
+        }
+        val id = _sent.value[key] ?: return
+        _sent.update { it - key }
+        act {
+            try {
+                session.unsend(listOf(id))
+            } catch (e: FriendsError) {
+                _sent.update { it + (key to id) }
+                throw e
+            }
+        }
+    }
+
     fun sendPlaying(friend: Friend) {
         val song = playing.value ?: return
         act {
@@ -280,6 +338,7 @@ private fun words(code: String) =
     when (code) {
         "offline" -> Res.string.friends_err_offline
         "bad_name" -> Res.string.friends_err_bad_name
+        "bad_photo" -> Res.string.friends_err_bad_photo
         "slow_down" -> Res.string.friends_err_slow_down
         "waiting" -> Res.string.friends_err_waiting
         "gone" -> Res.string.friends_err_gone

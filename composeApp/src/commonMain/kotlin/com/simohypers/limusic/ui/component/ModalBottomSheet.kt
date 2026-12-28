@@ -116,6 +116,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
+import com.simohypers.limusic.viewModel.FriendsViewModel
+import com.simohypers.limusic.data.friends.toFriendTrack
+import com.simohypers.limusic.domain.utils.toTrack
+import com.simohypers.limusic.ui.icon.Send
+import limusic.composeapp.generated.resources.friends_send_to_friend
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.CachePolicy
@@ -614,6 +619,11 @@ private fun NowPlayingBottomSheetContent(
     onShowComments: (() -> Unit)?,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val friends = koinInject<FriendsViewModel>()
+    val friendsView by friends.view.collectAsStateWithLifecycle()
+    // Without a song it is the menu of the one that plays.
+    val playing by friends.playing.collectAsStateWithLifecycle()
+    val sendable = if (song != null) remember(song) { song.toTrack().toFriendTrack() } else playing
     val coroutineScope = rememberCoroutineScope()
     val modelBottomSheetState =
         rememberModalBottomSheetState(
@@ -893,6 +903,12 @@ private fun NowPlayingBottomSheetContent(
                             text = Res.string.share,
                         ) {
                             viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.Share)
+                        }
+                    }
+                    if (sendable != null && friendsView.on && friendsView.friends.isNotEmpty()) {
+                        ActionButton(icon = LimusicIcons.Send, text = Res.string.friends_send_to_friend) {
+                            hideModalBottomSheet()
+                            friends.send(sendable)
                         }
                     }
                     // The player's own rows.
