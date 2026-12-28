@@ -1,5 +1,14 @@
 package com.simohypers.limusic.ui.screen.home
 
+import limusic.composeapp.generated.resources.friends_invited
+import limusic.composeapp.generated.resources.friends_invite_friend
+import com.simohypers.limusic.viewModel.FriendsViewModel
+import com.simohypers.limusic.ui.component.friends.Pick
+import com.simohypers.limusic.friends.Status
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyRow
+import com.simohypers.limusic.data.listentogether.serverOf
+import com.simohypers.limusic.data.listentogether.makeInvite
 import com.simohypers.limusic.ui.theme.rounded
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.AnimatedVisibility
@@ -459,7 +468,7 @@ private fun Start(
                 onInvite(scanned)
                 // A code on someone's own server waits for Join, with "On host" under the boxes:
                 // joining moves this phone onto that server, and a printed code can point anywhere.
-                if (ListenTogetherViewModel.serverOf(scanned).let { it == "" || it == serverUrl }) go(false, scanned)
+                if (serverOf(scanned).let { it == "" || it == serverUrl }) go(false, scanned)
             },
             onDismiss = { scanning = false },
         )
@@ -572,6 +581,8 @@ private fun Room(
         }
     }
 
+    if (state.isHost) InviteFriends(state)
+
     state.currentTrack?.let { track ->
         SettingLabel(stringResource(Res.string.now_playing))
         SettingCard {
@@ -657,6 +668,31 @@ private fun Room(
     }
 }
 
+/** Friends who are here now, called into the room with one tap. They come in without being asked about. */
+@Composable
+private fun InviteFriends(
+    state: ListenTogetherRoom,
+    viewModel: FriendsViewModel = koinInject(),
+) {
+    val view by viewModel.view.collectAsStateWithLifecycle()
+    val invited by viewModel.invited.collectAsStateWithLifecycle()
+    val room = state.roomCode ?: return
+    val inside = state.members.map { it.username }
+    // By name, as they come: a face must not move away from under the finger.
+    val friends = view.friends.filter { it.status != Status.Off && it.name !in inside }
+    if (friends.isEmpty()) return
+    SettingLabel(stringResource(Res.string.friends_invite_friend))
+    SettingCard {
+        LazyRow(contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)) {
+            items(friends, key = { it.id }) { friend ->
+                Pick(friend, picked = (room to friend.id) in invited, word = stringResource(Res.string.friends_invited), modifier = Modifier.width(76.dp)) {
+                    viewModel.invite(friend, room)
+                }
+            }
+        }
+    }
+}
+
 /** The room's code, big enough to read out, with Share and Copy under it. */
 @Composable
 private fun CodeCard(
@@ -666,7 +702,7 @@ private fun CodeCard(
 ) {
     val serverUrl by viewModel.serverUrl.collectAsStateWithLifecycle()
     val code = state.roomCode.orEmpty()
-    val invite = ListenTogetherViewModel.makeInvite(serverUrl, code)
+    val invite = makeInvite(serverUrl, code)
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
     var copied by remember { mutableStateOf(false) }

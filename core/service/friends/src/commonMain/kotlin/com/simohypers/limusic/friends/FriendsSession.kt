@@ -67,6 +67,9 @@ private const val CLOSE_AFTER = 30_000L
 
 private const val ANSWER_LIMIT = 15_000L
 
+/** How long somebody is asked whether the user can listen along. */
+internal const val KNOCK_LASTS = 5 * 60_000L
+
 /** What a request failed with: a code from the server, `offline`, or `internal`. */
 class FriendsError(
     val code: String,
@@ -85,6 +88,26 @@ interface AccountStore {
     suspend fun read(): String?
 
     suspend fun write(account: String)
+}
+
+/** Listen Together, as far as friends need it. What fails throws a [FriendsError]. */
+interface Rooms {
+    val inRoom: Boolean
+
+    /** The invite to the room this phone is in. Without one it opens a room as [name]. */
+    suspend fun open(name: String): String
+
+    /** Goes into the room of [invite] as [name]. */
+    suspend fun join(
+        invite: String,
+        name: String,
+    )
+
+    /** Whether [invite] is on a server the user uses anyway: another one is theirs to agree to. */
+    suspend fun knows(invite: String): Boolean
+
+    /** Who comes into this phone's room by one of [names] was invited, and is not asked about. */
+    fun expect(names: List<String>)
 }
 
 /** The list as it last was. Without anybody's songs: what friends play is on no disk, theirs or ours. */
@@ -111,6 +134,7 @@ class FriendsSession(
     private val version: String,
     userAgent: String,
     private val store: AccountStore,
+    private val rooms: Rooms,
     /** For the list and the pictures. No backup takes it. */
     private val dir: File,
     /** Monotonic ms that go on in deep sleep. */
@@ -151,6 +175,11 @@ class FriendsSession(
 
     /** Each thing a friend sends, as it comes. What waited already is only in [view]. */
     val arrivals: SharedFlow<Item> = _arrivals.asSharedFlow()
+
+    private val _unanswered = MutableSharedFlow<Friend>(extraBufferCapacity = 4)
+
+    /** Who was asked with [knock] and did not say anything. */
+    val unanswered: SharedFlow<Friend> = _unanswered.asSharedFlow()
 
     /** Something [Presence] may want to say, or a dismissal. */
     private val changed = Channel<Unit>(Channel.CONFLATED)
@@ -432,13 +461,17 @@ class FriendsSession(
     ) {
         when (m) {
             is ServerMessage.State -> {
+                // A yes that came while the phone was away counts like one that comes now.
+                var answers = emptyList<Item>()
                 change(keep = true, of = key) {
+                    answers = m.items.filter { i -> it.awaits(i) && it.items.none { old -> old.id == i.id } }
                     presence.connected()
                     // What was put away while the server was out of reach.
                     unsaid.clear()
                     unsaid += m.items.map { i -> i.id }.filter { id -> id in gone }
-                    it.copy(phase = Phase.On, signedOut = false, me = m.me, friends = m.friends, items = m.items)
+                    it.copy(phase = Phase.On, signedOut = false, me = m.me, friends = m.friends, items = m.items, asked = it.asked - answers.map { i -> i.from }.toSet())
                 }
+                answers.forEach(::follow)
                 photosWanted.trySend(Unit)
             }
             is ServerMessage.Mine -> {
@@ -462,17 +495,26 @@ class FriendsSession(
         item: Item,
         key: String,
     ) {
+        var awaited = false
         change(keep = true, of = key) {
+            awaited = it.awaits(item)
             it.copy(
                 items =
                     it.items.filterNot { i ->
                         i.id == item.id || (i.from == item.from && i.kind == item.kind && i.track?.id == item.track?.id)
                     } + item,
+                asked = if (item.kind == ItemKind.Room) it.asked - item.from else it.asked,
             )
         }
-        _arrivals.tryEmit(item)
+        if (awaited) follow(item) else _arrivals.tryEmit(item)
     }
 
+    private fun FriendsView.awaits(item: Item) = item.kind == ItemKind.Room && (asked[item.from] ?: 0) > now()
+
+    /** The answer to a knock opens by itself: the user asked for it. What stands in the way is told. */
+    private fun follow(answer: Item) {
+        scope.launch { if (!runCatching { join(answer) }.getOrDefault(false)) _arrivals.tryEmit(answer) }
+    }
     // --- The server's answers -------------------------------------------------------------------
 
     private suspend fun ask(
@@ -730,6 +772,61 @@ class FriendsSession(
 
     suspend fun unsend(ids: List<String>) {
         ask(HttpMethod.Post, "/v1/unsend", json(Sent(ids)))
+    }
+
+    // --- Listening together ---------------------------------------------------------------------
+
+    /**
+     * Asks a friend whether the user can listen along. Their app opens a room on a yes, and this one
+     * goes in by itself ([follow]).
+     */
+    suspend fun knock(id: String) {
+        if (rooms.inRoom) throw FriendsError("in_room")
+        val until = now() + KNOCK_LASTS
+        change { it.copy(asked = it.asked + (id to until)) }
+        try {
+            get<Sent>(HttpMethod.Post, "/v1/send", json(Send(listOf(id), ItemKind.Knock)))
+        } catch (e: Exception) {
+            stopAsking(id)
+            throw e
+        }
+        scope.launch {
+            delay(KNOCK_LASTS)
+            val v = view.value
+            if (v.asked[id] != until) return@launch
+            stopAsking(id)
+            v.friend(id)?.let { _unanswered.tryEmit(it) }
+        }
+    }
+
+    /** Changed their mind: a room that still opens is an invite like any other. */
+    fun stopAsking(id: String) = change { it.copy(asked = it.asked - id) }
+
+    /** Calls friends into the room this phone is in, or into a new one. They come in without being asked about. */
+    suspend fun invite(to: List<String>) {
+        val v = view.value
+        val invite = rooms.open(v.me.name)
+        rooms.expect(to.mapNotNull { v.friend(it)?.name })
+        get<Sent>(HttpMethod.Post, "/v1/send", json(Send(to, ItemKind.Room, invite = invite)))
+    }
+
+    /** Says yes to a knock. */
+    suspend fun letIn(knock: Item) {
+        invite(listOf(knock.from))
+        dismiss(knock.id)
+    }
+
+    /** Whether [join] may take the user along without asking about the server. */
+    suspend fun knows(room: Item): Boolean = room.invite?.let { rooms.knows(it) } == true
+
+    /** Goes into the room a friend called the user into. False when [knows] says no. */
+    suspend fun join(room: Item): Boolean {
+        val invite = room.invite ?: throw FriendsError("room_gone")
+        if (rooms.inRoom) throw FriendsError("in_room")
+        if (!rooms.knows(invite)) return false
+        rooms.join(invite, view.value.me.name)
+        dismiss(room.id)
+        return true
     }
 
     /** Done with it, here and on every other device. */

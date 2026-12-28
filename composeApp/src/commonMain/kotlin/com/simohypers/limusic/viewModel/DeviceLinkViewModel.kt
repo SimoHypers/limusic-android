@@ -1,5 +1,7 @@
 package com.simohypers.limusic.viewModel
 
+import com.simohypers.limusic.data.listentogether.storedServer
+import com.simohypers.limusic.data.listentogether.parseInvite
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.simohypers.limusic.domain.data.model.listentogether.DeviceLink
@@ -25,12 +27,12 @@ class DeviceLinkViewModel(
 
     /** [invite] is the code from the desktop, or `CODE@host` on a custom server. */
     fun pair(invite: String) {
-        val (server, code) = ListenTogetherViewModel.parseInvite(invite) ?: return
+        val (server, code) = parseInvite(invite) ?: return
         if (_pairing.value || code.isEmpty()) return
         viewModelScope.launch {
             _pairing.value = true
             _pairError.value = null
-            val result = repository.pair(if (server == ListenTogetherViewModel.DEFAULT_SERVER_URL) "" else server, code)
+            val result = repository.pair(storedServer(server), code)
             _pairError.value = result.takeIf { it != PairResult.Linked }
             _pairing.value = false
         }

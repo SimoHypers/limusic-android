@@ -23,7 +23,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -84,8 +83,6 @@ import limusic.composeapp.generated.resources.friends_intro_text
 import limusic.composeapp.generated.resources.friends_intro_title
 import limusic.composeapp.generated.resources.friends_invisible
 import limusic.composeapp.generated.resources.friends_invite_title
-import limusic.composeapp.generated.resources.friends_join
-import limusic.composeapp.generated.resources.friends_let_in
 import limusic.composeapp.generated.resources.friends_listening_now
 import limusic.composeapp.generated.resources.friends_offline
 import limusic.composeapp.generated.resources.friends_offline_note
@@ -386,9 +383,7 @@ private fun Left(
         modifier = modifier,
         end = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Button({}, enabled = false, contentPadding = PaddingValues(horizontal = 14.dp), modifier = Modifier.height(34.dp)) {
-                    Text(stringResource(if (room) Res.string.friends_join else Res.string.friends_let_in))
-                }
+                YesButton(item, viewModel, Modifier.height(34.dp), PaddingValues(horizontal = 14.dp))
                 DismissButton { viewModel.dismiss(item) }
             }
         },

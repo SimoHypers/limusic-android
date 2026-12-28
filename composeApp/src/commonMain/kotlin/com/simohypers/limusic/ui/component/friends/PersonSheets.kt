@@ -1,5 +1,8 @@
 package com.simohypers.limusic.ui.component.friends
 
+import limusic.composeapp.generated.resources.friends_asking
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -58,6 +61,7 @@ import com.simohypers.limusic.ui.component.rememberSurfaceDarkColors
 import com.simohypers.limusic.ui.component.rideKeyboard
 import com.simohypers.limusic.ui.icon.Block
 import com.simohypers.limusic.ui.icon.Check
+import com.simohypers.limusic.ui.icon.Close
 import com.simohypers.limusic.ui.icon.Edit
 import com.simohypers.limusic.ui.icon.OutlinedFlag
 import com.simohypers.limusic.ui.icon.Headphones
@@ -141,7 +145,7 @@ internal fun PersonSheet(
                         Text(pluralStringResource(Res.plurals.friends_more_waiting, left.size - 1, left.size - 1))
                     }
                 }
-                Song(friend, first = left.isEmpty(), viewModel, play, run)
+                Song(friend, asked = id in view.asked, first = left.isEmpty(), viewModel, play, run)
             }
             if (playing != null) {
                 ActionButton(LimusicIcons.Send, Res.string.friends_send_playing) { run { viewModel.sendPlaying(friend) } }
@@ -179,6 +183,7 @@ internal fun PersonSheet(
 @Composable
 private fun Song(
     friend: Friend,
+    asked: Boolean,
     first: Boolean,
     viewModel: FriendsViewModel,
     play: (FriendTrack) -> Unit,
@@ -192,12 +197,15 @@ private fun Song(
         listener = friend.status.takeIf { now != null },
     ) { run { play(song.track) } }
     if (first) LineUp { next -> run { viewModel.queue(song.track, next) } }
-    if (now != null) {
-        Button({}, enabled = false, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)) {
-            Icon(LimusicIcons.Headphones, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(Res.string.friends_listen_along), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
+    if (now == null && !asked) return
+    Button(
+        { viewModel.knock(friend) },
+        colors = if (asked) ButtonDefaults.filledTonalButtonColors() else ButtonDefaults.buttonColors(),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
+    ) {
+        Icon(if (asked) LimusicIcons.Close else LimusicIcons.Headphones, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(stringResource(if (asked) Res.string.friends_asking else Res.string.friends_listen_along), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -245,13 +253,28 @@ private fun Newest(
             modifier = Modifier.padding(top = 2.dp, bottom = 8.dp),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button({}, enabled = false, modifier = Modifier.weight(1f)) {
-                Text(stringResource(if (room) Res.string.friends_join else Res.string.friends_let_in), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
+            YesButton(item, viewModel, Modifier.weight(1f))
             FilledTonalButton({ viewModel.dismiss(item) }, Modifier.weight(1f)) {
                 Text(stringResource(Res.string.friends_not_now), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
+    }
+}
+
+/** Join, or Let in where that is possible ([FriendsViewModel.lets]). */
+@Composable
+internal fun YesButton(
+    item: Item,
+    viewModel: FriendsViewModel,
+    modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
+) {
+    val room = item.kind == ItemKind.Room
+    val busy by viewModel.busy.collectAsStateWithLifecycle()
+    val lets by viewModel.lets.collectAsStateWithLifecycle()
+    if (!room && !lets) return
+    Button({ if (room) viewModel.join(item) else viewModel.letIn(item) }, modifier, enabled = !busy, contentPadding = contentPadding) {
+        Text(stringResource(if (room) Res.string.friends_join else Res.string.friends_let_in), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

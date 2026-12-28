@@ -24,7 +24,7 @@ data class FriendsView(
     val friends: List<Friend> = emptyList(),
     /** What waits for the user, newest first. */
     val items: List<Item> = emptyList(),
-    /** Friends asked "can I listen with you", until when (unix seconds). */
+    /** Friends asked "can I listen with you", until when on the session's clock. */
     val asked: Map<String, Long> = emptyMap(),
     /** How many of [items] are new since the user last looked. */
     val unseen: Int = 0,

@@ -250,7 +250,8 @@ class MainActivity : AppCompatActivity() {
 
     /**
      * Android's notification prompt, asked the first time something needs it rather than at launch:
-     * the first download (its progress) and the first followed artist (new-release alerts). The
+     * the first download (its progress), the first followed artist (new-release alerts) and the
+     * first friend (what they send). The
      * player's notification is a media session's, which Android exempts. Once per reason, and never
      * for an install an older version already asked at launch.
      */
@@ -260,7 +261,8 @@ class MainActivity : AppCompatActivity() {
         val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
         val downloading by remember { downloadHandler.queue.map { it.remaining > 0 } }.collectAsState(false)
         val following by remember { artistRepository.getFollowedArtists().map { it.isNotEmpty() } }.collectAsState(false)
-        for ((reason, needed) in listOf("download" to downloading, "follow" to following)) {
+        val befriended by remember { friends.view.map { it.friends.isNotEmpty() } }.collectAsState(false)
+        for ((reason, needed) in listOf("download" to downloading, "follow" to following, "friends" to befriended)) {
             LaunchedEffect(reason, needed) {
                 if (!needed || getString("notification_permission_asked") == "true") return@LaunchedEffect
                 if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return@LaunchedEffect

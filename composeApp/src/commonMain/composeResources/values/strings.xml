@@ -1404,6 +1404,12 @@
     <string name="friends_not_now">Not now</string>
     <string name="friends_join">Join</string>
     <string name="friends_listen_along">Listen along</string>
+    <string name="friends_asking">Asking…</string>
+    <string name="friends_asked">Asked %1$s. You go in as soon as they say yes.</string>
+    <string name="friends_no_answer">%1$s did not answer</string>
+    <string name="friends_invite_friend">Invite a friend</string>
+    <string name="friends_invited">Invited</string>
+    <string name="friends_sent_song">%1$s sent you %2$s</string>
     <string name="friends_listening_to">Listening to</string>
     <string name="friends_last_played">Last played</string>
     <string name="friends_send_playing">Send what you're playing</string>
@@ -1471,5 +1477,8 @@
     <string name="friends_err_own">That is your own code.</string>
     <string name="friends_err_already">You are friends already.</string>
     <string name="friends_err_full">That is as many friends as Limusic has room for.</string>
+    <string name="friends_err_in_room">You are in a room already. Leave it first.</string>
+    <string name="friends_err_no_room">The room couldn't be opened. Try again.</string>
+    <string name="friends_err_room_gone">You couldn't get into that room. It may be closed.</string>
     <string name="friends_err_internal">Something went wrong. Try again.</string>
 </resources>

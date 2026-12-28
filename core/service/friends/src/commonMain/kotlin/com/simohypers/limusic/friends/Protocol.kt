@@ -152,6 +152,11 @@ data class Item(
     val at: Long,
 )
 
+/** For a notification's button, which may be tapped when nothing else of it is left. */
+fun Item.toJson(): String = wire.encodeToString(this)
+
+fun itemOf(json: String): Item? = runCatching { wire.decodeFromString<Item>(json) }.getOrNull()
+
 /** The reader's own link. */
 @Serializable
 data class Link(

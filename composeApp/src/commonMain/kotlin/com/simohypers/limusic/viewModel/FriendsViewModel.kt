@@ -1,5 +1,14 @@
 package com.simohypers.limusic.viewModel
 
+import limusic.composeapp.generated.resources.friends_err_room_gone
+import limusic.composeapp.generated.resources.friends_err_no_room
+import limusic.composeapp.generated.resources.friends_err_in_room
+import limusic.composeapp.generated.resources.friends_asked
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.Job
+import com.simohypers.limusic.domain.repository.DeviceLinkRepository
 import androidx.lifecycle.viewModelScope
 import com.simohypers.limusic.common.Config
 import com.simohypers.limusic.data.friends.toFriendTrack
@@ -94,6 +103,7 @@ sealed interface FriendsPage {
 class FriendsViewModel(
     private val session: FriendsSession,
     private val commonRepository: CommonRepository,
+    private val deviceLink: DeviceLinkRepository,
 ) : BaseViewModel() {
     val view: StateFlow<FriendsView> = session.view
 
@@ -130,8 +140,9 @@ class FriendsViewModel(
         }
 
     /** [act], one at a time: a second tap on a button that waits does nothing. */
-    private fun once(block: suspend () -> Unit) {
-        if (_busy.compareAndSet(expect = false, update = true)) act(block).invokeOnCompletion { _busy.value = false }
+    private fun once(block: suspend () -> Unit): Job? {
+        if (!_busy.compareAndSet(expect = false, update = true)) return null
+        return act(block).also { it.invokeOnCompletion { _busy.value = false } }
     }
 
     // --- The own profile --------------------------------------------------------------------------
@@ -326,6 +337,60 @@ class FriendsViewModel(
         }
     }
 
+    // --- Listening together -----------------------------------------------------------------------
+
+    /** Nobody is let in while this phone is the remote of a computer: the room would open on a phone that is silent. */
+    val lets: StateFlow<Boolean> = deviceLink.link.map { !it.controlling }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+
+    fun canLetIn() = !deviceLink.link.value.controlling
+
+    private val _rooms = MutableSharedFlow<String?>(extraBufferCapacity = 1)
+
+    /** The Listen Together page is wanted: for the room this phone went into, or to ask about an invite. */
+    val rooms: SharedFlow<String?> = _rooms.asSharedFlow()
+
+    /** Asks to listen along; a second tap stops asking. */
+    fun knock(friend: Friend) {
+        if (friend.id in view.value.asked) return session.stopAsking(friend.id)
+        act {
+            session.knock(friend.id)
+            makeToast(getString(Res.string.friends_asked, friend.name))
+        }
+    }
+
+    fun letIn(knock: Item) = once { session.letIn(knock) }
+
+    fun join(room: Item) =
+        once {
+            // One on a server the user does not use is put to them on that page, as every invite is.
+            val ask = room.invite.takeUnless { session.join(room) }
+            _pages.value = emptyList()
+            _rooms.emit(ask)
+        }
+
+    private val _invited = MutableStateFlow(emptySet<Pair<String, String>>())
+
+    /** Room and friend, for those called into it. */
+    val invited: StateFlow<Set<Pair<String, String>>> = _invited.asStateFlow()
+
+    /** Calls a friend into [room], the one this phone hosts. */
+    fun invite(
+        friend: Friend,
+        room: String,
+    ) {
+        val key = room to friend.id
+        if (key in _invited.value) return
+        _invited.update { it + key }
+        act {
+            try {
+                session.invite(listOf(friend.id))
+            } catch (e: FriendsError) {
+                _invited.update { it - key }
+                throw e
+            }
+        }
+    }
+
     private companion object {
         /** Letters of a recovery code; one for another device is shorter. */
         const val RECOVERY_CODE_LENGTH = 24
@@ -345,6 +410,9 @@ private fun words(code: String) =
         "own" -> Res.string.friends_err_own
         "already" -> Res.string.friends_err_already
         "full" -> Res.string.friends_err_full
+        "in_room" -> Res.string.friends_err_in_room
+        "no_room" -> Res.string.friends_err_no_room
+        "room_gone" -> Res.string.friends_err_room_gone
         "signed_out" -> Res.string.friends_signed_out_note
         else -> Res.string.friends_err_internal
     }

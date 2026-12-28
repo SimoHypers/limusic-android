@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.Collections
 import kotlin.concurrent.Volatile
 import kotlin.coroutines.CoroutineContext
 import kotlin.time.TimeSource
@@ -118,9 +119,14 @@ class ListenTogetherSession(
     @Volatile
     private var autoAdmit = false
 
+    private val invited = InvitedNames()
+
+    /** Users let in for their name. Asked again after a dropped socket, they are let in again. */
+    private val byName: MutableSet<String> = Collections.synchronizedSet(mutableSetOf())
+
     private val _admitted = MutableSharedFlow<String>(extraBufferCapacity = 16)
 
-    /** The name of each person let in by [setAutoAdmit]'s rule, once they are actually in. */
+    /** The name of each person let in without a tap ([setAutoAdmit], [expect]), once they are actually in. */
     val admitted: SharedFlow<String> = _admitted.asSharedFlow()
 
     /**
@@ -203,6 +209,12 @@ class ListenTogetherSession(
         }
     }
 
+    /** Host: whoever comes in by one of [names] was invited to this room, and is not asked about. */
+    fun expect(names: List<String>) {
+        val room = _state.value.roomCode ?: return
+        invited.add(room, names, clock.elapsedNow().inWholeMilliseconds)
+    }
+
     /** Host: let guests control playback, or stop. Sent at once when hosting, on taking the role otherwise. */
     fun setAllowGuests(on: Boolean) {
         allowGuests = on
@@ -253,7 +265,10 @@ class ListenTogetherSession(
         }
 
     fun kickUser(userId: String) =
-        launch { client.send(MessageTypes.KICK_USER, KickUserPayload(userId = userId)) }
+        launch {
+            byName -= userId
+            client.send(MessageTypes.KICK_USER, KickUserPayload(userId = userId))
+        }
 
     fun transferHost(userId: String) =
         launch { client.send(MessageTypes.TRANSFER_HOST, TransferHostPayload(newHostId = userId)) }
@@ -444,7 +459,10 @@ class ListenTogetherSession(
 
             MessageTypes.JOIN_REQUEST -> {
                 val p = payload as? JoinRequestPayload ?: return
-                if (joinAnswer(_state.value, p.userId, autoAdmit) == JoinAnswer.APPROVE) {
+                val s = _state.value
+                val known = p.userId in byName || (s.isHost && invited.take(s.roomCode, p.username, clock.elapsedNow().inWholeMilliseconds))
+                if (known) byName += p.userId
+                if (joinAnswer(s, p.userId, autoAdmit || known) == JoinAnswer.APPROVE) {
                     // The toast comes with `user_joined`, once they are actually in.
                     launch { client.send(MessageTypes.APPROVE_JOIN, ApproveJoinPayload(userId = p.userId)) }
                     return
@@ -471,7 +489,7 @@ class ListenTogetherSession(
                     }
                 }
                 // Nobody tapped anything, so the host would not know otherwise.
-                if (new && autoAdmit && _state.value.isHost) _admitted.tryEmit(p.username)
+                if (new && (autoAdmit || p.userId in byName) && _state.value.isHost) _admitted.tryEmit(p.username)
             }
 
             MessageTypes.USER_LEFT -> {
@@ -621,6 +639,48 @@ internal class GuestControlGate {
 
     companion object {
         const val GUEST_SKIP_GAP_MS = 500L
+    }
+}
+
+/**
+ * Friends the host invited by name, who come in without being asked about. Each name lets one person
+ * into the room it was given for, for as long as an invite is good.
+ *
+ * shortcut: a name is no proof. Whoever has the room's code and takes the name first gets in; a
+ * ticket in the join message when the sync server's protocol is next extended.
+ */
+internal class InvitedNames {
+    private class Entry(
+        val room: String,
+        val name: String,
+        val at: Long,
+    )
+
+    private val entries = mutableListOf<Entry>()
+
+    @Synchronized
+    fun add(
+        room: String,
+        names: List<String>,
+        now: Long,
+    ) {
+        names.forEach { entries += Entry(room, it, now) }
+    }
+
+    @Synchronized
+    fun take(
+        room: String?,
+        name: String,
+        now: Long,
+    ): Boolean {
+        entries.removeAll { it.room != room || now - it.at > INVITED_FOR_MS }
+        val entry = entries.find { it.name == name } ?: return false
+        return entries.remove(entry)
+    }
+
+    companion object {
+        /** What the friends server keeps an invite for. */
+        const val INVITED_FOR_MS = 10 * 60_000L
     }
 }
 

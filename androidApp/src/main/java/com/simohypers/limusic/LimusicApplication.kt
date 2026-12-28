@@ -27,6 +27,7 @@ import com.simohypers.limusic.di.sharedLinkModule
 import com.simohypers.limusic.di.viewModelModule
 import com.simohypers.limusic.link.linkModule
 import com.simohypers.limusic.service.backup.AutoBackupScheduler
+import com.simohypers.limusic.service.friends.FriendsNotifications
 import com.simohypers.limusic.service.spotify.SpotifyAutoUpdateWorker
 import com.simohypers.limusic.service.spotify.SpotifyImportService
 import com.simohypers.limusic.widget.followMediaWidget
@@ -114,6 +115,9 @@ class LimusicApplication :
         // Spotify import: its progress notification, and the playlists that follow Spotify.
         applicationScope.launch { SpotifyImportService.follow(this@LimusicApplication, get()) }
         SpotifyAutoUpdateWorker.schedule(this)
+
+        // What friends send while the app is open or plays.
+        applicationScope.launch { FriendsNotifications.follow(this@LimusicApplication, get()) }
 
         // Initialize and start AutoBackupScheduler
         autoBackupScheduler = AutoBackupScheduler(this, dataStoreManager)

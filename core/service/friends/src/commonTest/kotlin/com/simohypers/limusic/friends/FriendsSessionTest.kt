@@ -7,10 +7,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.net.ServerSocket
 import java.nio.file.Files
+import java.util.Collections
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -26,6 +28,31 @@ private class Memory(
 
     override suspend fun write(account: String) {
         this.account = account
+    }
+}
+
+/** Listen Together without a server: what was asked of it. */
+private class FakeRooms(
+    private val here: String = "",
+) : Rooms {
+    override var inRoom = false
+    val joined = mutableListOf<Pair<String, String>>()
+    val expected = mutableListOf<String>()
+
+    override suspend fun open(name: String) = "ABCD2345".also { inRoom = true }
+
+    override suspend fun join(
+        invite: String,
+        name: String,
+    ) {
+        joined += invite to name
+        inRoom = true
+    }
+
+    override suspend fun knows(invite: String) = invite.substringAfter('@', "").let { it.isEmpty() || it == here }
+
+    override fun expect(names: List<String>) {
+        expected += names
     }
 }
 
@@ -49,9 +76,10 @@ class FriendsSessionTest {
         store: Memory,
         dir: File = dir(),
         server: String = "http://127.0.0.1:9",
+        rooms: Rooms = FakeRooms(),
     ): FriendsSession {
         val scope = CoroutineScope(Dispatchers.IO).also { scopes += it }
-        return FriendsSession(server, "android/test", "test", store, dir, { System.nanoTime() / 1_000_000 + skipped }, HttpClient(CIO), scope)
+        return FriendsSession(server, "android/test", "test", store, rooms, dir, { System.nanoTime() / 1_000_000 + skipped }, HttpClient(CIO), scope)
     }
 
     private suspend fun until(
@@ -177,6 +205,76 @@ class FriendsSessionTest {
             }
         }
 
+    /** Only the room the user asked for is gone into by itself, and only on a server they use. */
+    @Test
+    fun onlyTheRoomOneAskedForOpensByItself() =
+        runBlocking {
+            ServerSocket(0).use { server ->
+                val yes = "HTTP/1.1 202 Accepted\r\ncontent-length: 13\r\nconnection: close\r\n\r\n{\"ids\":[\"x\"]}"
+                launch(Dispatchers.IO) {
+                    while (true) {
+                        val c = runCatching { server.accept() }.getOrNull() ?: break
+                        c.use {
+                            val from = it.getInputStream().bufferedReader()
+                            var length = 0
+                            while (true) {
+                                val line = from.readLine()
+                                if (line.isNullOrEmpty()) break
+                                if (line.startsWith("content-length:", ignoreCase = true)) length = line.substringAfter(':').trim().toInt()
+                            }
+                            repeat(length) { from.read() }
+                            it.getOutputStream().write(yes.toByteArray())
+                        }
+                    }
+                }
+                val rooms = FakeRooms(here = "my.server")
+                val s = session(Memory("""{"key":"k"}"""), server = "http://127.0.0.1:${server.localPort}", rooms = rooms)
+                until("signed in") { s.view.value.signedIn }
+                s.onMessage(state(), "k")
+                val told = Collections.synchronizedList(mutableListOf<String>())
+                val listening = launch(Dispatchers.IO) { s.arrivals.collect { told += it.id } }
+                delay(100)
+
+                fun room(
+                    id: String,
+                    from: String,
+                    invite: String,
+                ) = s.onMessage(ServerMessage.Arrived(Item(id, from, ItemKind.Room, invite = invite, at = 1)), "k")
+
+                room("1", "l", "ROOM1111")
+                until("told of a room nobody asked for") { told == listOf("1") }
+
+                s.knock("l")
+                assertEquals(setOf("l"), s.view.value.asked.keys)
+                room("2", "m", "ROOM2222")
+                until("somebody else's is only told") { told == listOf("1", "2") }
+                room("3", "l", "ROOM3333@else.where")
+                until("as is one on another server") { told == listOf("1", "2", "3") }
+                assertEquals(emptyList(), rooms.joined)
+
+                s.knock("l")
+                skipped += KNOCK_LASTS + 1
+                room("4", "l", "ROOM4444")
+                until("and one that comes too late") { told == listOf("1", "2", "3", "4") }
+
+                s.knock("l")
+                room("5", "l", "ROOM5555@my.server")
+                until("this one opens") { rooms.joined == listOf("ROOM5555@my.server" to "Sam") }
+                until("and waits no longer") { s.view.value.items.none { it.id == "5" } }
+                rooms.inRoom = false
+
+                s.knock("l")
+                s.onMessage(state().copy(items = listOf(Item("7", "l", ItemKind.Room, invite = "ROOM7777", at = 2))), "k")
+                until("so does one from while the phone was away") { rooms.joined.last().first == "ROOM7777" }
+                assertEquals(4, told.size)
+                assertEquals("in_room", assertFailsWith<FriendsError> { s.knock("l") }.code)
+
+                s.letIn(Item("6", "m", ItemKind.Knock, at = 1))
+                assertEquals(listOf("Maya"), rooms.expected)
+                listening.cancel()
+            }
+        }
+
     @Test
     fun aNewSongKeepsAFriendsPlace() {
         fun on(vararg at: Pair<String, Long>) = at.map { (id, t) -> Friend(id, id, now = song.copy(at = t)) }
@@ -222,7 +320,8 @@ class FriendsSessionTest {
         runBlocking {
             val server = System.getenv("LIMUSIC_FRIENDS_SERVER") ?: return@runBlocking
             check(server.startsWith("http://127.0.0.1:")) { "never the live one" }
-            val sam = session(Memory(), server = server)
+            val samsRooms = FakeRooms()
+            val sam = session(Memory(), server = server, rooms = samsRooms)
             val maya = session(Memory(), server = server)
             sam.setForeground(true)
             maya.setForeground(true)
@@ -267,6 +366,13 @@ class FriendsSessionTest {
             until("a status and its line") { maya.view.value.friends[0].let { it.status == Status.Dnd && it.note == "exam week" } }
             sam.setStatus(Status.Off)
             until("invisible") { maya.view.value.friends[0].status == Status.Off }
+
+            // Sam asks to listen along, Maya lets him in, and his phone goes there by itself.
+            sam.knock(maya.view.value.me.id)
+            until("Maya is asked") { maya.view.value.waiting.any { it.kind == ItemKind.Knock } }
+            maya.letIn(maya.view.value.waiting.first { it.kind == ItemKind.Knock })
+            until("Sam is in") { samsRooms.joined == listOf("ABCD2345" to "Sam") }
+            until("and nothing waits") { sam.view.value.waiting.isEmpty() && maya.view.value.waiting.isEmpty() }
 
             val ids = maya.sendSong(listOf(samId), FriendTrack("BBBBBBBBBBB", "T", "A"))
             until("a song arrives") { sam.view.value.waiting.size == 1 }

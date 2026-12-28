@@ -91,6 +91,7 @@ import com.simohypers.limusic.ui.theme.desktopWindowLight
 import com.simohypers.limusic.updater.Updater
 import com.simohypers.limusic.utils.isAppLinkAvailable
 import com.simohypers.limusic.utils.libraryTabOf
+import com.simohypers.limusic.viewModel.FriendsPage
 import com.simohypers.limusic.viewModel.FriendsViewModel
 import com.simohypers.limusic.viewModel.ListenTogetherViewModel
 import com.simohypers.limusic.friends.codeInLink
@@ -177,6 +178,14 @@ fun App(
 
     val hazeState =
         rememberHazeState()
+
+    LaunchedEffect(friendsViewModel) {
+        friendsViewModel.rooms.collect { invite ->
+            isShowNowPlaylistScreen = false
+            viewModel.requestListenInvite(invite)
+            navController.navigate(ListenTogetherDestination) { launchSingleTop = true }
+        }
+    }
 
     LaunchedEffect(intent) {
         val intent = intent ?: return@LaunchedEffect
@@ -281,6 +290,11 @@ fun App(
                         } else {
                             friendsViewModel.openLink(code)
                         }
+                    }
+
+                    // limusic://friends → the Friends sheet, from its notifications
+                    "friends" -> {
+                        friendsViewModel.open(FriendsPage.Everyone)
                     }
 
                     // limusic://library                     → the Library tab

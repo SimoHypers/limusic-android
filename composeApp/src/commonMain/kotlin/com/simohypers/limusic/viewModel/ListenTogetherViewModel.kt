@@ -5,6 +5,11 @@ import androidx.lifecycle.viewModelScope
 import com.eygraber.uri.Uri
 import com.simohypers.limusic.data.listentogether.ListenTogetherPlaybackBridge
 import com.simohypers.limusic.data.listentogether.ListenTogetherPrefs
+import com.simohypers.limusic.data.listentogether.makeInvite
+import com.simohypers.limusic.data.listentogether.parseInvite
+import com.simohypers.limusic.data.listentogether.reach
+import com.simohypers.limusic.data.listentogether.roomServer
+import com.simohypers.limusic.data.listentogether.storedServer
 import com.simohypers.limusic.domain.data.model.listentogether.ListenTogetherRoom
 import com.simohypers.limusic.domain.data.model.listentogether.RoomConnection
 import com.simohypers.limusic.domain.manager.DataStoreManager
@@ -17,8 +22,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.time.Duration.Companion.seconds
 
 /**
  * Listen Together, laid out and behaving like Limusic desktop's dialog: no separate connect step
@@ -101,8 +104,8 @@ class ListenTogetherViewModel(
     /** Takes effect from the next room: the connection is dropped only while in none. */
     fun setServer(url: String) =
         viewModelScope.launch {
-            val server = normalize(url)
-            if (server == dataStore.getString(ListenTogetherPrefs.SERVER_URL).first().orEmpty()) return@launch
+            val server = storedServer(url)
+            if (server == dataStore.roomServer()) return@launch
             dataStore.putString(ListenTogetherPrefs.SERVER_URL, server)
             if (!repository.room.value.inRoom) repository.disconnect()
         }
@@ -115,7 +118,7 @@ class ListenTogetherViewModel(
         val (server, code) = parseInvite(invite) ?: return false
         if (code.isEmpty()) return false
         // A bare code is what a host on the default server sends, so it means the default.
-        start(name, normalize(server)) { repository.joinRoom(code, name) }
+        start(name, storedServer(server)) { repository.joinRoom(code, name) }
         return true
     }
 
@@ -127,22 +130,7 @@ class ListenTogetherViewModel(
     ) = viewModelScope.launch {
         _requesting.value = true
         dataStore.putString(KEY_NAME, name)
-        if (server != null && server != dataStore.getString(ListenTogetherPrefs.SERVER_URL).first().orEmpty()) {
-            dataStore.putString(ListenTogetherPrefs.SERVER_URL, server)
-            repository.disconnect()
-        }
-        if (!repository.room.value.isConnected) {
-            repository.connect()
-            val connected =
-                withTimeoutOrNull(CONNECT_TIMEOUT) {
-                    repository.room.first { it.isConnected || it.connection is RoomConnection.Failed }
-                }?.isConnected == true
-            if (!connected) {
-                _requesting.value = false
-                return@launch
-            }
-        }
-        send()
+        if (repository.reach(server, dataStore)) send() else _requesting.value = false
     }
 
     /** Gives up on a room not yet entered and closes the connection. */
@@ -166,35 +154,10 @@ class ListenTogetherViewModel(
 
     fun clearError() = repository.clearError()
 
-    /** The default is stored as empty, so typing it in by hand still mints bare invites. */
-    private fun normalize(url: String): String = url.trim().let { if (it == DEFAULT_SERVER_URL) "" else it }
-
     companion object {
         const val DEFAULT_SERVER_URL = ListenTogetherPrefs.DEFAULT_SERVER_URL
         private const val KEY_NAME = "lt_name"
         const val MAX_NAME_LENGTH = 24
-        private val CONNECT_TIMEOUT = 15.seconds
-
-        /** What a guest has to be sent: the bare code on the default server, else `CODE@host`. */
-        fun makeInvite(
-            server: String,
-            code: String,
-        ): String = if (server.isEmpty()) code else code + "@" + server.removePrefix("wss://").removeSuffix("/ws")
-
-        /** (server, code) from an invite; server is empty for a bare code. Desktop's parser. */
-        fun parseInvite(raw: String): Pair<String, String>? {
-            val s = raw.trim()
-            if (s.isEmpty()) return null
-            val at = s.lastIndexOf('@')
-            if (at < 0) return "" to s.uppercase()
-            var server = s.substring(at + 1)
-            if (!server.startsWith("wss://") && !server.startsWith("ws://")) server = "wss://$server"
-            if ('/' !in server.substringAfter("://")) server += "/ws"
-            return server to s.substring(0, at).uppercase()
-        }
-
-        /** The server an invite joins, stored the way the saved one is (empty for the default); null if it is no invite. */
-        fun serverOf(invite: String): String? = parseInvite(invite)?.first?.let { if (it == DEFAULT_SERVER_URL) "" else it }
 
         /** The sync server's room codes: eight capital letters and digits. */
         const val ROOM_CODE_LENGTH = 8
