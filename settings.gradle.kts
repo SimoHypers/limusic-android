@@ -48,6 +48,7 @@ include(
     ":listenbrainz",
     ":discord",
     ":listenTogether",
+    ":friends",
 )
 
 // core modules
@@ -62,6 +63,7 @@ project(":lyricsService").projectDir = File(serviceDir, "lyricsService")
 project(":kotlinYtmusicScraper").projectDir = File(serviceDir, "kotlinYtmusicScraper")
 project(":discord").projectDir = File(serviceDir, "discord")
 project(":listenTogether").projectDir = File(serviceDir, "listenTogether")
+project(":friends").projectDir = File(serviceDir, "friends")
 
 // media modules
 project(":media3").projectDir = File(mediaDir, "media3")
