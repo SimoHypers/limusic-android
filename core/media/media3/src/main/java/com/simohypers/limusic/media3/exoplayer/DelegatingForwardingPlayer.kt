@@ -83,6 +83,13 @@ internal class DelegatingForwardingPlayer(
         fun pause()
 
         fun setPlayWhenReady(playWhenReady: Boolean)
+
+        /**
+         * A car turning off sends a Bluetooth STOP. Stopping the raw ExoPlayer closed its audio
+         * output while the adapter stayed PLAYING: frozen, holding audio focus and the foreground
+         * service until the headset disconnect paused it, which can take minutes.
+         */
+        fun stop()
     }
 
     /**
@@ -350,6 +357,11 @@ internal class DelegatingForwardingPlayer(
     override fun setPlayWhenReady(playWhenReady: Boolean) {
         val nav = playlistNavigationProvider
         if (nav != null) nav.setPlayWhenReady(playWhenReady) else super.setPlayWhenReady(playWhenReady)
+    }
+
+    override fun stop() {
+        val nav = playlistNavigationProvider
+        if (nav != null) nav.stop() else super.stop()
     }
 
     // NOTE: Do NOT override getMediaItemCount() or getCurrentMediaItemIndex() here.
