@@ -58,9 +58,16 @@ class ListenTogetherRepositoryImpl(
         }
     }
 
-    override fun connect() = session.connect()
+    // Both show at once: whoever asks next must not read the connection as it was before.
+    override fun connect() {
+        session.connect()
+        _room.value = session.state.value.toDomain()
+    }
 
-    override fun disconnect() = session.disconnect()
+    override fun disconnect() {
+        session.disconnect()
+        _room.value = session.state.value.toDomain()
+    }
 
     override fun createRoom(username: String) {
         session.createRoom(username)

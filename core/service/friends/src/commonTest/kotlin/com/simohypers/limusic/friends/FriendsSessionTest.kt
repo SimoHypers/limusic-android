@@ -180,6 +180,7 @@ class FriendsSessionTest {
                 val store = Memory("""{"key":"old"}""")
                 val s = session(store, server = "http://127.0.0.1:${server.localPort}")
                 until("signed in") { s.view.value.signedIn }
+                s.onMessage(state(), "old")
 
                 fun answer(
                     status: String,
@@ -194,6 +195,9 @@ class FriendsSessionTest {
                 val late = answer("200 OK", """{"recovery":"OLD"}""")
                 val asked = async(Dispatchers.IO) { runCatching { s.newRecovery() } }
                 val (held, words) = late.await()
+                val refused = answer("500 Internal Server Error", "")
+                val hidden = async(Dispatchers.IO) { runCatching { s.setSharing(false) } }
+                val (heldToo, no) = refused.await()
                 val deleted = answer("204 No Content", "")
                 val delete = async(Dispatchers.IO) { s.delete() }
                 deleted.await().let { (c, w) -> c.use { it.getOutputStream().write(w.toByteArray()) } }
@@ -202,6 +206,10 @@ class FriendsSessionTest {
                 assertEquals("signed_out", (asked.await().exceptionOrNull() as FriendsError).code)
                 assertNull(s.recovery())
                 assertEquals("", store.account)
+                // Nor is what was shown at once put back into it.
+                heldToo.use { it.getOutputStream().write(no.toByteArray()) }
+                assertTrue(hidden.await().isFailure)
+                assertEquals(Me(), s.view.value.me)
             }
         }
 
@@ -271,6 +279,17 @@ class FriendsSessionTest {
 
                 s.letIn(Item("6", "m", ItemKind.Knock, at = 1))
                 assertEquals(listOf("Maya"), rooms.expected)
+
+                rooms.inRoom = false
+                room("8", "l", "ROOM8888")
+                until("told of one more") { told.last() == "8" }
+                s.dismiss("8")
+                s.knock("l")
+                s.onMessage(state().copy(items = listOf(Item("8", "l", ItemKind.Room, invite = "ROOM8888", at = 3))), "k")
+                s.onMessage(ServerMessage.Arrived(item("9", 4)), "old")
+                delay(200)
+                assertEquals("ROOM7777", rooms.joined.last().first, "one that was put away stays shut")
+                assertEquals("8", told.last(), "nobody hears of another profile's")
                 listening.cancel()
             }
         }

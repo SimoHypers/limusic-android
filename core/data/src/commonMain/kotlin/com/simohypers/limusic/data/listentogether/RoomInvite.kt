@@ -11,7 +11,13 @@ import kotlin.time.Duration.Companion.seconds
 fun makeInvite(
     server: String,
     code: String,
-): String = if (server.isEmpty()) code else code + "@" + server.removePrefix("wss://").removeSuffix("/ws")
+): String {
+    if (server.isEmpty()) return code
+    val full = server.removePrefix("wss://")
+    // Left out only when it is the whole path: [parseInvite] adds it to a bare host alone.
+    val host = full.removeSuffix("/ws")
+    return code + "@" + if ('/' in host.substringAfter("://")) full else host
+}
 
 /** (server, code) from an invite; server is empty for a bare code. Desktop's parser. */
 fun parseInvite(raw: String): Pair<String, String>? {

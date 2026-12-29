@@ -435,7 +435,8 @@ fun HomeScreen(
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.spacedBy(12.dp),
                                 ) {
-                                    Text(stringResource(Res.string.all_hidden), style = typo().bodyMedium)
+                                    // Not with Friends on, which show while somebody is there.
+                                    if (blocks.isEmpty()) Text(stringResource(Res.string.all_hidden), style = typo().bodyMedium)
                                     OutlinedButton(onClick = { showEditHome = true }) { Text(stringResource(Res.string.edit_home)) }
                                 }
                             }

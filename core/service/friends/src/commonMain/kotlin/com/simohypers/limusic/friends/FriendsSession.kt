@@ -233,7 +233,7 @@ class FriendsSession(
 
     /**
      * Change what is shown. [keep] writes it down for the next start too. With [of], the key of the
-     * socket that said so, nothing happens once another profile is here.
+     * socket or the request it comes from, nothing happens once another profile is here.
      */
     private fun change(
         keep: Boolean = false,
@@ -464,7 +464,7 @@ class FriendsSession(
                 // A yes that came while the phone was away counts like one that comes now.
                 var answers = emptyList<Item>()
                 change(keep = true, of = key) {
-                    answers = m.items.filter { i -> it.awaits(i) && it.items.none { old -> old.id == i.id } }
+                    answers = m.items.filter { i -> it.awaits(i) && i.id !in gone && it.items.none { old -> old.id == i.id } }
                     presence.connected()
                     // What was put away while the server was out of reach.
                     unsaid.clear()
@@ -495,8 +495,11 @@ class FriendsSession(
         item: Item,
         key: String,
     ) {
+        // Not for a profile that is gone, and not when it was put away already.
+        var fresh = false
         var awaited = false
         change(keep = true, of = key) {
+            fresh = item.id !in gone
             awaited = it.awaits(item)
             it.copy(
                 items =
@@ -506,7 +509,11 @@ class FriendsSession(
                 asked = if (item.kind == ItemKind.Room) it.asked - item.from else it.asked,
             )
         }
-        if (awaited) follow(item) else _arrivals.tryEmit(item)
+        when {
+            !fresh -> {}
+            awaited -> follow(item)
+            else -> _arrivals.tryEmit(item)
+        }
     }
 
     private fun FriendsView.awaits(item: Item) = item.kind == ItemKind.Room && (asked[item.from] ?: 0) > now()
@@ -604,8 +611,9 @@ class FriendsSession(
     suspend fun claim(code: String) = signIn(get(HttpMethod.Post, "/v1/devices/claim", json(Code(code, DEVICE))))
 
     private suspend fun update(p: Profile) {
+        val key = account.value?.key
         val me: Me = get(HttpMethod.Patch, "/v1/me", json(p))
-        change(keep = true) { it.copy(me = me) }
+        change(keep = true, of = key) { it.copy(me = me) }
     }
 
     suspend fun setName(name: String) = update(Profile(name = name))
@@ -615,10 +623,11 @@ class FriendsSession(
 
     /** A picture of their own: a square JPEG of [PHOTO_MAX_BYTES] at most. */
     suspend fun setPhoto(jpeg: ByteArray) {
+        val key = account.value?.key
         val was = synchronized(lock) { profile }
         val me: Me = get(HttpMethod.Put, "/v1/me/photo", jpeg)
         me.face.photo?.let { keepPhoto(it, jpeg, was) }
-        change(keep = true) { it.copy(me = me) }
+        change(keep = true, of = key) { it.copy(me = me) }
         // Takes the one before it away.
         photosWanted.trySend(Unit)
     }
@@ -629,11 +638,12 @@ class FriendsSession(
         set: (Me) -> Me,
         undo: (Me) -> Me,
     ) {
-        change(keep = true) { it.copy(me = set(it.me)) }
+        val key = account.value?.key
+        change(keep = true, of = key) { it.copy(me = set(it.me)) }
         try {
             update(p)
         } catch (e: Exception) {
-            change(keep = true) { it.copy(me = undo(it.me)) }
+            change(keep = true, of = key) { it.copy(me = undo(it.me)) }
             throw e
         }
     }
@@ -722,15 +732,17 @@ class FriendsSession(
     suspend fun look(code: String): LinkOwner = get(HttpMethod.Get, "/v1/links/${cleanCode(code)}")
 
     suspend fun add(code: String): Friend {
+        val key = account.value?.key
         val f: Friend = get(HttpMethod.Post, "/v1/links/${cleanCode(code)}/open")
-        change(keep = true) { it.with(f) }
+        change(keep = true, of = key) { it.with(f) }
         photosWanted.trySend(Unit)
         return f
     }
 
     suspend fun remove(id: String) {
+        val key = account.value?.key
         ask(HttpMethod.Delete, "/v1/friends/$id")
-        change(keep = true) { it.without(id) }
+        change(keep = true, of = key) { it.without(id) }
     }
 
     /** Whether this one friend sees what plays here. */
@@ -738,7 +750,9 @@ class FriendsSession(
         id: String,
         on: Boolean,
     ) {
-        fun set(on: Boolean) = change(keep = true) { it.map(id) { f -> f.copy(shows = on) } }
+        val key = account.value?.key
+
+        fun set(on: Boolean) = change(keep = true, of = key) { it.map(id) { f -> f.copy(shows = on) } }
         set(on)
         try {
             ask(HttpMethod.Patch, "/v1/friends/$id", json(Shows(on)))
@@ -749,8 +763,9 @@ class FriendsSession(
     }
 
     suspend fun block(id: String) {
+        val key = account.value?.key
         ask(HttpMethod.Post, "/v1/blocks", json(Id(id)))
-        change(keep = true) { it.without(id) }
+        change(keep = true, of = key) { it.without(id) }
     }
 
     suspend fun blocked(): List<Blocked> = get(HttpMethod.Get, "/v1/blocks")
@@ -879,7 +894,8 @@ class FriendsSession(
         of: Int,
     ) = change { v ->
         val file = photoFile(id)
-        if (file == null || profile != of) return@change v
+        // Written once: somebody may be reading it, and what an id stands for never changes.
+        if (file == null || profile != of || id in v.photos) return@change v
         val written =
             runCatching {
                 file.parentFile?.mkdirs()

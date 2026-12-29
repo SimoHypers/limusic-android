@@ -195,8 +195,12 @@ private fun ProfileSheet(
             cancelText = stringResource(Res.string.cancel),
             onDismiss = { cropping = null },
             onCropped = { square ->
-                cropping = null
-                scope.launch { photo = profilePicture(square) ?: return@launch viewModel.noPicture() }
+                // The dialog stays until it is made: nothing can be saved or picked meanwhile.
+                scope.launch {
+                    val made = profilePicture(square)
+                    cropping = null
+                    if (made != null) photo = made else viewModel.noPicture()
+                }
             },
         )
     }

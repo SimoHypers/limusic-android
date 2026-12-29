@@ -22,7 +22,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -107,8 +109,10 @@ internal fun EveryoneSheet(
     onDismiss: () -> Unit,
 ) {
     val view by viewModel.view.collectAsStateWithLifecycle()
-    // Looked at is seen, on the way in and while it stands open.
-    LaunchedEffect(view.items) { viewModel.markSeen() }
+    val pages by viewModel.pages.collectAsStateWithLifecycle()
+    val onTop = pages.lastOrNull() == FriendsPage.Everyone
+    // Looked at is seen, on the way in and while it stands open with nothing over it.
+    LaunchedEffect(view.items, onTop) { if (onTop) viewModel.markSeen() }
     AppThemeContent {
         val colors = rememberSurfaceDarkColors()
         val scope = rememberCoroutineScope()
@@ -427,7 +431,10 @@ private fun Intro(
     viewModel: FriendsViewModel,
     modifier: Modifier,
 ) {
-    Column(modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(
+        modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
         // Not people of anybody's: nothing to translate, and nothing to load.
         val song = Played(FriendTrack("", "", ""), at = 0)
         Row(Modifier.padding(top = 16.dp, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {

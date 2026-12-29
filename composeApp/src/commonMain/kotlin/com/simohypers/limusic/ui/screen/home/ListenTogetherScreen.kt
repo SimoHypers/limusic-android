@@ -677,7 +677,8 @@ private fun InviteFriends(
     val view by viewModel.view.collectAsStateWithLifecycle()
     val invited by viewModel.invited.collectAsStateWithLifecycle()
     val room = state.roomCode ?: return
-    val inside = state.members.map { it.username }
+    // By name, which is all a room has. Not the user's own: a friend can have the same.
+    val inside = state.members.filter { it.userId != state.selfUserId }.map { it.username }
     // By name, as they come: a face must not move away from under the finger.
     val friends = view.friends.filter { it.status != Status.Off && it.name !in inside }
     if (friends.isEmpty()) return

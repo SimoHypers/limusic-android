@@ -19,7 +19,7 @@ class RoomLinkTest {
 
     @Test
     fun customServerRoundTripsToTheSameInvite() {
-        for (server in listOf("wss://sync.example.org/ws", "ws://127.0.0.1:8099/ws", "wss://host:8443/custom/path")) {
+        for (server in listOf("wss://sync.example.org/ws", "ws://127.0.0.1:8099/ws", "wss://host:8443/custom/path", "wss://music.example/rooms/ws")) {
             val link = makeLink(server, "QWERTY12")
             val invite = inviteOfLink(link)!!
             assertEquals(makeInvite(server, "QWERTY12"), invite)

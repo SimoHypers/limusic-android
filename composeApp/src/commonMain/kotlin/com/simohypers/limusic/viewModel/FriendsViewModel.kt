@@ -145,6 +145,9 @@ class FriendsViewModel(
     val playing: StateFlow<FriendTrack?> =
         mediaPlayerHandler.nowPlayingState.map { it.toFriendTrack() }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    /** [playing] at this moment, also while nobody looks at it. */
+    fun playingNow() = mediaPlayerHandler.nowPlayingState.value.toFriendTrack()
+
     fun open(page: FriendsPage) = _pages.update { it - page + page }
 
     fun close(page: FriendsPage) = _pages.update { it - page }
@@ -216,7 +219,17 @@ class FriendsViewModel(
 
     fun setStatus(status: Status) = act { session.setStatus(status) }
 
-    fun setNote(note: String) = act { session.setNote(note) }
+    fun setNote(
+        note: String,
+        failed: () -> Unit,
+    ) = act {
+        try {
+            session.setNote(note)
+        } catch (e: FriendsError) {
+            failed()
+            throw e
+        }
+    }
 
     fun setSharing(on: Boolean) = act { session.setSharing(on) }
 
@@ -225,7 +238,7 @@ class FriendsViewModel(
      * picture of their own, from their account.
      */
     suspend fun covers(first: String?): List<String> {
-        val playing = mediaPlayerHandler.nowPlayingState.value.toFriendTrack()?.thumbnail
+        val playing = playingNow()?.thumbnail
         val recent =
             commonRepository.getAllRecentData().firstOrNull().orEmpty().mapNotNull {
                 when (it) {
@@ -372,8 +385,8 @@ class FriendsViewModel(
 
     /** Asks whom to send it to. */
     fun send(song: FriendTrack) {
-        // One sent earlier can be sent again.
-        _sent.update { it.filterKeys { (_, id) -> id != song.id } }
+        // One sent earlier can be sent again, unless it is still on its way.
+        _sent.update { it.filter { (key, id) -> key.second != song.id || id == null } }
         open(FriendsPage.Send(song))
     }
 
@@ -402,7 +415,8 @@ class FriendsViewModel(
             try {
                 session.unsend(listOf(id))
             } catch (e: FriendsError) {
-                _sent.update { it + (key to id) }
+                // Unless it was sent once more meanwhile.
+                _sent.update { if (key in it) it else it + (key to id) }
                 throw e
             }
         }

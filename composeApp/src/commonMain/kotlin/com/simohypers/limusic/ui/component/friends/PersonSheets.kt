@@ -344,7 +344,7 @@ internal fun OwnSheet(
 @Composable
 private fun NoteField(
     note: String,
-    onSave: (String) -> Unit,
+    onSave: (String, failed: () -> Unit) -> Unit,
 ) {
     val colors = rememberSurfaceDarkColors()
     val focus = LocalFocusManager.current
@@ -353,8 +353,10 @@ private fun NoteField(
     var kept by remember { mutableStateOf(note) }
     val save by rememberUpdatedState {
         cleanNote(text)?.takeIf { it != kept }?.let {
+            val before = kept
             kept = it
-            onSave(it)
+            // Not kept after all: Done tries again.
+            onSave(it) { kept = before }
         }
     }
     DisposableEffect(Unit) { onDispose { save() } }

@@ -621,9 +621,8 @@ private fun NowPlayingBottomSheetContent(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val friends = koinInject<FriendsViewModel>()
     val friendsView by friends.view.collectAsStateWithLifecycle()
-    // Without a song it is the menu of the one that plays.
-    val playing by friends.playing.collectAsStateWithLifecycle()
-    val sendable = if (song != null) remember(song) { song.toTrack().toFriendTrack() } else playing
+    // Without a song it is the menu of the one that played when it opened, as its title says.
+    val sendable = remember(song) { if (song != null) song.toTrack().toFriendTrack() else friends.playingNow() }
     val coroutineScope = rememberCoroutineScope()
     val modelBottomSheetState =
         rememberModalBottomSheetState(

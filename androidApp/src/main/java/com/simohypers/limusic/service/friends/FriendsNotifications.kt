@@ -93,7 +93,7 @@ object FriendsNotifications : KoinComponent {
         val from = withTimeoutOrNull(5.seconds) { session.view.mapNotNull { it.friend(item.from) }.first() } ?: return
         val visible = AppVisible.state.value
         val viewModel = get<FriendsViewModel>()
-        if (visible && FriendsPage.Everyone in viewModel.pages.value) return
+        if (visible && viewModel.pages.value.lastOrNull() == FriendsPage.Everyone) return
         if (session.view.value.me.status == Status.Dnd) return
         val notice = friendsNotice(item, from) ?: return
         val manager = NotificationManagerCompat.from(context)
@@ -127,6 +127,8 @@ object FriendsNotifications : KoinComponent {
         } catch (e: SecurityException) {
             // Permission taken away between the check above and here.
         }
+        // Or just now, and [tidy] was here before it stood.
+        if (session.view.value.items.none { it.id == item.id }) remove(context, item)
     }
 
     /** What the button does: right there, or in the app for a room on a server the user has to agree to. */
