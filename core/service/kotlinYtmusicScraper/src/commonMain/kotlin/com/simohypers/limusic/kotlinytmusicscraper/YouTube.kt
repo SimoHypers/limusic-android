@@ -67,6 +67,7 @@ import com.simohypers.limusic.kotlinytmusicscraper.pages.ArtistPage
 import com.simohypers.limusic.kotlinytmusicscraper.pages.ArtistSection
 import com.simohypers.limusic.kotlinytmusicscraper.pages.SearchAllPage
 import com.simohypers.limusic.kotlinytmusicscraper.pages.toSearchAllPage
+import com.simohypers.limusic.kotlinytmusicscraper.pages.toSearchContinuation
 import com.simohypers.limusic.kotlinytmusicscraper.pages.BrowseResult
 import com.simohypers.limusic.kotlinytmusicscraper.pages.ExplorePage
 import com.simohypers.limusic.kotlinytmusicscraper.pages.MoodAndGenres
@@ -338,24 +339,7 @@ class YouTube {
      */
     suspend fun searchContinuation(continuation: String): Result<SearchResult> =
         runCatching {
-            val response = ytMusic.search(WEB_REMIX, continuation = continuation).body<SearchResponse>()
-            SearchResult(
-                items =
-                    response.continuationContents
-                        ?.musicShelfContinuation
-                        ?.contents
-                        ?.mapNotNull {
-                            SearchPage.toYTItem(it.musicResponsiveListItemRenderer)
-                        }!!,
-                listPodcast =
-                    response.continuationContents.musicShelfContinuation.contents
-                        .mapNotNull {
-                            SearchPage.toPodcast(it.musicResponsiveListItemRenderer)
-                        }.orEmpty(),
-                continuation =
-                    response.continuationContents.musicShelfContinuation.continuations
-                        ?.getContinuation(),
-            )
+            ytMusic.search(WEB_REMIX, continuation = continuation).body<SearchResponse>().toSearchContinuation()
         }
 
     /**

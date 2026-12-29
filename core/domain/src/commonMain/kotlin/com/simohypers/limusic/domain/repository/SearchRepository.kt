@@ -2,6 +2,7 @@ package com.simohypers.limusic.domain.repository
 
 import com.simohypers.limusic.domain.data.entities.SearchHistory
 import com.simohypers.limusic.domain.data.model.searchResult.SearchAllResult
+import com.simohypers.limusic.domain.data.model.searchResult.SearchResultPage
 import com.simohypers.limusic.domain.data.model.searchResult.SearchSuggestions
 import com.simohypers.limusic.domain.data.model.searchResult.albums.AlbumsResult
 import com.simohypers.limusic.domain.data.model.searchResult.artists.ArtistsResult
@@ -22,18 +23,36 @@ interface SearchRepository {
 
     fun getSearchDataAll(query: String): Flow<Resource<SearchAllResult>>
 
-    fun getSearchDataSong(query: String): Flow<Resource<ArrayList<SongsResult>>>
+    /** A filtered search, a page at a time: the first, or the one [SearchResultPage.continuation] named. */
+    fun getSearchDataSong(
+        query: String,
+        continuation: String? = null,
+    ): Flow<Resource<SearchResultPage<SongsResult>>>
 
-    fun getSearchDataVideo(query: String): Flow<Resource<ArrayList<VideosResult>>>
+    fun getSearchDataVideo(
+        query: String,
+        continuation: String? = null,
+    ): Flow<Resource<SearchResultPage<VideosResult>>>
 
-    fun getSearchDataPodcast(query: String): Flow<Resource<ArrayList<PlaylistsResult>>>
+    fun getSearchDataPodcast(
+        query: String,
+        continuation: String? = null,
+    ): Flow<Resource<SearchResultPage<PlaylistsResult>>>
 
+    fun getSearchDataArtist(
+        query: String,
+        continuation: String? = null,
+    ): Flow<Resource<SearchResultPage<ArtistsResult>>>
 
-    fun getSearchDataArtist(query: String): Flow<Resource<ArrayList<ArtistsResult>>>
+    fun getSearchDataAlbum(
+        query: String,
+        continuation: String? = null,
+    ): Flow<Resource<SearchResultPage<AlbumsResult>>>
 
-    fun getSearchDataAlbum(query: String): Flow<Resource<ArrayList<AlbumsResult>>>
-
-    fun getSearchDataPlaylist(query: String): Flow<Resource<ArrayList<PlaylistsResult>>>
+    fun getSearchDataPlaylist(
+        query: String,
+        continuation: String? = null,
+    ): Flow<Resource<SearchResultPage<PlaylistsResult>>>
 
     fun getSuggestQuery(query: String): Flow<Resource<SearchSuggestions>>
 }
