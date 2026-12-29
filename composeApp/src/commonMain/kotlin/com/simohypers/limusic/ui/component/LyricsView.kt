@@ -62,6 +62,7 @@ import com.simohypers.limusic.ui.screen.player.content.NowPlayingContentState
 import com.simohypers.limusic.ui.screen.player.content.stripRichSyncTimestamps
 import com.simohypers.limusic.ui.theme.typo
 import com.simohypers.limusic.viewModel.NowPlayingScreenData
+import com.simohypers.limusic.viewModel.SharedViewModel
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
@@ -140,6 +141,12 @@ private fun buildSyncedTranslatedWordsByLineIndex(
     thresholdMs: Long = 1000L,
 ): Map<Int, String> {
     if (originalLines.isEmpty() || translatedLines.isEmpty()) return emptyMap()
+
+    // One translated line per original line, in order (what the translation overlay makes, with the
+    // lines' own timings): line `i` is line `i`'s, even where two lines share a start time.
+    if (translatedLines.size == originalLines.size) {
+        return translatedLines.mapIndexed { index, line -> index to line.words }.toMap()
+    }
 
     // Sort translated entries by start time. We keep the original list order as a
     // tie-breaker via stable sort: the FIRST translated line in the SORTED list wins
@@ -223,7 +230,10 @@ fun LyricsView(
     playing: Boolean = true,
     dataStoreManager: DataStoreManager = koinInject(),
     romanizer: LyricsRomanizerRepository = koinInject(),
+    sharedViewModel: SharedViewModel = koinInject(),
 ) {
+    // Lyrics are translated only while a view collects this; the lines arrive in [lyricsData].
+    sharedViewModel.lyricsTranslation.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
     val current by timeLine.collectAsStateWithLifecycle()
 
@@ -338,12 +348,15 @@ fun LyricsView(
             items(displayLines.size) { index ->
                 val line = displayLines[index]
                 val words = line.words
+                // A line with nothing to translate draws no row.
                 val translatedWords =
-                    if (synced) {
-                        syncedTranslatedWordsByLineIndex[index]
-                    } else {
-                        lyricsData.translatedLyrics?.first?.lines?.getOrNull(index)?.words
-                    }
+                    (
+                        if (synced) {
+                            syncedTranslatedWordsByLineIndex[index]
+                        } else {
+                            lyricsData.translatedLyrics?.first?.lines?.getOrNull(index)?.words
+                        }
+                    )?.takeIf { it.isNotBlank() }
                 // Romanization is its own row under the original, so the reader follows the original
                 // script and still knows how to say it. Stripped of word stamps first, or the
                 // timestamps themselves would be transliterated.

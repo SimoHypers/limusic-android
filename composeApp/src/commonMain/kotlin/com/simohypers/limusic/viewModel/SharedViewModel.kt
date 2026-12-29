@@ -34,6 +34,9 @@ import com.simohypers.limusic.domain.data.model.browse.album.Track
 import com.simohypers.limusic.domain.data.model.canvas.CanvasResult
 import com.simohypers.limusic.domain.data.model.intent.GenericIntent
 import com.simohypers.limusic.domain.data.model.metadata.Lyrics
+import com.simohypers.limusic.domain.data.model.lyrics.TranslationError
+import com.simohypers.limusic.domain.data.model.lyrics.TranslationException
+import com.simohypers.limusic.domain.data.model.lyrics.TranslationSettings
 import com.simohypers.limusic.domain.data.model.streams.TimeLine
 import com.simohypers.limusic.domain.data.player.GenericCastState
 import com.simohypers.limusic.domain.data.player.LiveStreamRegistry
@@ -55,6 +58,7 @@ import com.simohypers.limusic.domain.repository.AlbumRepository
 import com.simohypers.limusic.domain.repository.CacheRepository
 import com.simohypers.limusic.domain.repository.LocalPlaylistRepository
 import com.simohypers.limusic.domain.repository.LyricsCanvasRepository
+import com.simohypers.limusic.domain.repository.LyricsTranslationRepository
 import com.simohypers.limusic.domain.repository.PlaylistRepository
 import com.simohypers.limusic.domain.repository.SongRepository
 import com.simohypers.limusic.domain.repository.StreamRepository
@@ -86,6 +90,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transformLatest
+import com.simohypers.limusic.ui.screen.player.content.stripRichSyncTimestamps
 import com.simohypers.limusic.ui.theme.Appearance
 import com.simohypers.limusic.ui.theme.parseThemeColorHex
 import kotlinx.coroutines.launch
@@ -743,11 +749,14 @@ class SharedViewModel(
             return
         }
         val lyrics = entity.toLyrics()
+        val shown = lyrics.copy(lines = lyrics.lines?.map { l -> l.copy(words = decodeHtmlEntities(l.words)) })
         _nowPlayingScreenData.update {
             it.copy(
                 lyricsData =
                     NowPlayingScreenData.LyricsData(
-                        lyrics = lyrics.copy(lines = lyrics.lines?.map { l -> l.copy(words = decodeHtmlEntities(l.words)) }),
+                        lyrics = shown,
+                        // The same lyrics again (a refresh behind a cached one) keep their translation.
+                        translatedLyrics = it.lyricsData?.takeIf { old -> old.lyrics == shown }?.translatedLyrics,
                         lyricsProvider = LyricsSource.fromId(entity.provider),
                         offsetMs = entity.offsetMs,
                         pinned = entity.pinned,
@@ -756,6 +765,77 @@ class SharedViewModel(
                         revision = entity.revision,
                     ),
             )
+        }
+    }
+
+    // Lyric translation: an overlay on the lyrics on screen, put into `LyricsData.translatedLyrics`,
+    // which the lyrics view draws inside each line, so a translation takes its line's timing and
+    // highlight. The lyrics, their timings and their cache are never written to.
+
+    private val translation: LyricsTranslationRepository by inject()
+
+    /** Bumped by Retry. */
+    private val translateTries = MutableStateFlow(0)
+    private var translateTriesSeen = 0
+
+    /** Translates only while a lyrics view collects this, so a song nobody reads is never sent. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val lyricsTranslation: StateFlow<LyricsTranslationState> =
+        combine(translation.settings, _nowPlayingScreenData.map { it.lyricsData?.lyrics }.distinctUntilChanged(), translateTries, ::Triple)
+            .distinctUntilChanged()
+            .transformLatest { (settings, lyrics, tries) ->
+                val again = tries != translateTriesSeen
+                translateTriesSeen = tries
+                val videoId = _nowPlayingState.value?.songEntity?.videoId
+                val lines = lyrics?.lines.orEmpty().map { if (lyrics?.syncType == "RICH_SYNCED") it.words.stripRichSyncTimestamps() else it.words }
+                val worthIt = videoId != null && translation.worthTranslating(lines, settings.target)
+                if (!worthIt || settings.on != true) {
+                    setTranslated(lyrics, null)
+                    emit(if (worthIt) LyricsTranslationState.Off(settings) else LyricsTranslationState.None)
+                    return@transformLatest
+                }
+                try {
+                    val translated =
+                        translation.translate(videoId, lines, again) {
+                            setTranslated(lyrics, null)
+                            emit(LyricsTranslationState.Working)
+                            // A song skipped past is never sent.
+                            if (!again) delay(800)
+                        }
+                    setTranslated(lyrics, translated)
+                    emit(LyricsTranslationState.Done)
+                } catch (e: TranslationException) {
+                    emit(LyricsTranslationState.Failed(e.error))
+                }
+            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), LyricsTranslationState.None)
+
+    fun setLyricsTranslated(on: Boolean) {
+        viewModelScope.launch { translation.setOn(on) }
+    }
+
+    fun retryTranslation() = translateTries.update { it + 1 }
+
+    /** Puts [translated] under [lyrics]' lines, if those are still the lyrics on screen. */
+    private fun setTranslated(
+        lyrics: Lyrics?,
+        translated: List<String?>?,
+    ) {
+        _nowPlayingScreenData.update { data ->
+            val shown = data.lyricsData ?: return@update data
+            if (lyrics == null || shown.lyrics != lyrics) return@update data
+            val source = shown.lyricsProvider
+            val value =
+                if (translated == null || source == null || translated.none { !it.isNullOrBlank() }) {
+                    null
+                } else {
+                    // The lyrics' own lines with the translation as their text: the same timings.
+                    val overlay =
+                        lyrics.lines.orEmpty().mapIndexed { i, line ->
+                            line.copy(words = translated.getOrNull(i).orEmpty(), syllables = null, agent = null, background = null)
+                        }
+                    Pair(lyrics.copy(lines = overlay), source)
+                }
+            data.copy(lyricsData = shown.copy(translatedLyrics = value))
         }
     }
 
@@ -1481,6 +1561,25 @@ sealed class UIEvent {
     data object ToggleLike : UIEvent()
 }
 
+/** What the lyrics page says about the translation of the lyrics on it. */
+sealed interface LyricsTranslationState {
+    /** No lyrics, or nothing in them to translate. */
+    data object None : LyricsTranslationState
+
+    /** Switched off, or never switched on yet ([TranslationSettings.on] null). */
+    data class Off(
+        val settings: TranslationSettings,
+    ) : LyricsTranslationState
+
+    data object Working : LyricsTranslationState
+
+    data object Done : LyricsTranslationState
+
+    data class Failed(
+        val error: TranslationError,
+    ) : LyricsTranslationState
+}
+
 data class NowPlayingScreenData(
     val playlistName: String,
     val nowPlayingTitle: String,
@@ -1504,8 +1603,7 @@ data class NowPlayingScreenData(
 
     data class LyricsData(
         val lyrics: Lyrics,
-        // ponytail: nothing fills this since AI and SimpMusic translations went; it leaves with the
-        // old player styles that still read it.
+        /** The same lines with their translation as the words, blank where a line has none. */
         val translatedLyrics: Pair<Lyrics, LyricsSource>? = null,
         val lyricsProvider: LyricsSource?,
         /** This song's timing nudge from the source picker, on top of the global offset. */
