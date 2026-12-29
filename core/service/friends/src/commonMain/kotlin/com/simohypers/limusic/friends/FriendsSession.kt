@@ -515,6 +515,7 @@ class FriendsSession(
     private fun follow(answer: Item) {
         scope.launch { if (!runCatching { join(answer) }.getOrDefault(false)) _arrivals.tryEmit(answer) }
     }
+
     // --- The server's answers -------------------------------------------------------------------
 
     private suspend fun ask(

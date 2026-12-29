@@ -121,8 +121,8 @@ class ListenTogetherSession(
 
     private val invited = InvitedNames()
 
-    /** Users let in for their name. Asked again after a dropped socket, they are let in again. */
-    private val byName: MutableSet<String> = Collections.synchronizedSet(mutableSetOf())
+    /** Room and user, for those let in for their name. Asked again after a dropped socket, they are let in again. */
+    private val byName: MutableSet<Pair<String?, String>> = Collections.synchronizedSet(mutableSetOf())
 
     private val _admitted = MutableSharedFlow<String>(extraBufferCapacity = 16)
 
@@ -266,7 +266,7 @@ class ListenTogetherSession(
 
     fun kickUser(userId: String) =
         launch {
-            byName -= userId
+            byName -= _state.value.roomCode to userId
             client.send(MessageTypes.KICK_USER, KickUserPayload(userId = userId))
         }
 
@@ -460,8 +460,9 @@ class ListenTogetherSession(
             MessageTypes.JOIN_REQUEST -> {
                 val p = payload as? JoinRequestPayload ?: return
                 val s = _state.value
-                val known = p.userId in byName || (s.isHost && invited.take(s.roomCode, p.username, clock.elapsedNow().inWholeMilliseconds))
-                if (known) byName += p.userId
+                val user = s.roomCode to p.userId
+                val known = user in byName || (s.isHost && invited.take(s.roomCode, p.username, clock.elapsedNow().inWholeMilliseconds))
+                if (known) byName += user
                 if (joinAnswer(s, p.userId, autoAdmit || known) == JoinAnswer.APPROVE) {
                     // The toast comes with `user_joined`, once they are actually in.
                     launch { client.send(MessageTypes.APPROVE_JOIN, ApproveJoinPayload(userId = p.userId)) }
@@ -489,7 +490,7 @@ class ListenTogetherSession(
                     }
                 }
                 // Nobody tapped anything, so the host would not know otherwise.
-                if (new && (autoAdmit || p.userId in byName) && _state.value.isHost) _admitted.tryEmit(p.username)
+                if (new && (autoAdmit || (_state.value.roomCode to p.userId) in byName) && _state.value.isHost) _admitted.tryEmit(p.username)
             }
 
             MessageTypes.USER_LEFT -> {
