@@ -79,6 +79,8 @@ import limusic.composeapp.generated.resources.friends_qr_hint
 import limusic.composeapp.generated.resources.friends_scan_hint
 import limusic.composeapp.generated.resources.friends_scan_title
 import limusic.composeapp.generated.resources.friends_scan_wrong
+import limusic.composeapp.generated.resources.friends_sign_in_again
+import limusic.composeapp.generated.resources.friends_signed_out_note
 import limusic.composeapp.generated.resources.friends_start
 import limusic.composeapp.generated.resources.friends_works_for
 import limusic.composeapp.generated.resources.ltd_copied
@@ -216,7 +218,13 @@ internal fun ConfirmFriendSheet(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             FaceCircle(owner.face, owner.name, COVER, picture = picture)
             Text(
-                stringResource(if (view.signedIn) Res.string.friends_add_desc else Res.string.friends_add_setup_first),
+                stringResource(
+                    when {
+                        view.signedIn -> Res.string.friends_add_desc
+                        view.canReturn -> Res.string.friends_signed_out_note
+                        else -> Res.string.friends_add_setup_first
+                    },
+                ),
                 style = typo().bodyMedium,
                 color = colors.subtitle,
                 modifier = Modifier.padding(start = 16.dp),
@@ -224,6 +232,9 @@ internal fun ConfirmFriendSheet(
         }
         if (view.signedIn) {
             WideButton(stringResource(Res.string.friends_add), busy = busy) { viewModel.accept(page) }
+        } else if (view.canReturn) {
+            // Their own profile first: a new one would take the place of the way back.
+            WideButton(stringResource(Res.string.friends_sign_in_again), busy = busy) { viewModel.signInAgain() }
         } else {
             WideButton(stringResource(Res.string.friends_start)) {
                 onDismiss()

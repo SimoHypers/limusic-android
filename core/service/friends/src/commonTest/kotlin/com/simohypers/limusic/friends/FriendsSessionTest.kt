@@ -11,8 +11,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.net.ServerSocket
+import java.net.Socket
 import java.nio.file.Files
+import java.security.MessageDigest
+import java.util.Base64
 import java.util.Collections
+import kotlin.concurrent.thread
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -54,6 +58,53 @@ private class FakeRooms(
     override fun expect(names: List<String>) {
         expected += names
     }
+}
+
+/**
+ * A friends server of a few lines. A socket gets [says] after its hello and stays open; everything else
+ * is [answered] as status and body, asked with the method, the path and the body.
+ */
+private class FakeServer(
+    private val says: () -> List<String> = { emptyList() },
+    private val answered: (String) -> Pair<Int, String>,
+) : AutoCloseable {
+    private val server = ServerSocket(0)
+    val url = "http://127.0.0.1:${server.localPort}"
+    val asked: MutableList<String> = Collections.synchronizedList(mutableListOf())
+
+    init {
+        thread(isDaemon = true) {
+            while (true) {
+                val c = runCatching { server.accept() }.getOrNull() ?: break
+                thread(isDaemon = true) { runCatching { c.use(::serve) } }
+            }
+        }
+    }
+
+    private fun serve(c: Socket) {
+        val from = c.getInputStream()
+        val head = StringBuilder()
+        while (!head.endsWith("\r\n\r\n")) head.append(from.read().also { if (it < 0) return }.toChar())
+        val lines = head.lines()
+
+        fun header(name: String) = lines.find { it.startsWith("$name:", ignoreCase = true) }?.substringAfter(':')?.trim()
+        val (method, path) = lines[0].split(' ')
+        val to = c.getOutputStream()
+        if (path == "/ws") {
+            val proof = MessageDigest.getInstance("SHA-1").digest((header("sec-websocket-key") + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").toByteArray())
+            to.write("HTTP/1.1 101 Switching Protocols\r\nupgrade: websocket\r\nconnection: upgrade\r\nsec-websocket-accept: ${Base64.getEncoder().encodeToString(proof)}\r\n\r\n".toByteArray())
+            from.read()
+            for (text in says().map { it.toByteArray() }) to.write(byteArrayOf(-127, 126, (text.size shr 8).toByte(), text.size.toByte()) + text)
+            while (from.read() >= 0) Unit
+            return
+        }
+        val body = String(from.readNBytes(header("content-length")?.toInt() ?: 0))
+        asked += "$method $path $body".trim()
+        val (status, answer) = answered("$method $path $body".trim())
+        to.write("HTTP/1.1 $status x\r\ncontent-length: ${answer.toByteArray().size}\r\nconnection: close\r\n\r\n$answer".toByteArray())
+    }
+
+    override fun close() = server.close()
 }
 
 class FriendsSessionTest {
@@ -210,6 +261,56 @@ class FriendsSessionTest {
                 heldToo.use { it.getOutputStream().write(no.toByteArray()) }
                 assertTrue(hidden.await().isFailure)
                 assertEquals(Me(), s.view.value.me)
+            }
+        }
+
+    /** The server ends a sign-in, by mistake or from another device: the way back stays, until the user leaves. */
+    @Test
+    fun signedOutKeepsTheWayBack() =
+        runBlocking {
+            val bye = """{"type":"bye","reason":"signed_out","retry_after_s":0}"""
+            var found = false
+            val server =
+                FakeServer({ listOf(bye) }) {
+                    if (found) 200 to """{"key":"new","me":{"id":"s","name":"Sam"}}""" else 404 to """{"error":"gone"}"""
+                }
+            server.use {
+                val store = Memory("""{"key":"old","recovery":"K7QM"}""")
+                val s = session(store, server = server.url)
+                s.setForeground(true)
+                until("signed out") { s.view.value.signedOut }
+                assertTrue(s.view.value.canReturn && !s.view.value.signedIn)
+                assertEquals("""{"recovery":"K7QM"}""", store.account)
+                assertTrue(isSignedOut(store.account!!))
+
+                // The same after a start of the app, and a no from the server takes nothing away.
+                val again = session(store, server = server.url)
+                until("still knows the way back") { again.view.value.canReturn }
+                assertEquals("gone", assertFailsWith<FriendsError> { again.signInAgain() }.code)
+                assertTrue(again.view.value.canReturn)
+                found = true
+                again.signInAgain()
+                assertEquals("Sam", again.view.value.me.name)
+                assertEquals("""{"key":"new","recovery":"K7QM"}""", store.account)
+                assertTrue("K7QM" in server.asked.last())
+
+                // Signing out is the user's own word, also when the server was quicker.
+                s.signOut()
+                assertEquals("" to FriendsView(), store.account to s.view.value)
+            }
+        }
+
+    /** Without a code there is no way back to offer. */
+    @Test
+    fun signedOutWithoutACode() =
+        runBlocking {
+            FakeServer({ listOf("""{"type":"bye","reason":"signed_out"}""") }) { 500 to "" }.use { server ->
+                val store = Memory("""{"key":"old"}""")
+                val s = session(store, server = server.url)
+                s.setForeground(true)
+                until("signed out") { s.view.value.signedOut }
+                assertFalse(s.view.value.canReturn)
+                assertEquals("", store.account)
             }
         }
 

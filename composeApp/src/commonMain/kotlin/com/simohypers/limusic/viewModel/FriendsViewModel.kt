@@ -200,6 +200,13 @@ class FriendsViewModel(
         page.then?.let { accept(it) }
     }
 
+    /** Back into the profile the server signed this phone out of. */
+    fun signInAgain() =
+        once {
+            session.signInAgain()
+            _link.value = null
+        }
+
     fun save(
         name: String,
         face: Face,

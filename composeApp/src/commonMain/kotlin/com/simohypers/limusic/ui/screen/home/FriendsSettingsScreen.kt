@@ -48,7 +48,7 @@ import com.simohypers.limusic.friends.FriendsView
 import com.simohypers.limusic.ui.component.friends.AskSheet
 import com.simohypers.limusic.ui.component.friends.OwnFace
 import com.simohypers.limusic.ui.component.friends.PRIVACY_PAGE
-import com.simohypers.limusic.ui.component.friends.WideButton
+import com.simohypers.limusic.ui.component.friends.WaysIn
 import com.simohypers.limusic.ui.icon.Block
 import com.simohypers.limusic.ui.icon.Computer
 import com.simohypers.limusic.ui.icon.ContentCopy
@@ -94,7 +94,7 @@ import limusic.composeapp.generated.resources.friends_sign_out
 import limusic.composeapp.generated.resources.friends_sign_out_desc
 import limusic.composeapp.generated.resources.friends_sign_out_hint
 import limusic.composeapp.generated.resources.friends_sign_out_title
-import limusic.composeapp.generated.resources.friends_start
+import limusic.composeapp.generated.resources.friends_signed_out_note
 import limusic.composeapp.generated.resources.friends_unblock
 import limusic.composeapp.generated.resources.show
 import limusic.composeapp.generated.resources.sign_out
@@ -124,24 +124,44 @@ fun FriendsSettingsScreen(
     ) {
         SettingTopBar(title = stringResource(Res.string.friends), onBack = { navController.navigateUp() }, windowInsets = WindowInsets(0))
         Column(Modifier.padding(horizontal = 16.dp)) {
-            if (view.signedIn) Profile(view, viewModel) else NoProfile(viewModel)
+            if (view.signedIn) Profile(view, viewModel) else NoProfile(view, viewModel)
             Spacer(Modifier.height(innerPadding.calculateBottomPadding() + 24.dp))
         }
     }
 }
 
 @Composable
-private fun NoProfile(viewModel: FriendsViewModel) {
+private fun NoProfile(
+    view: FriendsView,
+    viewModel: FriendsViewModel,
+) {
     SettingCard {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(Res.string.friends_intro_text), style = typo().bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            WideButton(stringResource(Res.string.friends_start)) { viewModel.open(FriendsPage.Setup()) }
-            FilledTonalButton({ viewModel.open(FriendsPage.Restore()) }, Modifier.fillMaxWidth().heightIn(min = 44.dp)) {
-                Text(stringResource(Res.string.friends_have_profile), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
+            val text = if (view.signedOut) Res.string.friends_signed_out_note else Res.string.friends_intro_text
+            Text(stringResource(text), style = typo().bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            WaysIn(view, viewModel)
         }
     }
     Privacy()
+    if (view.canReturn) {
+        Spacer(Modifier.height(20.dp))
+        SignOut(viewModel)
+    }
+}
+
+@Composable
+private fun SignOut(viewModel: FriendsViewModel) {
+    var leaving by remember { mutableStateOf(false) }
+    Way(stringResource(Res.string.friends_sign_out), stringResource(Res.string.friends_sign_out_hint), MaterialTheme.colorScheme.onSurface) { leaving = true }
+    if (leaving) {
+        AskSheet(
+            stringResource(Res.string.friends_sign_out_title),
+            stringResource(Res.string.friends_sign_out_desc),
+            stringResource(Res.string.sign_out),
+            onDismiss = { leaving = false },
+            onConfirm = viewModel::signOut,
+        )
+    }
 }
 
 @Composable
@@ -150,7 +170,6 @@ private fun Profile(
     viewModel: FriendsViewModel,
 ) {
     val account by viewModel.account.collectAsStateWithLifecycle()
-    var leaving by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { viewModel.loadAccount() }
 
@@ -191,18 +210,9 @@ private fun Profile(
     Privacy()
 
     Spacer(Modifier.height(20.dp))
-    Way(stringResource(Res.string.friends_sign_out), stringResource(Res.string.friends_sign_out_hint), MaterialTheme.colorScheme.onSurface) { leaving = true }
+    SignOut(viewModel)
     Way(stringResource(Res.string.friends_delete_profile), stringResource(Res.string.friends_delete_hint), MaterialTheme.colorScheme.error) { deleting = true }
 
-    if (leaving) {
-        AskSheet(
-            stringResource(Res.string.friends_sign_out_title),
-            stringResource(Res.string.friends_sign_out_desc),
-            stringResource(Res.string.sign_out),
-            onDismiss = { leaving = false },
-            onConfirm = viewModel::signOut,
-        )
-    }
     if (deleting) {
         AskSheet(
             stringResource(Res.string.friends_delete_title),

@@ -4,6 +4,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.simohypers.limusic.friends.FriendsSession
+import com.simohypers.limusic.friends.isSignedOut
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -24,7 +25,7 @@ internal suspend fun keepFriendsKey(
     try {
         PreferenceDataStoreFactory
             .create(scope = CoroutineScope(Dispatchers.IO + job)) { file }
-            .edit { if (it[key].isNullOrBlank()) it[key] = here }
+            .edit { if (it[key].isNullOrBlank() || isSignedOut(it[key].orEmpty())) it[key] = here }
     } finally {
         job.cancelAndJoin()
     }

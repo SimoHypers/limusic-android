@@ -1462,6 +1462,7 @@
     <string name="friends_start">Set up Friends</string>
     <string name="friends_have_profile">I have a profile already</string>
     <string name="friends_signed_out_note">This device was signed out of your Friends profile.</string>
+    <string name="friends_sign_in_again">Sign in again</string>
     <string name="friends_nickname">Nickname</string>
     <string name="friends_name_placeholder">Pick a nickname</string>
     <string name="friends_picture">Picture</string>

@@ -24,7 +24,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
@@ -99,6 +98,7 @@ import limusic.composeapp.generated.resources.friends_online
 import limusic.composeapp.generated.resources.friends_send_playing
 import limusic.composeapp.generated.resources.friends_sent
 import limusic.composeapp.generated.resources.friends_sent_you
+import limusic.composeapp.generated.resources.friends_sign_in_again
 import limusic.composeapp.generated.resources.friends_signed_out_note
 import limusic.composeapp.generated.resources.friends_start
 import limusic.composeapp.generated.resources.friends_update_note
@@ -149,7 +149,7 @@ internal fun EveryoneSheet(
             // Full height for a list, under the status bar and the 20 dp of the handle.
             BoxWithConstraints {
                 when {
-                    !view.signedIn -> Intro(view.signedOut, viewModel, Modifier.padding(bottom = bottom))
+                    !view.signedIn -> Intro(view, viewModel, Modifier.padding(bottom = bottom))
                     view.friends.isEmpty() -> Column(Modifier.padding(bottom = bottom)) { NobodyYet(view, viewModel) }
                     else ->
                         Column(Modifier.height(maxHeight - statusBar - 20.dp)) {
@@ -409,7 +409,7 @@ private fun NobodyYet(
 /** Before there is a profile: three faces as they will stand there, what this is, and the two ways in. */
 @Composable
 private fun Intro(
-    signedOut: Boolean,
+    view: FriendsView,
     viewModel: FriendsViewModel,
     modifier: Modifier,
 ) {
@@ -423,15 +423,9 @@ private fun Intro(
         }
         Words(
             stringResource(Res.string.friends_intro_title),
-            stringResource(if (signedOut) Res.string.friends_signed_out_note else Res.string.friends_intro_text),
+            stringResource(if (view.signedOut) Res.string.friends_signed_out_note else Res.string.friends_intro_text),
         )
-        WideButton(stringResource(Res.string.friends_start)) { viewModel.open(FriendsPage.Setup()) }
-        // As wide as the first: most people come from the desktop app and have one.
-        FilledTonalButton(
-            { viewModel.open(FriendsPage.Restore()) },
-            Modifier.fillMaxWidth().padding(top = 4.dp).heightIn(min = 44.dp),
-            contentPadding = ButtonDefaults.ContentPadding,
-        ) { Text(stringResource(Res.string.friends_have_profile), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        WaysIn(view, viewModel, Modifier.padding(top = 4.dp))
         Text(
             stringResource(Res.string.friends_intro_private),
             style = typo().bodySmall,
@@ -439,4 +433,25 @@ private fun Intro(
             modifier = Modifier.padding(top = 8.dp),
         )
     }
+}
+
+/** Set up, or the way back into a profile there is. [second] is for the button below the first. */
+@Composable
+internal fun WaysIn(
+    view: FriendsView,
+    viewModel: FriendsViewModel,
+    second: Modifier = Modifier,
+) {
+    val busy by viewModel.busy.collectAsStateWithLifecycle()
+    val setup = { viewModel.open(FriendsPage.Setup()) }
+    if (view.canReturn) {
+        WideButton(stringResource(Res.string.friends_sign_in_again), busy = busy) { viewModel.signInAgain() }
+    } else {
+        WideButton(stringResource(Res.string.friends_start), onClick = setup)
+    }
+    // As wide as the first: most people come from the desktop app and have one. Set up leads there too.
+    FilledTonalButton(
+        if (view.canReturn) setup else ({ viewModel.open(FriendsPage.Restore()) }),
+        second.fillMaxWidth().heightIn(min = 44.dp),
+    ) { Text(stringResource(if (view.canReturn) Res.string.friends_start else Res.string.friends_have_profile), maxLines = 1, overflow = TextOverflow.Ellipsis) }
 }

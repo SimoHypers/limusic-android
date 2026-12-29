@@ -53,5 +53,8 @@ class RestoredSettingsTest {
         assertEquals("theirs", restored(backup = "theirs", here = "ours"))
         assertEquals("theirs", restored(backup = "theirs", here = null))
         assertEquals(null, restored(backup = null, here = ""))
+        // A backup made while signed out only knows a way back.
+        assertEquals("ours", restored(backup = """{"recovery":"CODE"}""", here = "ours"))
+        assertEquals("""{"key":"k"}""", restored(backup = """{"key":"k"}""", here = "ours"))
     }
 }

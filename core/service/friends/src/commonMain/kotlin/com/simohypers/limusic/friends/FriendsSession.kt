@@ -78,10 +78,17 @@ class FriendsError(
 /** Who this phone is signed in as. A credential: never logged, never shown but on request. */
 @Serializable
 private class Account(
-    val key: String,
+    /** None once the server ended the sign-in. What is left is the way back. */
+    val key: String? = null,
     /** A device signed in with another's code has none until it asks for a new one. */
     val recovery: String? = null,
 )
+
+private inline fun <reified T> read(raw: String?): T? =
+    raw?.takeIf { it.isNotBlank() }?.let { runCatching { wire.decodeFromString<T>(it) }.getOrNull() }
+
+/** Whether a stored account is only the way back into a profile, and signs in to nothing. */
+fun isSignedOut(account: String) = read<Account>(account)?.let { it.key == null } == true
 
 /** Where the account is kept: a blank one is none. */
 interface AccountStore {
@@ -212,6 +219,13 @@ class FriendsSession(
 
     private suspend fun load() {
         val stored = read<Account>(store.read()) ?: return
+        if (stored.key == null) {
+            return change {
+                if (account.value != null) return@change it
+                account.value = stored
+                signedOut(stored)
+            }
+        }
         val cache = read<Cache>(runCatching { File(dir, CACHE).readText() }.getOrNull())?.takeIf { it.owner == stored.key.hashCode() }
         change {
             // Somebody was quicker and signed in.
@@ -228,8 +242,8 @@ class FriendsSession(
         }
     }
 
-    private inline fun <reified T> read(raw: String?): T? =
-        raw?.takeIf { it.isNotBlank() }?.let { runCatching { wire.decodeFromString<T>(it) }.getOrNull() }
+    /** What is shown when the server ended the sign-in, with the way back if this phone knows it. */
+    private fun signedOut(left: Account?) = FriendsView(signedOut = true, canReturn = left?.recovery != null)
 
     /**
      * Change what is shown. [keep] writes it down for the next start too. With [of], the key of the
@@ -256,7 +270,7 @@ class FriendsSession(
         val cache =
             synchronized(lock) {
                 val v = _view.value
-                account.value?.let { Cache(it.key.hashCode(), v.me, v.friends.map(Friend::atRest), v.items, seen) }
+                account.value?.key?.let { Cache(it.hashCode(), v.me, v.friends.map(Friend::atRest), v.items, seen) }
             }
         runCatching {
             if (cache == null) {
@@ -607,6 +621,9 @@ class FriendsSession(
     /** Back into a profile with its recovery code. */
     suspend fun recover(code: String) = signIn(get(HttpMethod.Post, "/v1/recover", json(Code(code, DEVICE))), recovery = cleanCode(code))
 
+    /** Back in after the server ended the sign-in ([FriendsView.canReturn]). */
+    suspend fun signInAgain() = recover(recovery() ?: throw FriendsError("gone"))
+
     /** Into the profile of another device, with the code it shows. */
     suspend fun claim(code: String) = signIn(get(HttpMethod.Post, "/v1/devices/claim", json(Code(code, DEVICE))))
 
@@ -700,7 +717,8 @@ class FriendsSession(
     /** Signs this device out. The profile stays, for the others and for the recovery code. */
     suspend fun signOut() {
         val key = account.value?.key
-        devices().find { it.here }?.let { endDevice(it.id) }
+        // Signed out already: only the way back is left to let go of.
+        if (key != null) devices().find { it.here }?.let { endDevice(it.id) }
         forget(key, signedOut = false)
     }
 
@@ -711,15 +729,19 @@ class FriendsSession(
         forget(key, signedOut = false)
     }
 
-    /** Lets go of the profile [key] signs in to, unless another one is here already. */
+    /**
+     * Lets go of the profile [key] signs in to, unless another one is here already. The recovery code
+     * goes only when the user leaves: a sign-in that ended elsewhere, or by mistake, is not their word.
+     */
     private suspend fun forget(
         key: String?,
         signedOut: Boolean,
     ) = withContext(NonCancellable) {
         signing.withLock {
-            if (key == null || account.value?.key != key) return@withLock
-            store.write("")
-            become(null, FriendsView(signedOut = signedOut))
+            if (account.value == null || account.value?.key != key) return@withLock
+            val left = account.value?.recovery?.takeIf { signedOut }?.let { Account(recovery = it) }
+            store.write(left?.let { json(it) }.orEmpty())
+            become(left, if (signedOut) signedOut(left) else FriendsView())
         }
     }
 
