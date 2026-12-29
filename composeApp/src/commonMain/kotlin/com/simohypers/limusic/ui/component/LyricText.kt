@@ -12,6 +12,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
+import com.simohypers.limusic.extension.LyricSide
 import java.text.Bidi
 
 @Composable
@@ -35,8 +36,8 @@ internal fun LyricText(
     minLines: Int = 1,
     overflow: TextOverflow = TextOverflow.Clip,
     softWrap: Boolean = true,
-    // A duet's other singer: the text sits on the far side of its reading direction.
-    far: Boolean = false,
+    // The far side is across from where the text's reading direction starts.
+    side: LyricSide = LyricSide.NEAR,
 ) {
     val alignmentDirection = rememberLyricLayoutDirection(alignmentText)
     val readingDirection = rememberLyricLayoutDirection(text)
@@ -46,7 +47,12 @@ internal fun LyricText(
             text = text,
             style = style.copy(textDirection = TextDirection.ContentOrLtr),
             modifier = modifier,
-            textAlign = if ((alignmentDirection == LayoutDirection.Rtl) != far) TextAlign.Right else TextAlign.Left,
+            textAlign =
+                when {
+                    side == LyricSide.MIDDLE -> TextAlign.Center
+                    (alignmentDirection == LayoutDirection.Rtl) != (side == LyricSide.FAR) -> TextAlign.Right
+                    else -> TextAlign.Left
+                },
             color = color,
             maxLines = maxLines,
             minLines = minLines,
