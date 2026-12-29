@@ -17,7 +17,8 @@ const val LOUDNESS_TARGET_LUFS = -14f
 
 /**
  * What YouTube's `loudnessDb` is relative to. Undocumented: measured with ffmpeg's `ebur128` on the
- * decoded audio of 20 tracks, every one at `loudnessDb - 7` LUFS within 0.07 dB.
+ * decoded audio of 20 tracks, every one at `loudnessDb - 7` LUFS within 0.07 dB. That is WEB_REMIX's;
+ * what another client answers is brought to it before it is stored (`AudioConfig.musicLoudnessDb`).
  */
 const val YOUTUBE_LOUDNESS_REFERENCE_LUFS = -7f
 
