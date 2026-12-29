@@ -10,8 +10,11 @@ import com.simohypers.limusic.domain.repository.CommonRepository
 import com.simohypers.limusic.logger.Logger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 import limusic.composeapp.generated.resources.Res
@@ -50,12 +53,17 @@ class YouTubeAccounts(
     private val dataStoreManager: DataStoreManager,
     private val accountRepository: AccountRepository,
     private val commonRepository: CommonRepository,
+    private val freshJar: suspend (current: String) -> String? = ::freshYouTubeJar,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     // One change at a time: a switch racing a sign-out would leave the transport on one account
     // and the rows on another.
     private val turn = Mutex()
+
+    // For [heal]. Above the init block, which starts using them.
+    private val healing = Mutex()
+    private var lastHeal: TimeMark? = null
 
     private val _saved = MutableStateFlow<List<GoogleAccountEntity>>(emptyList())
 
@@ -70,7 +78,8 @@ class YouTubeAccounts(
 
     init {
         scope.launch { turn.withLock { tidy() } }
-        scope.launch { heal() }
+        scope.launch { accountRepository.authRejected.collect { heal() } }
+        accountRepository.renewSessionWith(::renewed)
     }
 
     /**
@@ -78,24 +87,42 @@ class YouTubeAccounts(
      * and Google rotates its short-lived tokens out from under it, until every signed-in request is
      * turned down. The sign-in WebView's own jar is live, so loading music.youtube.com in it hands
      * out fresh cookies, which replace the saved ones when they are still the same account.
-     * One at a time (collect runs them in turn) and at most once per five minutes: a dead cookie
-     * throws a burst of 401s, all one thing to fix.
+     * One at a time and at most once per five minutes: a dead cookie throws a burst of 401s, all one
+     * thing to fix.
      */
-    private suspend fun heal() {
-        var last: TimeMark? = null
-        accountRepository.authRejected.collect {
-            if (last?.let { it.elapsedNow() < 5.minutes } == true) return@collect
+    private suspend fun heal() =
+        healing.withLock {
+            if (lastHeal?.let { it.elapsedNow() < 5.minutes } == true) return@withLock
             val live = dataStoreManager.cookie.first()
-            if (sapisid(live) == null) return@collect
-            last = TimeSource.Monotonic.markNow()
-            val fresh = freshYouTubeJar(live)
+            if (sapisid(live) == null) return@withLock
+            lastHeal = TimeSource.Monotonic.markNow()
+            val fresh = freshJar(live)
             if (fresh == null) {
                 Logger.d("Auth", "YouTube: the sign-in WebView had nothing fresher")
-                return@collect
+                return@withLock
             }
             replaceCookie(fresh)
             Logger.i("Auth", "YouTube: re-minted the session from the sign-in WebView")
         }
+
+    /**
+     * Whether the sign-in a playlist edit was [refused] with has been renewed, waiting for it if need
+     * be. False when there was nothing newer, when [heal] ran too recently to run again, or when
+     * another account or channel took over meanwhile: the edit was not meant for that one.
+     */
+    private suspend fun renewed(refused: String): Boolean {
+        suspend fun channel() = dataStoreManager.pageId.first() to dataStoreManager.authUser.first()
+        val asked = channel()
+        // In this scope, so leaving the screen that sent the edit doesn't stop a renewal halfway. The
+        // same refusal also reached the collector above: whichever is second finds the work done.
+        if (dataStoreManager.cookie.first() == refused) scope.async { runCatching { heal() } }.await()
+        val live = dataStoreManager.cookie.first()
+        if (live == refused || sapisid(live) != sapisid(refused) || channel() != asked) return false
+        // Requests take their cookie from the store a moment after it is written.
+        return withTimeoutOrNull(5.seconds) {
+            while (accountRepository.getYouTubeCookie() != live) delay(50)
+            true
+        } == true
     }
 
     sealed interface SignIn {

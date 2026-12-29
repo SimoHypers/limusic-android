@@ -242,6 +242,15 @@ class YouTube {
     /** A request sent with the cookie came back 401/403. */
     val authRejected: SharedFlow<Unit> get() = ytMusic.authRejected
 
+    /** Set by the app: has the sign-in renewed that was refused with this cookie. True once requests carry the new one. */
+    var renewSession: (suspend (refused: String) -> Boolean)? = null
+
+    /** A change to a playlist's songs, sent again if a stale sign-in was why it was refused ([sendRenewing]). */
+    private suspend fun <T> editSongs(send: suspend () -> T): T {
+        val sent = cookie
+        return sendRenewing(renew = { sent != null && renewSession?.invoke(sent) == true }, send)
+    }
+
     /**
      * Remove proxy for client
      */
@@ -2112,7 +2121,7 @@ class YouTube {
         videoId: String,
         setVideoId: String,
     ) = runCatching {
-        ytMusic.removeItemYouTubePlaylist(playlistId, videoId, setVideoId).status.value
+        editSongs { ytMusic.removeItemYouTubePlaylist(playlistId, videoId, setVideoId) }.status.value
     }
 
     /** Fails on an HTTP error or YouTube's STATUS_FAILED answer, which comes with a 200. */
@@ -2120,7 +2129,7 @@ class YouTube {
         playlistId: String,
         items: List<Pair<String, String>>,
     ) = runCatching {
-        val response = ytMusic.removeItemsYouTubePlaylist(playlistId, items)
+        val response = editSongs { ytMusic.removeItemsYouTubePlaylist(playlistId, items) }
         check(response.status.value in 200..299) { "HTTP ${response.status.value}" }
         check(!response.bodyAsText().contains("\"STATUS_FAILED\"")) { "YouTube refused the playlist edit" }
     }
@@ -2129,7 +2138,7 @@ class YouTube {
         playlistId: String,
         videoId: String,
     ) = runCatching {
-        ytMusic.addItemYouTubePlaylist(playlistId, videoId).body<AddItemYouTubePlaylistResponse>()
+        editSongs { ytMusic.addItemYouTubePlaylist(playlistId, videoId) }.body<AddItemYouTubePlaylistResponse>()
     }
 
     /**
@@ -2140,7 +2149,7 @@ class YouTube {
         playlistId: String,
         videoIds: List<String>,
     ) = runCatching {
-        val body = ytMusic.addItemsYouTubePlaylist(playlistId, videoIds).bodyAsText()
+        val body = editSongs { ytMusic.addItemsYouTubePlaylist(playlistId, videoIds) }.bodyAsText()
         check(!body.contains("\"STATUS_FAILED\"")) { "YouTube refused the playlist edit" }
         Json { ignoreUnknownKeys = true }
             .decodeFromString<AddItemYouTubePlaylistResponse>(body)
@@ -2153,7 +2162,7 @@ class YouTube {
         playlistId: String,
         moves: List<Pair<String, String?>>,
     ) = runCatching {
-        val body = ytMusic.moveItemsYouTubePlaylist(playlistId, moves).bodyAsText()
+        val body = editSongs { ytMusic.moveItemsYouTubePlaylist(playlistId, moves) }.bodyAsText()
         check(!body.contains("\"STATUS_FAILED\"")) { "YouTube refused the playlist edit" }
     }
 
@@ -2170,7 +2179,7 @@ class YouTube {
         setVideoId: String,
         movedSetVideoIdSuccessor: String? = null,
     ) = runCatching {
-        ytMusic.moveItemYouTubePlaylist(playlistId, setVideoId, movedSetVideoIdSuccessor).status.value
+        editSongs { ytMusic.moveItemYouTubePlaylist(playlistId, setVideoId, movedSetVideoIdSuccessor) }.status.value
     }
 
     suspend fun editPlaylist(
@@ -2380,6 +2389,24 @@ class YouTube {
 
     }
 }
+
+/**
+ * Sends a playlist edit. A 401/403 is either a sign-in gone stale or someone else's playlist, and the
+ * answer doesn't say which. So [renew] gets one go at the sign-in, and only when it did renew it the edit
+ * goes out once more: refused again, it is the playlist.
+ */
+internal suspend fun <T> sendRenewing(
+    renew: suspend () -> Boolean,
+    send: suspend () -> T,
+): T =
+    try {
+        send()
+    } catch (e: ClientRequestException) {
+        val refused = e.response.status == HttpStatusCode.Unauthorized || e.response.status == HttpStatusCode.Forbidden
+        if (!refused || !renew()) throw e
+        Logger.i("Auth", "YouTube: sending the refused playlist edit again")
+        send()
+    }
 
 /**
  * Whether a /player call refused outright: a 4xx (VISIONOS 0.1's "400 Precondition check failed"
