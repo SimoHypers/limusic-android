@@ -140,7 +140,8 @@ class MainActivity : AppCompatActivity() {
         }
         Logger.d("MainActivity", "onCreate: ")
         val data = (intent?.data ?: intent?.getStringExtra(Intent.EXTRA_TEXT)?.toUri())?.toKmpUriOrNull()
-        if (data != null) {
+        // Recreation keeps the launch intent, which was already handled.
+        if (data != null && savedInstanceState == null) {
             viewModel.setIntent(
                 GenericIntent(
                     action = intent.action,
