@@ -62,6 +62,7 @@ import com.simohypers.limusic.ui.screen.player.content.NowPlayingContentState
 import com.simohypers.limusic.ui.screen.player.content.stripRichSyncTimestamps
 import com.simohypers.limusic.ui.theme.typo
 import com.simohypers.limusic.viewModel.NowPlayingScreenData
+import com.simohypers.limusic.viewModel.SharedViewModel
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
@@ -229,7 +230,10 @@ fun LyricsView(
     playing: Boolean = true,
     dataStoreManager: DataStoreManager = koinInject(),
     romanizer: LyricsRomanizerRepository = koinInject(),
+    sharedViewModel: SharedViewModel = koinInject(),
 ) {
+    // Lyrics are translated only while a view collects this; the lines arrive in [lyricsData].
+    sharedViewModel.lyricsTranslation.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
     val current by timeLine.collectAsStateWithLifecycle()
 

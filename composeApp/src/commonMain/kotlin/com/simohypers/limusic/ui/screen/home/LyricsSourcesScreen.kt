@@ -295,7 +295,6 @@ fun LyricsSourcesScreen(
                     }
                 }
             }
-            TranslationSettingsGroup()
             Spacer(Modifier.height(innerPadding.calculateBottomPadding() + 24.dp))
         }
     }

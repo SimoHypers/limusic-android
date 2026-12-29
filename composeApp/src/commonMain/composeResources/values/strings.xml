@@ -1375,16 +1375,25 @@
     <string name="various_artists">Various artists</string>
     <string name="local_song_unplayable">Can't play %1$s. The file is gone, or this phone can't play its format.</string>
     <string name="local_song_stays_here">Music files on this phone only play on this phone.</string>
-    <!-- Lyric translation -->
-    <string name="translation_title">Lyric translation</string>
-    <string name="translation_target">Translate into</string>
-    <string name="translation_google_key">Google Cloud Translation API key (optional)</string>
-    <string name="translation_deepl_key">DeepL API key</string>
-    <string name="translation_openai_url">OpenAI-compatible API base URL (https)</string>
-    <string name="translation_openai_model">Model name</string>
-    <string name="translation_openai_key">OpenAI-compatible API key</string>
-    <string name="translation_key_saved">Key saved. Type to replace it</string>
-    <string name="translation_save">Save</string>
-    <string name="translation_remove">Remove</string>
-    <string name="translation_privacy">Online providers receive the lyric lines you translate. Google works without a key through an unofficial endpoint that may be rate limited or stop working. API keys are kept in the app settings, which settings backups include.</string>
+    <string name="translation">Translation</string>
+    <string name="translate_lyrics">Translate lyrics</string>
+    <string name="translate_lyrics_hint">Shows a translation under each line. The lyrics on screen are sent to %1$s.</string>
+    <string name="translate_into">Translate into</string>
+    <string name="translate_with">Translate with</string>
+    <string name="translate_address">Address</string>
+    <string name="translate_address_hint">Where the service's OpenAI-compatible API is.</string>
+    <string name="translate_address_invalid">It has to start with https://</string>
+    <string name="translate_model">Model</string>
+    <string name="translate_model_hint">The model's name, as the service writes it.</string>
+    <string name="translate_key">API key</string>
+    <string name="translate_key_hint">It stays on this phone and out of backups. Save it empty to remove it.</string>
+    <string name="translate_saved">Saved</string>
+    <string name="translate_not_set">Not set</string>
+    <string name="translate_offer">The lyrics on screen are sent to %1$s and come back in %2$s. You can change both in Settings, under Lyrics.</string>
+    <string name="translate_turn_on">Turn on</string>
+    <string name="translate_failed_offline">Couldn't reach the translator.</string>
+    <string name="translate_failed_limited">The translator takes no more requests for now.</string>
+    <string name="translate_failed_key">The translator refused your API key.</string>
+    <string name="translate_failed_setup">The translator's address or model is missing or wrong.</string>
+    <string name="translate_failed_refused">No translation came back.</string>
 </resources>

@@ -1,6 +1,11 @@
 package com.simohypers.limusic.ui.screen.player.content
 
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.simohypers.limusic.domain.data.model.lyrics.TranslationError
 import com.simohypers.limusic.ui.component.credit
+import com.simohypers.limusic.ui.screen.home.translationLanguageName
 import com.simohypers.limusic.ui.theme.rounded
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -59,11 +64,21 @@ import com.simohypers.limusic.ui.icon.PushPin
 import com.simohypers.limusic.ui.icon.Search
 import com.simohypers.limusic.ui.icon.LimusicIcons
 import com.simohypers.limusic.ui.theme.typo
+import com.simohypers.limusic.viewModel.LyricsTranslationState
 import com.simohypers.limusic.viewModel.NowPlayingScreenData
 import com.simohypers.limusic.viewModel.SharedViewModel
 import com.simohypers.limusic.viewModel.UIEvent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import limusic.composeapp.generated.resources.retry
+import limusic.composeapp.generated.resources.translate_failed_key
+import limusic.composeapp.generated.resources.translate_failed_limited
+import limusic.composeapp.generated.resources.translate_failed_offline
+import limusic.composeapp.generated.resources.translate_failed_refused
+import limusic.composeapp.generated.resources.translate_failed_setup
+import limusic.composeapp.generated.resources.translate_lyrics
+import limusic.composeapp.generated.resources.translate_offer
+import limusic.composeapp.generated.resources.translate_turn_on
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import limusic.composeapp.generated.resources.Res
@@ -94,9 +109,7 @@ internal fun ClassicLyricsBody(
     val missFor by sharedViewModel.lyricsMissFor.collectAsStateWithLifecycle()
     val textScale by sharedViewModel.getLyricsTextSize().collectAsStateWithLifecycle(1f)
     val romanizedOn by sharedViewModel.getLyricsRomanized().collectAsStateWithLifecycle(true)
-    val translatedOn by sharedViewModel.lyricsTranslated.collectAsStateWithLifecycle(false)
-    val translating by sharedViewModel.lyricsTranslating.collectAsStateWithLifecycle()
-    val translateError by sharedViewModel.lyricsTranslateError.collectAsStateWithLifecycle()
+    val translation by sharedViewModel.lyricsTranslation.collectAsStateWithLifecycle()
     val controls by sharedViewModel.controllerState.collectAsStateWithLifecycle()
     val videoId = nowPlaying?.songEntity?.videoId
     val lyricsData = screenData.lyricsData
@@ -139,18 +152,23 @@ internal fun ClassicLyricsBody(
             }
         }
 
+        (translation as? LyricsTranslationState.Failed)?.let { failed ->
+            Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(failed.error.message), style = typo().bodySmall, modifier = Modifier.weight(1f))
+                TextButton(onClick = sharedViewModel::retryTranslation) { Text(stringResource(Res.string.retry)) }
+            }
+        }
+
         Footer(
             lyricsData = lyricsData,
             missing = missing,
             canRomanize = canRomanize,
             romanizedOn = romanizedOn,
-            translatedOn = translatedOn,
-            translating = translating,
-            translateError = translateError,
+            translation = translation,
             textScale = textScale,
             onSource = { picker = true },
             onRomanized = { sharedViewModel.setLyricsRomanized(!romanizedOn) },
-            onTranslate = { sharedViewModel.setLyricsTranslated(!translatedOn) },
+            onTranslate = sharedViewModel::setLyricsTranslated,
             onTextScale = { sharedViewModel.setLyricsTextSize(it) },
         )
     }
@@ -175,13 +193,11 @@ private fun Footer(
     missing: Boolean,
     canRomanize: Boolean,
     romanizedOn: Boolean,
-    translatedOn: Boolean,
-    translating: Boolean,
-    translateError: String?,
+    translation: LyricsTranslationState,
     textScale: Float,
     onSource: () -> Unit,
     onRomanized: () -> Unit,
-    onTranslate: () -> Unit,
+    onTranslate: (Boolean) -> Unit,
     onTextScale: (Float) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -232,22 +248,7 @@ private fun Footer(
                 Text(stringResource(Res.string.lyrics_romanize), style = typo().labelSmall, color = if (romanizedOn) scheme.primary else scheme.onSurface.copy(alpha = 0.8f))
             }
         }
-        if (lyricsData != null) {
-            // Translation is its own chip: it lays the lines' translations under them, whatever else is on.
-            val color =
-                when {
-                    translatedOn && translateError != null -> scheme.error
-                    translatedOn -> scheme.primary
-                    else -> scheme.onSurface.copy(alpha = 0.8f)
-                }
-            Chip(onClick = onTranslate, active = translatedOn) {
-                Text("文A", style = typo().labelSmall.copy(fontWeight = FontWeight.Bold), color = color)
-                if (translatedOn && translating) {
-                    Spacer(Modifier.width(4.dp))
-                    Text("…", style = typo().labelSmall, color = color)
-                }
-            }
-        }
+        if (translation != LyricsTranslationState.None) TranslationChip(translation, onTranslate)
         if (lyricsData != null) {
             var open by remember { mutableStateOf(false) }
             Box {
@@ -278,15 +279,70 @@ private fun Footer(
     }
 }
 
+/** Turns translations on and off. The first time it says what is sent to whom, and asks. */
+@Composable
+private fun TranslationChip(
+    translation: LyricsTranslationState,
+    onTranslate: (Boolean) -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val off = translation as? LyricsTranslationState.Off
+    val label = stringResource(Res.string.translate_lyrics)
+    var offer by remember { mutableStateOf(false) }
+    Box {
+        Chip(
+            onClick = { if (off != null && off.settings.on == null) offer = true else onTranslate(off != null) },
+            active = off == null,
+            modifier = Modifier.semantics { contentDescription = label },
+        ) {
+            Text(
+                if (translation == LyricsTranslationState.Working) "文A…" else "文A",
+                style = typo().labelSmall.copy(fontWeight = FontWeight.Bold),
+                color = if (off == null) scheme.primary else scheme.onSurface.copy(alpha = 0.8f),
+            )
+        }
+        if (off != null) {
+            DropdownMenu(expanded = offer, onDismissRequest = { offer = false }, shape = rounded(16.dp)) {
+                Column(Modifier.width(260.dp).padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    Text(label, style = typo().labelMedium, color = scheme.onSurface)
+                    Text(
+                        stringResource(Res.string.translate_offer, off.settings.service.displayName, translationLanguageName(off.settings.target)),
+                        style = typo().bodySmall,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                    TextButton(
+                        onClick = {
+                            offer = false
+                            onTranslate(true)
+                        },
+                        modifier = Modifier.align(Alignment.End),
+                    ) { Text(stringResource(Res.string.translate_turn_on)) }
+                }
+            }
+        }
+    }
+}
+
+private val TranslationError.message
+    get() =
+        when (this) {
+            TranslationError.OFFLINE -> Res.string.translate_failed_offline
+            TranslationError.LIMITED -> Res.string.translate_failed_limited
+            TranslationError.KEY -> Res.string.translate_failed_key
+            TranslationError.SETUP -> Res.string.translate_failed_setup
+            TranslationError.REFUSED -> Res.string.translate_failed_refused
+        }
+
 @Composable
 private fun Chip(
     onClick: () -> Unit,
     active: Boolean = false,
+    modifier: Modifier = Modifier,
     content: @Composable RowScope.() -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
     Row(
-        Modifier
+        modifier
             .height(32.dp)
             .clip(CircleShape)
             .background(if (active) scheme.primary.copy(alpha = 0.14f) else scheme.onSurface.copy(alpha = 0.08f))

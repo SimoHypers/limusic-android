@@ -27,7 +27,6 @@ kotlin {
         commonMain {
             dependencies {
                 implementation(libs.kotlin.stdlib)
-                api(libs.coroutines.core)
                 // Add KMP dependencies here
                 implementation(projects.domain)
                 implementation(projects.common)

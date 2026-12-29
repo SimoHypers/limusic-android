@@ -1,37 +1,47 @@
 package com.simohypers.limusic.domain.repository
 
-import com.simohypers.limusic.domain.data.model.lyrics.TranslationOutcome
-import com.simohypers.limusic.domain.data.model.lyrics.TranslationSetting
+import com.simohypers.limusic.domain.data.model.lyrics.TranslateService
 import com.simohypers.limusic.domain.data.model.lyrics.TranslationSettings
 import kotlinx.coroutines.flow.Flow
 
 /**
- * Machine translation of the lyrics on screen. An overlay: it reads the lines and answers one
- * string per line index, and never touches the lyrics, their timings or their cache.
+ * Machine translation of the lyrics on screen. An overlay: it reads the lines and answers one string
+ * per line, and never touches the lyrics, their timings or their cache.
  */
 interface LyricsTranslationRepository {
-    /** The translate chip in the lyrics. Off until the person turns it on, so nothing is sent unasked. */
-    val enabled: Flow<Boolean>
-
-    suspend fun setEnabled(on: Boolean)
-
     val settings: Flow<TranslationSettings>
 
-    suspend fun set(
-        setting: TranslationSetting,
-        value: String,
-    )
+    suspend fun setOn(on: Boolean)
+
+    suspend fun setTarget(tag: String)
+
+    suspend fun setService(service: TranslateService)
+
+    /** The picked service's address, only [TranslateService.OTHER] has one. Another server drops the key. */
+    suspend fun setUrl(url: String)
+
+    suspend fun setModel(model: String)
+
+    /** Empty forgets it. */
+    suspend fun setKey(key: String)
+
+    /** Whether [lines] have anything to translate into [target]. */
+    fun worthTranslating(
+        lines: List<String>,
+        target: String,
+    ): Boolean
 
     /**
-     * Translates [lines], the text of a song's lyric lines (no timestamps), into the target
-     * language. [onProgress] is called with what is known so far after every batch.
+     * [lines] (no timestamps) translated, null where a line has nothing to show. Kept per song;
+     * [beforeAsking] runs only when it has to be asked for. [again] is the listener asking, which goes
+     * out even while Google is left alone.
      *
-     * Cancelling the calling coroutine stops it before the next request. Only a complete answer is
-     * cached; a failure is reported in the outcome, not thrown.
+     * @throws com.simohypers.limusic.domain.data.model.lyrics.TranslationException
      */
     suspend fun translate(
         videoId: String,
         lines: List<String>,
-        onProgress: (List<String?>) -> Unit = {},
-    ): TranslationOutcome
+        again: Boolean,
+        beforeAsking: suspend () -> Unit,
+    ): List<String?>
 }

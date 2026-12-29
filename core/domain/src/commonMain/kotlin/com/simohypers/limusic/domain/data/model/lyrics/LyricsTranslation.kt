@@ -1,39 +1,55 @@
 package com.simohypers.limusic.domain.data.model.lyrics
 
 /**
- * What the translation settings screen may know. The API keys themselves never come this far:
- * only whether one is saved.
+ * Who translates lyrics: Google's free translator, or a service that speaks OpenAI's chat API, with
+ * the listener's own key. [url] is where its API is; empty for [OTHER], whose address is typed in.
  */
-data class TranslationSettings(
-    /** Provider ids in the order they are asked, a leading `-` meaning off. Empty is the default order. */
-    val order: String = "",
-    /** A BCP 47 language tag. */
-    val target: String = "en",
-    val openAiUrl: String = "",
-    val openAiModel: String = "",
-    val googleKeySet: Boolean = false,
-    val deeplKeySet: Boolean = false,
-    val openAiKeySet: Boolean = false,
-)
+enum class TranslateService(
+    val id: String,
+    val displayName: String,
+    val url: String,
+) {
+    GOOGLE("google", "Google Translate", ""),
+    OPENAI("openai", "OpenAI", "https://api.openai.com/v1"),
+    GEMINI("gemini", "Gemini", "https://generativelanguage.googleapis.com/v1beta/openai"),
+    OPENROUTER("openrouter", "OpenRouter", "https://openrouter.ai/api/v1"),
+    OTHER("other", "OpenAI-compatible", ""),
+    ;
 
-/** The settings a person can write. The keys are write-only. */
-enum class TranslationSetting {
-    ORDER,
-    TARGET,
-    OPENAI_URL,
-    OPENAI_MODEL,
-    GOOGLE_KEY,
-    DEEPL_KEY,
-    OPENAI_KEY,
+    companion object {
+        fun fromId(id: String?): TranslateService = entries.firstOrNull { it.id == id } ?: GOOGLE
+    }
 }
 
-/**
- * One string per lyric line, in the lines' own order: null where a line has nothing to translate,
- * was already in the target language, or no provider could do it.
- *
- * @param error The code of the failure when some line is missing because a provider failed.
- */
-data class TranslationOutcome(
-    val lines: List<String?>,
-    val error: String? = null,
+data class TranslationSettings(
+    /** Null until the listener has answered once: nothing is sent before that. */
+    val on: Boolean? = null,
+    /** The language lyrics are translated into, a BCP 47 tag. The app's own unless picked. */
+    val target: String = "en-US",
+    val service: TranslateService = TranslateService.GOOGLE,
+    val url: String = "",
+    val model: String = "",
+    /** The key itself stays behind the repository. */
+    val keySaved: Boolean = false,
 )
+
+/** Why a song has no translation. */
+enum class TranslationError {
+    OFFLINE,
+
+    /** Asked too often, or the key has no credit left. */
+    LIMITED,
+
+    /** The key was refused. */
+    KEY,
+
+    /** No address or model yet, or the service knows no such one. */
+    SETUP,
+
+    /** Any other answer that is no translation. */
+    REFUSED,
+}
+
+class TranslationException(
+    val error: TranslationError,
+) : Exception(error.name)

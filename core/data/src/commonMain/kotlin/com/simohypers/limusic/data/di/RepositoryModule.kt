@@ -77,9 +77,12 @@ val repositoryModule =
         // startup — so this must NOT be createdAtStart, or every launch pays for a feature most
         // listeners leave off. The path is where Android keeps the downloaded ipadic pack (the
         // APK no longer bundles it); Desktop and iOS ignore it.
-        single<LyricsTranslationRepository> { LyricsTranslationRepositoryImpl(get(), get()) }
         single<LyricsRomanizerRepository> {
             LyricsRomanizerRepositoryImpl("${fileDir()}/kuromoji-ipadic", get())
+        }
+
+        single<LyricsTranslationRepository> {
+            LyricsTranslationRepositoryImpl("${fileDir()}/datastore/translation.preferences_pb", get(), get())
         }
 
         single<HomeRepository>(createdAtStart = true) {
