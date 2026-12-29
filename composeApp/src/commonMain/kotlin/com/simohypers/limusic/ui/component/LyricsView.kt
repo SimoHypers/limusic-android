@@ -2,6 +2,7 @@ package com.simohypers.limusic.ui.component
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Box
@@ -47,6 +48,7 @@ import com.simohypers.limusic.domain.data.model.metadata.Line
 import com.simohypers.limusic.domain.data.model.streams.TimeLine
 import com.simohypers.limusic.domain.manager.DataStoreManager
 import com.simohypers.limusic.domain.repository.LyricsRomanizerRepository
+import com.simohypers.limusic.domain.repository.LyricsTranslationRepository
 import com.simohypers.limusic.extension.farLines
 import com.simohypers.limusic.extension.parseRichSyncWords
 import com.simohypers.limusic.ui.component.lyrics.BREAK_NOTE
@@ -56,6 +58,7 @@ import com.simohypers.limusic.ui.component.lyrics.SCROLL_LEAD_MS
 import com.simohypers.limusic.ui.component.lyrics.SungWords
 import com.simohypers.limusic.ui.component.lyrics.LyricLevels
 import com.simohypers.limusic.ui.component.lyrics.rememberSweepPlayhead
+import com.simohypers.limusic.ui.component.lyrics.spread
 import com.simohypers.limusic.ui.screen.player.content.ClassicLyricsPage
 import com.simohypers.limusic.ui.screen.player.content.NowPlayingContentActions
 import com.simohypers.limusic.ui.screen.player.content.NowPlayingContentState
@@ -64,6 +67,8 @@ import com.simohypers.limusic.ui.theme.typo
 import com.simohypers.limusic.viewModel.NowPlayingScreenData
 import com.simohypers.limusic.viewModel.SharedViewModel
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import kotlin.math.abs
@@ -231,9 +236,13 @@ fun LyricsView(
     dataStoreManager: DataStoreManager = koinInject(),
     romanizer: LyricsRomanizerRepository = koinInject(),
     sharedViewModel: SharedViewModel = koinInject(),
+    translation: LyricsTranslationRepository = koinInject(),
 ) {
     // Lyrics are translated only while a view collects this; the lines arrive in [lyricsData].
     sharedViewModel.lyricsTranslation.collectAsStateWithLifecycle()
+    val translationLit by remember { translation.settings.map { it.lit }.distinctUntilChanged() }.collectAsStateWithLifecycle(true)
+    // One that lands while its song is on screen fades in under the lines.
+    val translationShown = animateFloatAsState(if (lyricsData.translatedLyrics != null) 1f else 0f, tween(300), label = "translationShown")
     val listState = rememberLazyListState()
     val current by timeLine.collectAsStateWithLifecycle()
 
@@ -376,6 +385,8 @@ fun LyricsView(
                     syncType = syncType,
                     romanized = romanizedWords,
                     translated = translatedWords,
+                    translationLit = translationLit,
+                    translationShown = translationShown,
                     isCurrent = index == currentLineIndex,
                     isPast = currentLineIndex >= 0 && index < currentLineIndex,
                     plain = plain,
@@ -415,6 +426,8 @@ private fun LyricLine(
     syncType: String?,
     romanized: String?,
     translated: String?,
+    translationLit: Boolean,
+    translationShown: State<Float>,
     isCurrent: Boolean,
     isPast: Boolean,
     plain: Boolean,
@@ -495,14 +508,31 @@ private fun LyricLine(
             )
         }
         if (translated != null) {
-            LyricText(
-                text = translated,
-                alignmentText = text,
-                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                style = typo().bodyMedium.copy(fontSize = 14.sp * textScale, fontStyle = FontStyle.Italic),
-                color = ink.copy(alpha = 0.8f),
-                far = far,
-            )
+            val translatedStyle = typo().bodyMedium.copy(fontSize = 14.sp * textScale, lineHeight = 20.sp * textScale, fontStyle = FontStyle.Italic)
+            // Switched off, or a line nobody timed by the word: the line's own strength, whole.
+            val sung = (lead ?: background).takeIf { translationLit }
+            val lit = remember(translated, sung) { sung?.let { spread(translated, it) } }
+            Box(Modifier.padding(top = 4.dp).graphicsLayer { alpha = 0.8f * translationShown.value }) {
+                if (lit != null) {
+                    // It reads its own way and sits on the lyric's edge, like [LyricText].
+                    val reading = rememberLyricLayoutDirection(translated)
+                    CompositionLocalProvider(LocalLayoutDirection provides reading) {
+                        SungWords(
+                            lit,
+                            isCurrent,
+                            playhead,
+                            translatedStyle,
+                            ink,
+                            glow = false,
+                            unsung = { wake.value },
+                            far = far != (reading != lineDirection),
+                            calm = true,
+                        )
+                    }
+                } else {
+                    LyricText(text = translated, alignmentText = text, modifier = Modifier.fillMaxWidth(), style = translatedStyle, color = ink, far = far)
+                }
+            }
         }
     }
 }

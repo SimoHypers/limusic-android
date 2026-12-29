@@ -1,7 +1,5 @@
 package com.simohypers.limusic.ui.screen.home
 
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import limusic.composeapp.generated.resources.remove
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.selectable
@@ -2343,7 +2341,6 @@ private fun SettingAlertSheet(
                     onValueChange = { text = it },
                     label = { Text(field.label) },
                     singleLine = true,
-                    visualTransformation = if (field.secret) PasswordVisualTransformation() else VisualTransformation.None,
                     isError = !verify.first,
                     supportingText = verify.second?.takeIf { !verify.first }?.let { { Text(it) } },
                     modifier = Modifier.fillMaxWidth().focusRequester(focus),

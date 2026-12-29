@@ -1,5 +1,6 @@
 package com.simohypers.limusic.lyrics.translate
 
+import com.simohypers.limusic.domain.data.model.lyrics.AiAccess
 import com.simohypers.limusic.domain.data.model.lyrics.TranslateService
 import com.simohypers.limusic.domain.data.model.lyrics.TranslationError
 import com.simohypers.limusic.domain.data.model.lyrics.TranslationException
@@ -7,7 +8,9 @@ import com.simohypers.limusic.ktorext.getEngine
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.timeout
+import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.forms.FormDataContent
+import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
 import io.ktor.client.request.post
@@ -27,6 +30,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.TimeMark
@@ -147,14 +151,33 @@ object LyricsTranslator {
         return googleLines(json, texts.size) ?: throw TranslationException(TranslationError.REFUSED)
     }
 
+    /** Asks [ai]'s service for one line, so Settings can say whether the key works. */
+    suspend fun check(ai: AiAccess) {
+        ai(listOf("Good morning"), "fr", Translator(TranslateService.OTHER, ai.url.trim(), ai.model.trim(), ai.key.trim()))
+    }
+
+    /** The models [ai]'s service offers its key, the newest first. */
+    suspend fun models(ai: AiAccess): List<String> {
+        val base = baseOf(ai.url)
+        val json = send { http.get("$base/models") { bearer(ai.key.trim()) } }
+        return modelNames(json) ?: throw TranslationException(TranslationError.REFUSED)
+    }
+
+    /** The key travels with the request, so only over https. */
+    private fun baseOf(url: String) =
+        url.trim().trimEnd('/').takeIf { it.startsWith("https://") } ?: throw TranslationException(TranslationError.SETUP)
+
+    private fun HttpRequestBuilder.bearer(key: String) {
+        if (key.isNotBlank()) header(HttpHeaders.Authorization, "Bearer $key")
+    }
+
     private suspend fun ai(
         texts: List<String>,
         target: String,
         with: Translator,
     ): List<String> {
-        val base = with.url.trimEnd('/')
-        // The key travels with the request, so only over https.
-        if (!base.startsWith("https://") || with.model.isBlank()) throw TranslationException(TranslationError.SETUP)
+        val base = baseOf(with.url)
+        if (with.model.isBlank()) throw TranslationException(TranslationError.SETUP)
         val system =
             "You translate song lyrics into the language with the BCP 47 code \"$target\". Each line you get starts " +
                 "with its number and a bar. Answer with the same numbers and bars, one translated line for each, " +
@@ -177,7 +200,7 @@ object LyricsTranslator {
                     // A reasoning model writes before it answers.
                     timeout { requestTimeoutMillis = 120_000 }
                     contentType(ContentType.Application.Json)
-                    if (with.key.isNotBlank()) header(HttpHeaders.Authorization, "Bearer ${with.key}")
+                    bearer(with.key)
                     setBody(body.toString())
                 }
             }
@@ -204,6 +227,24 @@ object LyricsTranslator {
         }
         return runCatching { Json.parseToJsonElement(body) }.getOrElse { throw TranslationException(TranslationError.REFUSED) }
     }
+
+    /** The names in a `/models` answer, the newest first, without the ones that plainly don't write text. */
+    internal fun modelNames(json: JsonElement): List<String>? =
+        ((json as? JsonObject)?.get("data") as? JsonArray)
+            ?.mapNotNull { model ->
+                val of = model as? JsonObject ?: return@mapNotNull null
+                // Gemini's come as `models/<name>`.
+                val id = (of["id"] as? JsonPrimitive)?.contentOrNull?.removePrefix("models/") ?: return@mapNotNull null
+                ((of["created"] as? JsonPrimitive)?.longOrNull ?: 0L) to id
+            }?.filter { (_, id) -> NOT_TEXT.none { it in id } }
+            ?.sortedByDescending { it.first }
+            ?.map { it.second }
+
+    private val NOT_TEXT =
+        listOf(
+            "embed", "whisper", "tts", "dall-e", "image", "audio", "realtime", "transcribe", "moderation", "sora",
+            "veo", "imagen", "live", "rerank",
+        )
 
     internal fun googleLanguage(tag: String): String =
         when (tag) {

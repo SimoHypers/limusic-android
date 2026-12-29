@@ -1,11 +1,8 @@
 package com.simohypers.limusic.ui.screen.player.content
 
-import androidx.compose.material3.TextButton
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import com.simohypers.limusic.domain.data.model.lyrics.TranslationError
 import com.simohypers.limusic.ui.component.credit
-import com.simohypers.limusic.ui.screen.home.translationLanguageName
 import com.simohypers.limusic.ui.theme.rounded
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -64,21 +61,16 @@ import com.simohypers.limusic.ui.icon.PushPin
 import com.simohypers.limusic.ui.icon.Search
 import com.simohypers.limusic.ui.icon.LimusicIcons
 import com.simohypers.limusic.ui.theme.typo
+import androidx.compose.ui.draw.alpha
+import com.simohypers.limusic.ui.component.lyrics.TranslationFailed
+import com.simohypers.limusic.ui.component.lyrics.TranslationToggle
+import com.simohypers.limusic.ui.icon.Translate
 import com.simohypers.limusic.viewModel.LyricsTranslationState
 import com.simohypers.limusic.viewModel.NowPlayingScreenData
 import com.simohypers.limusic.viewModel.SharedViewModel
 import com.simohypers.limusic.viewModel.UIEvent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import limusic.composeapp.generated.resources.retry
-import limusic.composeapp.generated.resources.translate_failed_key
-import limusic.composeapp.generated.resources.translate_failed_limited
-import limusic.composeapp.generated.resources.translate_failed_offline
-import limusic.composeapp.generated.resources.translate_failed_refused
-import limusic.composeapp.generated.resources.translate_failed_setup
-import limusic.composeapp.generated.resources.translate_lyrics
-import limusic.composeapp.generated.resources.translate_offer
-import limusic.composeapp.generated.resources.translate_turn_on
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import limusic.composeapp.generated.resources.Res
@@ -102,6 +94,7 @@ private val TEXT_SIZES = listOf(0.85f, 1f, 1.15f, 1.3f, 1.5f)
 internal fun ClassicLyricsBody(
     sharedViewModel: SharedViewModel,
     onOpenLyricsSettings: () -> Unit,
+    onOpenTranslationSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val screenData by sharedViewModel.nowPlayingScreenData.collectAsStateWithLifecycle()
@@ -122,41 +115,41 @@ internal fun ClassicLyricsBody(
     val canRomanize = rememberCanRomanize(lyricsData?.lyrics?.lines?.map { it.words })
 
     Column(modifier) {
-        Box(
-            Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                // Lines fade out at both edges instead of being cut by them.
-                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                .drawWithContent {
-                    drawContent()
-                    drawRect(
-                        Brush.verticalGradient(0f to Color.Transparent, 0.06f to Color.Black, 0.9f to Color.Black, 1f to Color.Transparent),
-                        blendMode = BlendMode.DstIn,
-                    )
-                }.padding(horizontal = 24.dp),
-        ) {
-            when {
-                lyricsData != null ->
-                    LyricsView(
-                        lyricsData = lyricsData,
-                        timeLine = sharedViewModel.timeline,
-                        onLineClick = { sharedViewModel.onUIEvent(UIEvent.UpdateProgress(it)) },
-                        modifier = Modifier.fillMaxSize(),
-                        textScale = textScale,
-                        showRomanized = romanizedOn,
-                        playing = controls.isPlaying,
-                    )
-                missing -> NothingFound { picker = true }
-                else -> Skeleton()
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    // Lines fade out at both edges instead of being cut by them.
+                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                    .drawWithContent {
+                        drawContent()
+                        drawRect(
+                            Brush.verticalGradient(0f to Color.Transparent, 0.06f to Color.Black, 0.9f to Color.Black, 1f to Color.Transparent),
+                            blendMode = BlendMode.DstIn,
+                        )
+                    }.padding(horizontal = 24.dp),
+            ) {
+                when {
+                    lyricsData != null ->
+                        LyricsView(
+                            lyricsData = lyricsData,
+                            timeLine = sharedViewModel.timeline,
+                            onLineClick = { sharedViewModel.onUIEvent(UIEvent.UpdateProgress(it)) },
+                            modifier = Modifier.fillMaxSize(),
+                            textScale = textScale,
+                            showRomanized = romanizedOn,
+                            playing = controls.isPlaying,
+                        )
+                    missing -> NothingFound { picker = true }
+                    else -> Skeleton()
+                }
             }
-        }
-
-        (translation as? LyricsTranslationState.Failed)?.let { failed ->
-            Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(failed.error.message), style = typo().bodySmall, modifier = Modifier.weight(1f))
-                TextButton(onClick = sharedViewModel::retryTranslation) { Text(stringResource(Res.string.retry)) }
-            }
+            TranslationFailed(
+                translation,
+                onRetry = sharedViewModel::retryTranslation,
+                onOpenSettings = onOpenTranslationSettings,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 24.dp),
+            )
         }
 
         Footer(
@@ -164,11 +157,23 @@ internal fun ClassicLyricsBody(
             missing = missing,
             canRomanize = canRomanize,
             romanizedOn = romanizedOn,
-            translation = translation,
+            // Two pills with their names would leave the source no room.
+            narrow = translation != LyricsTranslationState.None,
             textScale = textScale,
             onSource = { picker = true },
             onRomanized = { sharedViewModel.setLyricsRomanized(!romanizedOn) },
-            onTranslate = sharedViewModel::setLyricsTranslated,
+            translate = {
+                TranslationToggle(translation, sharedViewModel, onOpenTranslationSettings) { onClick, lit, working, label ->
+                    Chip(onClick = onClick, active = lit, modifier = Modifier.alpha(if (working) 0.6f else 1f)) {
+                        Icon(
+                            LimusicIcons.Translate,
+                            contentDescription = label,
+                            modifier = Modifier.size(16.dp),
+                            tint = if (lit) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
+                        )
+                    }
+                }
+            },
             onTextScale = { sharedViewModel.setLyricsTextSize(it) },
         )
     }
@@ -193,11 +198,11 @@ private fun Footer(
     missing: Boolean,
     canRomanize: Boolean,
     romanizedOn: Boolean,
-    translation: LyricsTranslationState,
+    narrow: Boolean,
     textScale: Float,
     onSource: () -> Unit,
     onRomanized: () -> Unit,
-    onTranslate: (Boolean) -> Unit,
+    translate: @Composable () -> Unit,
     onTextScale: (Float) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -242,13 +247,16 @@ private fun Footer(
             }
         }
         if (canRomanize) {
-            Chip(onClick = onRomanized, active = romanizedOn) {
+            val name = stringResource(Res.string.lyrics_romanize)
+            Chip(onClick = onRomanized, active = romanizedOn, modifier = Modifier.semantics { contentDescription = name }) {
                 Text("あ", style = typo().labelSmall.copy(fontWeight = FontWeight.Bold), color = if (romanizedOn) scheme.primary else scheme.onSurface.copy(alpha = 0.8f))
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(Res.string.lyrics_romanize), style = typo().labelSmall, color = if (romanizedOn) scheme.primary else scheme.onSurface.copy(alpha = 0.8f))
+                if (!narrow) {
+                    Spacer(Modifier.width(6.dp))
+                    Text(name, style = typo().labelSmall, color = if (romanizedOn) scheme.primary else scheme.onSurface.copy(alpha = 0.8f))
+                }
             }
         }
-        if (translation != LyricsTranslationState.None) TranslationChip(translation, onTranslate)
+        translate()
         if (lyricsData != null) {
             var open by remember { mutableStateOf(false) }
             Box {
@@ -278,60 +286,6 @@ private fun Footer(
         }
     }
 }
-
-/** Turns translations on and off. The first time it says what is sent to whom, and asks. */
-@Composable
-private fun TranslationChip(
-    translation: LyricsTranslationState,
-    onTranslate: (Boolean) -> Unit,
-) {
-    val scheme = MaterialTheme.colorScheme
-    val off = translation as? LyricsTranslationState.Off
-    val label = stringResource(Res.string.translate_lyrics)
-    var offer by remember { mutableStateOf(false) }
-    Box {
-        Chip(
-            onClick = { if (off != null && off.settings.on == null) offer = true else onTranslate(off != null) },
-            active = off == null,
-            modifier = Modifier.semantics { contentDescription = label },
-        ) {
-            Text(
-                if (translation == LyricsTranslationState.Working) "文A…" else "文A",
-                style = typo().labelSmall.copy(fontWeight = FontWeight.Bold),
-                color = if (off == null) scheme.primary else scheme.onSurface.copy(alpha = 0.8f),
-            )
-        }
-        if (off != null) {
-            DropdownMenu(expanded = offer, onDismissRequest = { offer = false }, shape = rounded(16.dp)) {
-                Column(Modifier.width(260.dp).padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    Text(label, style = typo().labelMedium, color = scheme.onSurface)
-                    Text(
-                        stringResource(Res.string.translate_offer, off.settings.service.displayName, translationLanguageName(off.settings.target)),
-                        style = typo().bodySmall,
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
-                    TextButton(
-                        onClick = {
-                            offer = false
-                            onTranslate(true)
-                        },
-                        modifier = Modifier.align(Alignment.End),
-                    ) { Text(stringResource(Res.string.translate_turn_on)) }
-                }
-            }
-        }
-    }
-}
-
-private val TranslationError.message
-    get() =
-        when (this) {
-            TranslationError.OFFLINE -> Res.string.translate_failed_offline
-            TranslationError.LIMITED -> Res.string.translate_failed_limited
-            TranslationError.KEY -> Res.string.translate_failed_key
-            TranslationError.SETUP -> Res.string.translate_failed_setup
-            TranslationError.REFUSED -> Res.string.translate_failed_refused
-        }
 
 @Composable
 private fun Chip(

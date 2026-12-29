@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.simohypers.limusic.data.db.datasource.LocalDataSource
 import com.simohypers.limusic.domain.data.entities.TranslatedLyricsEntity
+import com.simohypers.limusic.domain.data.model.lyrics.AiAccess
 import com.simohypers.limusic.domain.data.model.lyrics.TranslateService
 import com.simohypers.limusic.domain.data.model.lyrics.TranslationSettings
 import com.simohypers.limusic.domain.data.model.metadata.Line
@@ -40,31 +41,47 @@ internal class LyricsTranslationRepositoryImpl(
         combine(store.data, dataStore.language) { prefs, appLanguage ->
             val with = prefs.translator()
             TranslationSettings(
-                on = prefs[ON]?.toBoolean(),
+                on = prefs[ON].toBoolean(),
+                shown = prefs[HIDDEN] == null,
+                lit = prefs[UNLIT] == null,
                 target = prefs[TARGET] ?: appLanguage,
+                picked = prefs[TARGET],
                 service = with.service,
                 url = with.url,
                 model = with.model,
-                keySaved = with.key.isNotEmpty(),
+                withKey = TranslateService.entries.filterTo(mutableSetOf()) { !prefs[keyOf(it)].isNullOrEmpty() },
             )
         }
 
-    override suspend fun setOn(on: Boolean) = edit { it[ON] = on.toString() }
+    override suspend fun setOn(on: Boolean) =
+        edit {
+            it[ON] = on.toString()
+            if (on) it.remove(HIDDEN)
+        }
 
-    override suspend fun setTarget(tag: String) = edit { it[TARGET] = tag }
+    override suspend fun setShown(shown: Boolean) = edit { it.flag(HIDDEN, !shown) }
+
+    override suspend fun setLit(lit: Boolean) = edit { it.flag(UNLIT, !lit) }
+
+    override suspend fun setTarget(tag: String?) = edit { if (tag == null) it.remove(TARGET) else it[TARGET] = tag }
 
     override suspend fun setService(service: TranslateService) = edit { it[SERVICE] = service.id }
 
-    override suspend fun setUrl(url: String) =
-        edit {
-            // A key never goes to a server it was not typed for.
-            if (serverOf(it[URL].orEmpty()) != serverOf(url.trim())) it.remove(keyOf(TranslateService.OTHER))
-            it[URL] = url.trim()
-        }
+    override suspend fun ai(service: TranslateService): AiAccess =
+        store.data.first().translator(service).let { AiAccess(it.url, it.model, it.key) }
 
-    override suspend fun setModel(model: String) = edit { it[modelOf(it.service())] = model.trim() }
+    override suspend fun setAi(
+        service: TranslateService,
+        ai: AiAccess,
+    ) = edit {
+        if (service == TranslateService.OTHER) it[URL] = ai.url.trim()
+        it[modelOf(service)] = ai.model.trim()
+        it[keyOf(service)] = ai.key.trim()
+    }
 
-    override suspend fun setKey(key: String) = edit { it[keyOf(it.service())] = key.trim() }
+    override suspend fun models(ai: AiAccess): List<String> = LyricsTranslator.models(ai)
+
+    override suspend fun check(ai: AiAccess) = LyricsTranslator.check(ai)
 
     override fun worthTranslating(
         lines: List<String>,
@@ -108,6 +125,10 @@ internal class LyricsTranslationRepositoryImpl(
 
     private companion object {
         val ON = stringPreferencesKey("on")
+
+        // Set once turned off: both start on.
+        val HIDDEN = stringPreferencesKey("hidden")
+        val UNLIT = stringPreferencesKey("unlit")
         val TARGET = stringPreferencesKey("target")
         val SERVICE = stringPreferencesKey("service")
         val URL = stringPreferencesKey("url")
@@ -116,18 +137,21 @@ internal class LyricsTranslationRepositoryImpl(
 
         fun keyOf(service: TranslateService) = stringPreferencesKey("key_${service.id}")
 
-        fun serverOf(url: String) = url.split('/').take(3).joinToString("/")
+        fun MutablePreferences.flag(
+            key: Preferences.Key<String>,
+            set: Boolean,
+        ) {
+            if (set) this[key] = "true" else remove(key)
+        }
 
         fun Preferences.service() = TranslateService.fromId(this[SERVICE])
 
-        fun Preferences.translator(): Translator {
-            val service = service()
-            return Translator(
+        fun Preferences.translator(service: TranslateService = service()) =
+            Translator(
                 service = service,
                 url = if (service == TranslateService.OTHER) this[URL].orEmpty() else service.url,
                 model = this[modelOf(service)].orEmpty(),
                 key = this[keyOf(service)].orEmpty(),
             )
-        }
     }
 }

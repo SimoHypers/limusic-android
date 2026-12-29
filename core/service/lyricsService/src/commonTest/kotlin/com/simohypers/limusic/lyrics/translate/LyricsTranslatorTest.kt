@@ -1,5 +1,6 @@
 package com.simohypers.limusic.lyrics.translate
 
+import com.simohypers.limusic.domain.data.model.lyrics.AiAccess
 import com.simohypers.limusic.domain.data.model.lyrics.TranslateService
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -72,6 +73,23 @@ class LyricsTranslatorTest {
         val nl = "de lamp is groen en we tellen in de nacht of in de dag op een boot"
         assertTrue(LyricsTranslator.worthTranslating(listOf(nl), "en-US"), "words it shares with English are no sign of it")
         assertFalse(LyricsTranslator.worthTranslating(listOf("♪", ""), "fr-FR"))
+    }
+
+    @Test
+    fun aServicesModelsComeNewestFirstWithoutTheOnesThatWriteNoText() {
+        val json =
+            """{"data":[{"id":"old-chat","created":1},{"id":"text-embedding-3","created":9},{"id":"new-chat","created":5},""" +
+                """{"id":"models/gemini-x"},{"object":"model"}]}"""
+        assertEquals(listOf("new-chat", "old-chat", "gemini-x"), LyricsTranslator.modelNames(Json.parseToJsonElement(json)))
+        assertNull(LyricsTranslator.modelNames(Json.parseToJsonElement("""{"error":"no"}""")))
+    }
+
+    @Test
+    fun aKeyStaysWithTheServerItWasTypedFor() {
+        val ai = AiAccess("https://a.example/v1", "m", "k")
+        assertEquals("k", ai.at("https://a.example/v2").key)
+        assertEquals("", ai.at("https://b.example/v1").key)
+        assertEquals("k", AiAccess(key = "k").at("https://b.example/v1").key, "typed before the address")
     }
 
     @Test

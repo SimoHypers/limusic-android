@@ -181,6 +181,8 @@ class NowPlayingContentActions(
     val onQueueItemMore: (index: Int, track: Track) -> Unit,
     /** Closes the player and opens Settings › Lyrics sources. */
     val onOpenLyricsSettings: () -> Unit = {},
+    /** Closes the player and opens Settings › Lyrics, where translation is. */
+    val onOpenTranslationSettings: () -> Unit = {},
     /** Song | Video: play the playing track's other version from the same moment. */
     val onSwitchVersion: () -> Unit = {},
 )

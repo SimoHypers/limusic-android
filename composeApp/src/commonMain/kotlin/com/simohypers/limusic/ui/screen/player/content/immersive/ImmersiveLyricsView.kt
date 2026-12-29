@@ -58,6 +58,13 @@ import com.simohypers.limusic.ui.screen.player.content.canVote
 import com.simohypers.limusic.viewModel.NowPlayingScreenData
 import com.simohypers.limusic.viewModel.UIEvent
 import kotlinx.coroutines.delay
+import org.koin.compose.koinInject
+import com.simohypers.limusic.ui.component.lyrics.TranslationFailed
+import com.simohypers.limusic.ui.component.lyrics.TranslationToggle
+import com.simohypers.limusic.ui.icon.Translate
+import com.simohypers.limusic.viewModel.SharedViewModel
+import androidx.compose.ui.draw.alpha
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.jetbrains.compose.resources.stringResource
 import limusic.composeapp.generated.resources.Res
 import limusic.composeapp.generated.resources.line_synced
@@ -83,9 +90,11 @@ internal fun ImmersiveLyricsView(
     outputName: String?,
     onOpenOutput: () -> Unit,
     modifier: Modifier = Modifier,
+    sharedViewModel: SharedViewModel = koinInject(),
 ) {
     val localDensity = LocalDensity.current
     val lyricsData = state.screenData.lyricsData
+    val translation by sharedViewModel.lyricsTranslation.collectAsStateWithLifecycle()
 
     // The whole page goes to the lyrics once you stop touching it, and brings the transport
     // back the moment you touch it again. rememberSaveable so a rotation does not yank the
@@ -96,8 +105,9 @@ internal fun ImmersiveLyricsView(
     // countdown. Without it a scroll while the cluster is already shown leaves showCluster
     // unchanged, the LaunchedEffect never restarts, and the controls vanish mid-gesture.
     var interactionTick by remember { mutableIntStateOf(0) }
-    LaunchedEffect(showCluster, interactionTick) {
-        if (showCluster) {
+    var offering by remember { mutableStateOf(false) }
+    LaunchedEffect(showCluster, interactionTick, offering) {
+        if (showCluster && !offering) {
             delay(CLUSTER_AUTO_HIDE_MS)
             showCluster = false
         }
@@ -236,6 +246,18 @@ internal fun ImmersiveLyricsView(
                                 ImmersiveFloatingCircleButton(icon = LimusicIcons.AvTimer, onClick = onClick)
                             }
                         }
+                        TranslationToggle(translation, sharedViewModel, actions.onOpenTranslationSettings, onOffer = { offering = it }) { onClick, lit, working, label ->
+                            ImmersiveFloatingCircleButton(
+                                icon = LimusicIcons.Translate,
+                                onClick = {
+                                    interactionTick++
+                                    onClick()
+                                },
+                                label = label,
+                                modifier = Modifier.alpha(if (working) 0.6f else 1f),
+                                lit = lit,
+                            )
+                        }
                         // Only when the lyrics (or the translation) actually came from SimpMusic
                         // Lyrics — the sole provider that accepts a vote. Classic and M3E have
                         // always gated theirs; this one did not, so it invited a rating on
@@ -246,6 +268,13 @@ internal fun ImmersiveLyricsView(
                         ImmersiveFloatingCircleButton(icon = LimusicIcons.Share, onClick = { showShareSheet = true })
                     }
                 }
+                // Clear of the buttons beside it.
+                TranslationFailed(
+                    translation,
+                    onRetry = sharedViewModel::retryTranslation,
+                    onOpenSettings = actions.onOpenTranslationSettings,
+                    modifier = Modifier.align(Alignment.BottomStart).padding(start = LYRICS_GUTTER, end = 72.dp, bottom = 16.dp),
+                )
             }
         }
 
@@ -297,18 +326,22 @@ private val LYRICS_GUTTER = 20.dp
 private fun ImmersiveFloatingCircleButton(
     icon: ImageVector,
     onClick: () -> Unit,
+    label: String = "",
+    modifier: Modifier = Modifier,
+    // Switched on: white, with a dark icon.
+    lit: Boolean = false,
 ) {
     Box(
         modifier =
-            Modifier
+            modifier
                 .immersivePressInflate()
                 .size(38.dp)
                 .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.24f))
+                .background(Color.White.copy(alpha = if (lit) 0.9f else 0.24f))
                 .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(imageVector = icon, contentDescription = "", tint = Color.White, modifier = Modifier.size(18.dp))
+        Icon(imageVector = icon, contentDescription = label, tint = if (lit) Color.Black else Color.White, modifier = Modifier.size(18.dp))
     }
 }
 
