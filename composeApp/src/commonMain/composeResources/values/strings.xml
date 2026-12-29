@@ -1375,4 +1375,16 @@
     <string name="various_artists">Various artists</string>
     <string name="local_song_unplayable">Can't play %1$s. The file is gone, or this phone can't play its format.</string>
     <string name="local_song_stays_here">Music files on this phone only play on this phone.</string>
+    <!-- Lyric translation -->
+    <string name="translation_title">Lyric translation</string>
+    <string name="translation_target">Translate into</string>
+    <string name="translation_google_key">Google Cloud Translation API key (optional)</string>
+    <string name="translation_deepl_key">DeepL API key</string>
+    <string name="translation_openai_url">OpenAI-compatible API base URL (https)</string>
+    <string name="translation_openai_model">Model name</string>
+    <string name="translation_openai_key">OpenAI-compatible API key</string>
+    <string name="translation_key_saved">Key saved. Type to replace it</string>
+    <string name="translation_save">Save</string>
+    <string name="translation_remove">Remove</string>
+    <string name="translation_privacy">Online providers receive the lyric lines you translate. Google works without a key through an unofficial endpoint that may be rate limited or stop working. API keys are kept in the app settings, which settings backups include.</string>
 </resources>
