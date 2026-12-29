@@ -1,6 +1,7 @@
 package com.simohypers.limusic.ui.component.friends
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -53,13 +54,13 @@ internal fun SendSheet(
     val sent by viewModel.sent.collectAsStateWithLifecycle()
     SettingSheet(stringResource(Res.string.friends_send_title), onDismiss) { colors ->
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Cover(song, 44.dp)
-            Column(Modifier.padding(start = 12.dp)) {
-                Text(song.title, style = typo().labelSmall, color = colors.content, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(song.artist, style = typo().bodySmall, color = colors.subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Cover(song, COVER)
+            Column(Modifier.padding(start = 16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(song.title, style = typo().labelMedium, color = colors.content, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(song.artist, style = typo().bodyMedium, color = colors.subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
-        LazyVerticalGrid(GridCells.Adaptive(70.dp), Modifier.heightIn(max = 360.dp)) {
+        LazyVerticalGrid(GridCells.Adaptive(76.dp), Modifier.heightIn(max = 360.dp)) {
             // By name, as they come: a face must not move away from under the finger.
             items(view.friends, key = { it.id }) { friend ->
                 Pick(friend, picked = (friend.id to song.id) in sent, word = stringResource(Res.string.friends_sent)) { viewModel.toggleSent(friend, song) }
@@ -91,9 +92,9 @@ internal fun Pick(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box {
-            FaceCircle(friend.face, friend.name, 48.dp)
+            FaceCircle(friend.face, friend.name, 56.dp)
             if (picked) {
-                Box(Modifier.size(48.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = .85f)), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(56.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = .85f)), contentAlignment = Alignment.Center) {
                     Icon(LimusicIcons.Check, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(24.dp))
                 }
             }

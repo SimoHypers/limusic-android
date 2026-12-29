@@ -1420,7 +1420,6 @@
     <string name="friends_delete_hint">Your nickname, picture and friends, for good and on every device.</string>
     <string name="friends_delete_title">Delete your profile?</string>
     <string name="friends_delete_desc">Your nickname, picture and friends are gone for good, on every device. Your friends are not told.</string>
-    <string name="friends_sent_this">%1$s sent you this</string>
     <string name="friends_sent_you">Sent you this</string>
     <plurals name="friends_more_waiting">
         <item quantity="one">%1$d more from them</item>
@@ -1442,10 +1441,8 @@
     <string name="friends_invite_friend">Invite a friend</string>
     <string name="friends_invited">Invited</string>
     <string name="friends_sent_song">%1$s sent you %2$s</string>
-    <string name="friends_listening_to">Listening to</string>
     <string name="friends_last_played">Last played</string>
     <string name="friends_send_playing">Send what you're playing</string>
-    <string name="friends_sent_to">Sent to %1$s</string>
     <string name="friends_send_to_friend">Send to a friend</string>
     <string name="friends_send_title">Send a song</string>
     <string name="friends_sent">Sent</string>

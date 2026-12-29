@@ -15,7 +15,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
@@ -35,7 +34,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -59,6 +57,11 @@ import com.simohypers.limusic.ui.theme.rounded
 import com.simohypers.limusic.ui.theme.typo
 import com.simohypers.limusic.viewModel.FriendsPage
 import com.simohypers.limusic.viewModel.FriendsViewModel
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import kotlin.io.encoding.Base64
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import limusic.composeapp.generated.resources.Res
@@ -84,11 +87,6 @@ import limusic.composeapp.generated.resources.ltd_scan
 import limusic.composeapp.generated.resources.share
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
-import kotlin.io.encoding.Base64
 
 /** Add friend: the link that makes whoever opens it one, and a place for somebody else's. */
 @Composable
@@ -107,8 +105,7 @@ internal fun AddFriendSheet(
                 Text(link?.let { worksFor(it) }.orEmpty(), style = typo().bodySmall, color = colors.subtitle, modifier = Modifier.weight(1f))
                 TextButton({ viewModel.loadLink(fresh = true) }, enabled = link != null) { Text(stringResource(Res.string.friends_new_link)) }
             }
-            HorizontalDivider(thickness = 0.5.dp, color = colors.disabled.copy(alpha = .3f))
-            Text(stringResource(Res.string.friends_got_code), style = typo().labelSmall, color = colors.content)
+            Text(stringResource(Res.string.friends_got_code), style = typo().titleMedium, color = colors.content, modifier = Modifier.padding(top = 4.dp))
             TheirLink(viewModel)
         }
     }
@@ -216,14 +213,15 @@ internal fun ConfirmFriendSheet(
     val picture =
         remember(owner) { owner.picture?.let { runCatching { Base64.decode(it) }.getOrNull() }?.takeIf { it.size <= PHOTO_MAX_BYTES } }
     SettingSheet(stringResource(Res.string.friends_add_title, owner.name), onDismiss) { colors ->
-        FaceCircle(owner.face, owner.name, 88.dp, Modifier.align(Alignment.CenterHorizontally), picture)
-        Text(
-            stringResource(if (view.signedIn) Res.string.friends_add_desc else Res.string.friends_add_setup_first),
-            style = typo().bodyMedium,
-            color = colors.subtitle,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth(),
-        )
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            FaceCircle(owner.face, owner.name, COVER, picture = picture)
+            Text(
+                stringResource(if (view.signedIn) Res.string.friends_add_desc else Res.string.friends_add_setup_first),
+                style = typo().bodyMedium,
+                color = colors.subtitle,
+                modifier = Modifier.padding(start = 16.dp),
+            )
+        }
         if (view.signedIn) {
             WideButton(stringResource(Res.string.friends_add), busy = busy) { viewModel.accept(page) }
         } else {

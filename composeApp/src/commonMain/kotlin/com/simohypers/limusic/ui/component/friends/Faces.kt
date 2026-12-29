@@ -30,6 +30,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -104,7 +107,8 @@ internal fun FaceCircle(
     val session = koinInject<FriendsSession>()
     val view by session.view.collectAsStateWithLifecycle()
     val image = picture ?: remember(face, view.photos) { session.photo(face) ?: face.cover }
-    Box(modifier.size(size).clip(CircleShape).background(tint(face.tint)), contentAlignment = Alignment.Center) {
+    // The letter is part of the picture, not something to read out next to the name.
+    Box(modifier.size(size).clip(CircleShape).background(tint(face.tint)).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
         Text(
             name.trim().firstOrNull()?.uppercase() ?: "?",
             // By the circle, not by the text size of the phone.
@@ -157,72 +161,69 @@ internal fun OwnFace(
 @Composable
 internal fun FaceOnCover(
     track: FriendTrack,
+    size: Dp = COVER,
     modifier: Modifier = Modifier,
+    bell: Boolean = false,
     onPlay: (() -> Unit)? = null,
     face: @Composable (Dp) -> Unit,
-) {
-    val badge = 30.dp
-    // How far it hangs over the cover.
-    val over = 5.dp
-    Box(modifier) {
-        Box(
+) = Marked(size, mark = face, bell, modifier, side = size * .42f, edge = 2.5.dp, over = size * .07f) {
+    val play = stringResource(Res.string.play)
+    Cover(
+        track,
+        size,
+        if (onPlay == null) {
             Modifier
-                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                .drawWithContent {
-                    drawContent()
-                    val at = size.width + (over - badge / 2).toPx()
-                    drawCircle(Color.Black, (badge / 2 + 2.5.dp).toPx(), Offset(at, at), blendMode = BlendMode.Clear)
-                },
-        ) {
-            val play = stringResource(Res.string.play)
-            Cover(
-                track,
-                COVER,
-                if (onPlay != null) Modifier.clip(rounded(COVER * .15f)).clickable(onClickLabel = play, role = Role.Button, onClick = onPlay) else Modifier,
-                playSign = onPlay != null,
-            )
-        }
-        Box(Modifier.align(Alignment.BottomEnd).offset(over, over)) { face(badge) }
-    }
+        } else {
+            Modifier
+                .clip(rounded(size * .15f))
+                .clickable(onClickLabel = play, role = Role.Button, onClick = onPlay)
+                .semantics { contentDescription = track.title }
+        },
+        playSign = onPlay != null,
+    )
 }
 
 /** The cover a row begins with. */
 internal val COVER = 72.dp
 
-/** The marks stand in holes cut out of the face: it can lie on a picture, so there is no colour to ring them with. */
+/**
+ * Marks stand in holes cut out of the face or the cover: it can lie on a picture, so there is no colour to ring
+ * them with. [over]: how far the [mark] hangs over the corner.
+ */
 @Composable
 private fun Marked(
     size: Dp,
     mark: (@Composable (Dp) -> Unit)?,
     bell: Boolean,
     modifier: Modifier,
+    side: Dp = markOf(size),
+    edge: Dp = 2.dp,
+    over: Dp = 1.dp,
     face: @Composable () -> Unit,
 ) {
-    val side = (size * .3f).coerceIn(9.dp, 16.dp)
-    val edge = 2.dp
-    // How far a mark hangs over the face's square.
-    val over = 1.dp
+    val ring = markOf(size)
     Box(modifier.size(size)) {
         Box(
             Modifier
                 .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                 .drawWithContent {
                     drawContent()
-                    val hole = side.toPx() / 2 + edge.toPx()
-                    val at = this.size.width + over.toPx() - side.toPx() / 2
-                    if (mark != null) drawCircle(Color.Black, hole, Offset(at, at), blendMode = BlendMode.Clear)
-                    if (bell) drawCircle(Color.Black, hole, Offset(at, this.size.width - at), blendMode = BlendMode.Clear)
+                    val at = this.size.width + (over - side / 2).toPx()
+                    if (mark != null) drawCircle(Color.Black, (side / 2 + edge).toPx(), Offset(at, at), blendMode = BlendMode.Clear)
+                    if (bell) drawCircle(Color.Black, (ring / 2 + 2.dp).toPx(), Offset(this.size.width + (1.dp - ring / 2).toPx(), (ring / 2 - 1.dp).toPx()), blendMode = BlendMode.Clear)
                 },
         ) { face() }
         if (mark != null) Box(Modifier.align(Alignment.BottomEnd).offset(over, over)) { mark(side) }
         if (bell) {
             Box(
-                Modifier.align(Alignment.TopEnd).offset(over, -over).size(side).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
+                Modifier.align(Alignment.TopEnd).offset(1.dp, (-1).dp).size(ring).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
                 contentAlignment = Alignment.Center,
-            ) { Icon(LimusicIcons.Notifications, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(side * .72f)) }
+            ) { Icon(LimusicIcons.Notifications, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(ring * .72f)) }
         }
     }
 }
+
+private fun markOf(size: Dp) = (size * .3f).coerceIn(9.dp, 16.dp)
 
 /**
  * The mark of a status, [side] across. Each has a shape of its own, for eyes that do not tell the

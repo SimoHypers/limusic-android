@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -33,8 +32,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -44,30 +46,30 @@ import coil3.compose.AsyncImage
 import com.simohypers.limusic.extension.formatTimeAgo
 import com.simohypers.limusic.friends.Friend
 import com.simohypers.limusic.friends.FriendTrack
+import com.simohypers.limusic.friends.Me
 import com.simohypers.limusic.friends.Status
 import com.simohypers.limusic.ui.component.LimusicLoader
 import com.simohypers.limusic.ui.component.SettingSheet
+import com.simohypers.limusic.ui.component.playerIsPlaying
 import com.simohypers.limusic.ui.component.rememberHolderPainter
 import com.simohypers.limusic.ui.component.rememberSurfaceDarkColors
 import com.simohypers.limusic.ui.icon.Close
 import com.simohypers.limusic.ui.icon.LimusicIcons
-import com.simohypers.limusic.ui.icon.MusicNote
 import com.simohypers.limusic.ui.icon.PlayArrow
 import com.simohypers.limusic.ui.theme.rounded
 import com.simohypers.limusic.ui.theme.typo
 import com.simohypers.limusic.viewModel.FriendsPage
 import com.simohypers.limusic.viewModel.FriendsViewModel
+import kotlin.time.Clock
+import kotlin.time.Instant
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import limusic.composeapp.generated.resources.Res
 import limusic.composeapp.generated.resources.add_to_queue
 import limusic.composeapp.generated.resources.cancel
-import limusic.composeapp.generated.resources.play
 import limusic.composeapp.generated.resources.play_next
 import limusic.composeapp.generated.resources.remove
 import org.jetbrains.compose.resources.stringResource
-import kotlin.time.Clock
-import kotlin.time.Instant
 
 /** The open sheets of Friends, over whatever screen is there. */
 @Composable
@@ -99,6 +101,19 @@ fun FriendsSheets(
 /** The line under a friend's name: their own, else how they are. */
 @Composable
 internal fun lineOf(friend: Friend): String = friend.note.ifEmpty { stringResource(statusWord(friend.status)) }
+
+internal fun oneLine(track: FriendTrack) = listOf(track.title, track.artist).filter { it.isNotBlank() }.joinToString(" • ")
+
+/** The user's own song as friends see it: none that is paused, kept to oneself, or played by somebody invisible. */
+@Composable
+internal fun shownSong(
+    me: Me,
+    viewModel: FriendsViewModel,
+): FriendTrack? {
+    val playing by viewModel.playing.collectAsStateWithLifecycle()
+    val on = playerIsPlaying()
+    return playing.takeIf { on && me.sharing && me.status != Status.Off }
+}
 
 /** How long ago, or null in the first minute, when it would read as if it still played. */
 @Composable
@@ -132,46 +147,58 @@ internal fun Cover(
             modifier = Modifier.size(size).scale(zoomOf(track.thumbnail)),
         )
         if (playSign) {
-            Box(Modifier.size(26.dp).clip(CircleShape).background(Color.Black.copy(alpha = .5f)), contentAlignment = Alignment.Center) {
-                Icon(LimusicIcons.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+            Box(Modifier.size(size * .36f).clip(CircleShape).background(Color.Black.copy(alpha = .5f)), contentAlignment = Alignment.Center) {
+                Icon(LimusicIcons.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(size * .25f))
             }
         }
     }
 }
 
-/** A song in a box of its own: a tap anywhere on it plays it. [listener]: how who plays it right now is. */
+/**
+ * Somebody or a song in one row: the [lead] shows them, then the name, a [second] thing that matters as much, one
+ * [line] of words, and what can be done at the [end].
+ */
 @Composable
-internal fun SongBox(
-    track: FriendTrack,
-    label: String,
-    listener: Status? = null,
-    onDismiss: (() -> Unit)? = null,
-    onPlay: () -> Unit,
+internal fun Entry(
+    name: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    second: String? = null,
+    line: String? = null,
+    lineColour: Color = Color.Unspecified,
+    status: String? = null,
+    clickLabel: String? = null,
+    faint: Boolean = false,
+    end: @Composable () -> Unit = {},
+    lead: @Composable () -> Unit,
 ) {
     val colors = rememberSurfaceDarkColors()
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
             .clip(rounded(14.dp))
-            .background(colors.content.copy(alpha = .06f))
-            .clickable(onClickLabel = stringResource(Res.string.play), onClick = onPlay)
+            .clickable(onClickLabel = clickLabel, onClick = onClick)
+            .semantics { if (status != null) stateDescription = status }
             .padding(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Cover(track, 52.dp, playSign = true)
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (listener != null) {
-                    Icon(LimusicIcons.MusicNote, contentDescription = null, tint = statusColour(listener), modifier = Modifier.size(13.dp))
-                    Spacer(Modifier.width(3.dp))
-                }
-                Text(label, style = typo().bodySmall, color = colors.subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        lead()
+        Column(Modifier.weight(1f).padding(start = 16.dp, end = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(name, style = typo().labelMedium, color = if (faint) colors.subtitle else colors.content, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (second != null) {
+                Text(
+                    second,
+                    style = typo().bodyMedium,
+                    color = colors.content,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
-            Text(track.title, style = typo().labelSmall, color = colors.content, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(track.artist, style = typo().bodySmall, color = colors.subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (line != null) {
+                Text(line, style = typo().bodySmall, color = lineColour.takeOrElse { colors.subtitle }, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
-        if (onDismiss != null) DismissButton(onDismiss)
+        end()
     }
 }
 
@@ -184,6 +211,31 @@ internal fun DismissButton(onClick: () -> Unit) {
             tint = rememberSurfaceDarkColors().subtitle,
             modifier = Modifier.size(18.dp),
         )
+    }
+}
+
+/** Whom a sheet is about, large: over the cover of the [song] that is on, else their face alone. [words] go under it. */
+@Composable
+internal fun Top(
+    name: String,
+    song: FriendTrack?,
+    onPlay: (() -> Unit)? = null,
+    face: @Composable (Dp) -> Unit,
+    words: @Composable () -> Unit,
+) {
+    val colors = rememberSurfaceDarkColors()
+    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (song != null) FaceOnCover(song, 112.dp, onPlay = onPlay, face = face) else face(COVER)
+        Column(Modifier.padding(start = 16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(name, style = typo().headlineLarge, color = colors.content, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (song != null) {
+                Text(song.title, style = typo().labelSmall, color = colors.content, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (song.artist.isNotBlank()) {
+                    Text(song.artist, style = typo().bodyMedium, color = colors.subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            words()
+        }
     }
 }
 

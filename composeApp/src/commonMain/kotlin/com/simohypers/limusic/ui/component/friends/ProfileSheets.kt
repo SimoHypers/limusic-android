@@ -73,6 +73,7 @@ import com.simohypers.limusic.utils.openPicture
 import com.simohypers.limusic.utils.profilePicture
 import com.simohypers.limusic.viewModel.FriendsPage
 import com.simohypers.limusic.viewModel.FriendsViewModel
+import kotlin.random.Random
 import kotlinx.coroutines.launch
 import limusic.composeapp.generated.resources.Res
 import limusic.composeapp.generated.resources.cancel
@@ -95,7 +96,6 @@ import limusic.composeapp.generated.resources.friends_setup_note
 import limusic.composeapp.generated.resources.friends_start
 import limusic.composeapp.generated.resources.save
 import org.jetbrains.compose.resources.stringResource
-import kotlin.random.Random
 
 internal const val PRIVACY_PAGE = "https://limusic.app/privacy/"
 
@@ -211,7 +211,7 @@ private fun ProfileSheet(
     SettingSheet(title, onDismiss, fieldOnTop = true) { colors ->
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                FaceCircle(worn, typed, 60.dp, picture = photo)
+                FaceCircle(worn, typed, COVER, picture = photo)
                 Spacer(Modifier.width(16.dp))
                 OutlinedTextField(
                     value = typed,

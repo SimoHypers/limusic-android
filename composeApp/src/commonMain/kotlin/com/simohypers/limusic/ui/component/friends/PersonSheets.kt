@@ -1,12 +1,10 @@
 package com.simohypers.limusic.ui.component.friends
 
-import limusic.composeapp.generated.resources.friends_asking
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,6 +20,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -40,7 +39,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
@@ -63,19 +62,19 @@ import com.simohypers.limusic.ui.icon.Block
 import com.simohypers.limusic.ui.icon.Check
 import com.simohypers.limusic.ui.icon.Close
 import com.simohypers.limusic.ui.icon.Edit
-import com.simohypers.limusic.ui.icon.OutlinedFlag
 import com.simohypers.limusic.ui.icon.Headphones
 import com.simohypers.limusic.ui.icon.LimusicIcons
 import com.simohypers.limusic.ui.icon.MusicNote
+import com.simohypers.limusic.ui.icon.OutlinedFlag
 import com.simohypers.limusic.ui.icon.PersonRemove
 import com.simohypers.limusic.ui.icon.Send
 import com.simohypers.limusic.ui.icon.Settings
 import com.simohypers.limusic.ui.icon.Visibility
-import com.simohypers.limusic.ui.theme.rounded
 import com.simohypers.limusic.ui.theme.typo
 import com.simohypers.limusic.viewModel.FriendsPage
 import com.simohypers.limusic.viewModel.FriendsViewModel
 import limusic.composeapp.generated.resources.Res
+import limusic.composeapp.generated.resources.friends_asking
 import limusic.composeapp.generated.resources.friends_block
 import limusic.composeapp.generated.resources.friends_block_desc
 import limusic.composeapp.generated.resources.friends_block_title
@@ -89,7 +88,6 @@ import limusic.composeapp.generated.resources.friends_knocks_hint
 import limusic.composeapp.generated.resources.friends_last_played
 import limusic.composeapp.generated.resources.friends_let_in
 import limusic.composeapp.generated.resources.friends_listen_along
-import limusic.composeapp.generated.resources.friends_listening_to
 import limusic.composeapp.generated.resources.friends_more_waiting
 import limusic.composeapp.generated.resources.friends_not_now
 import limusic.composeapp.generated.resources.friends_note_placeholder
@@ -99,9 +97,11 @@ import limusic.composeapp.generated.resources.friends_remove_title
 import limusic.composeapp.generated.resources.friends_report
 import limusic.composeapp.generated.resources.friends_sees
 import limusic.composeapp.generated.resources.friends_send_playing
+import limusic.composeapp.generated.resources.friends_sent
 import limusic.composeapp.generated.resources.friends_sent_you
 import limusic.composeapp.generated.resources.friends_settings
 import limusic.composeapp.generated.resources.friends_shares
+import limusic.composeapp.generated.resources.play
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -120,6 +120,7 @@ internal fun PersonSheet(
         return
     }
     val playing by viewModel.playing.collectAsStateWithLifecycle()
+    val sent by viewModel.sent.collectAsStateWithLifecycle()
     // The player is under both sheets.
     val play: (FriendTrack) -> Unit = {
         viewModel.close(FriendsPage.Everyone)
@@ -130,25 +131,29 @@ internal fun PersonSheet(
     MenuSheet(onDismiss) { run ->
         val colors = rememberSurfaceDarkColors()
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-            Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                FriendFace(friend, 52.dp)
-                Column(Modifier.padding(start = 14.dp)) {
-                    Text(friend.name, style = typo().labelMedium, color = colors.content, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(lineOf(friend), style = typo().bodySmall, color = colors.subtitle, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                }
+            val now = friend.now?.track
+            Top(friend.name, now, onPlay = { run { now?.let(play) } }, face = { FriendFace(friend, it, note = false) }) {
+                Text(lineOf(friend), style = typo().bodySmall, color = colors.subtitle, maxLines = 3, overflow = TextOverflow.Ellipsis)
             }
             val left = view.waiting.filter { it.from == id }
-            Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                left.firstOrNull()?.let { Newest(it, friend, viewModel, play, run) }
-                if (left.size > 1) {
-                    TextButton({ run { viewModel.open(FriendsPage.Everyone) } }) {
-                        Text(pluralStringResource(Res.plurals.friends_more_waiting, left.size - 1, left.size - 1))
-                    }
+            left.firstOrNull()?.let { Newest(it, friend, viewModel, play, run) }
+            if (left.size > 1) {
+                TextButton({ run { viewModel.open(FriendsPage.Everyone) } }, Modifier.padding(horizontal = 8.dp)) {
+                    Text(pluralStringResource(Res.plurals.friends_more_waiting, left.size - 1, left.size - 1))
                 }
-                Song(friend, asked = id in view.asked, first = left.isEmpty(), viewModel, play, run)
             }
-            if (playing != null) {
-                ActionButton(LimusicIcons.Send, Res.string.friends_send_playing) { run { viewModel.sendPlaying(friend) } }
+            Song(friend, asked = id in view.asked, first = left.isEmpty(), viewModel, play, run)
+            playing?.let { song ->
+                val done = (id to song.id) in sent
+                val accent = MaterialTheme.colorScheme.primary.takeIf { done }
+                ActionButton(
+                    if (done) LimusicIcons.Check else LimusicIcons.Send,
+                    if (done) Res.string.friends_sent else Res.string.friends_send_playing,
+                    textColor = accent,
+                    iconColor = accent ?: Color.Unspecified,
+                    subtitle = oneLine(song),
+                    trailing = { Cover(song, 40.dp) },
+                ) { viewModel.toggleSent(friend, song) }
             }
             ActionButton(
                 LimusicIcons.Visibility,
@@ -179,7 +184,7 @@ internal fun PersonSheet(
     }
 }
 
-/** What they play, else what they played last. [first]: nothing above it asks for more. */
+/** What they played last while nothing is on, and what can be done with their song. [first]: nothing above asks for more. */
 @Composable
 private fun Song(
     friend: Friend,
@@ -190,24 +195,39 @@ private fun Song(
     run: (() -> Unit) -> Unit,
 ) {
     val now = friend.now
-    val song = now ?: friend.last ?: return
-    SongBox(
-        song.track,
-        label = if (now != null) stringResource(Res.string.friends_listening_to) else withAgo(stringResource(Res.string.friends_last_played), song.at),
-        listener = friend.status.takeIf { now != null },
-    ) { run { play(song.track) } }
-    if (first) LineUp { next -> run { viewModel.queue(song.track, next) } }
-    if (now == null && !asked) return
-    Button(
-        { viewModel.knock(friend) },
-        colors = if (asked) ButtonDefaults.filledTonalButtonColors() else ButtonDefaults.buttonColors(),
-        modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
-    ) {
-        Icon(if (asked) LimusicIcons.Close else LimusicIcons.Headphones, contentDescription = null, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(stringResource(if (asked) Res.string.friends_asking else Res.string.friends_listen_along), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    val song = now ?: friend.last
+    if (now == null && song != null) SongRow(song.track, withAgo(stringResource(Res.string.friends_last_played), song.at)) { run { play(song.track) } }
+    Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (first && song != null) LineUp { next -> run { viewModel.queue(song.track, next) } }
+        if (now == null && !asked) return@Column
+        Button(
+            { viewModel.knock(friend) },
+            colors = if (asked || !first) ButtonDefaults.filledTonalButtonColors() else ButtonDefaults.buttonColors(),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
+        ) {
+            Icon(if (asked) LimusicIcons.Close else LimusicIcons.Headphones, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(if (asked) Res.string.friends_asking else Res.string.friends_listen_along), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
+
+/** A song that is not on right now, and what it has to do with them. A tap plays it. */
+@Composable
+private fun SongRow(
+    track: FriendTrack,
+    line: String,
+    end: @Composable () -> Unit = {},
+    onPlay: () -> Unit,
+) = Entry(
+    track.title,
+    onClick = onPlay,
+    modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
+    second = track.artist.ifBlank { null },
+    line = line,
+    clickLabel = stringResource(Res.string.play),
+    end = end,
+) { Cover(track, COVER, playSign = true) }
 
 /** The newest thing they left: a song, or a question that wants a yes. */
 @Composable
@@ -220,37 +240,39 @@ private fun Newest(
 ) {
     if (item.kind == ItemKind.Song) {
         val track = item.track ?: return
-        SongBox(
+        SongRow(
             track,
-            label = withAgo(stringResource(Res.string.friends_sent_you), item.at),
-            onDismiss = { viewModel.dismiss(item) },
+            withAgo(stringResource(Res.string.friends_sent_you), item.at),
+            end = { DismissButton { viewModel.dismiss(item) } },
         ) {
             run {
                 viewModel.dismiss(item)
                 play(track)
             }
         }
-        LineUp { next ->
-            run {
-                viewModel.dismiss(item)
-                viewModel.queue(track, next)
+        Box(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp)) {
+            LineUp { next ->
+                run {
+                    viewModel.dismiss(item)
+                    viewModel.queue(track, next)
+                }
             }
         }
         return
     }
     val colors = rememberSurfaceDarkColors()
     val room = item.kind == ItemKind.Room
-    Column(Modifier.fillMaxWidth().clip(rounded(14.dp)).background(colors.content.copy(alpha = .06f)).padding(12.dp)) {
+    Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 16.dp)) {
         Text(
             stringResource(if (room) Res.string.friends_invites else Res.string.friends_knocks, friend.name),
-            style = typo().labelSmall,
+            style = typo().labelMedium,
             color = colors.content,
         )
         Text(
             stringResource(if (room) Res.string.friends_invites_hint else Res.string.friends_knocks_hint),
             style = typo().bodySmall,
             color = colors.subtitle,
-            modifier = Modifier.padding(top = 2.dp, bottom = 8.dp),
+            modifier = Modifier.padding(top = 2.dp, bottom = 10.dp),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             YesButton(item, viewModel, Modifier.weight(1f))
@@ -294,13 +316,7 @@ internal fun OwnSheet(
     MenuSheet(onDismiss, Modifier.rideKeyboard(keepTop = true)) { run ->
         val colors = rememberSurfaceDarkColors()
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-            Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                OwnFace(me, 52.dp)
-                Column(Modifier.padding(start = 14.dp)) {
-                    Text(me.name, style = typo().labelMedium, color = colors.content, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    NoteField(me.note, viewModel::setNote)
-                }
-            }
+            Top(me.name, shownSong(me, viewModel), face = { OwnFace(me, it) }) { NoteField(me.note, viewModel::setNote) }
             listOf(Status.On, Status.Idle, Status.Dnd, Status.Off).forEach { status ->
                 Row(
                     Modifier

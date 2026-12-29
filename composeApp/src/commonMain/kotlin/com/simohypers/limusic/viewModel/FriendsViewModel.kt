@@ -57,7 +57,6 @@ import limusic.composeapp.generated.resources.friends_err_slow_down
 import limusic.composeapp.generated.resources.friends_err_waiting
 import limusic.composeapp.generated.resources.friends_now
 import limusic.composeapp.generated.resources.friends_reported
-import limusic.composeapp.generated.resources.friends_sent_to
 import limusic.composeapp.generated.resources.friends_signed_out_note
 import limusic.composeapp.generated.resources.opening_link
 import limusic.composeapp.generated.resources.play_next
@@ -419,14 +418,6 @@ class FriendsViewModel(
                 _sent.update { if (key in it) it else it + (key to id) }
                 throw e
             }
-        }
-    }
-
-    fun sendPlaying(friend: Friend) {
-        val song = playing.value ?: return
-        act {
-            session.sendSong(listOf(friend.id), song)
-            makeToast(getString(Res.string.friends_sent_to, friend.name))
         }
     }
 

@@ -686,7 +686,7 @@ private fun InviteFriends(
     SettingCard {
         LazyRow(contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)) {
             items(friends, key = { it.id }) { friend ->
-                Pick(friend, picked = (room to friend.id) in invited, word = stringResource(Res.string.friends_invited), modifier = Modifier.width(76.dp)) {
+                Pick(friend, picked = (room to friend.id) in invited, word = stringResource(Res.string.friends_invited), modifier = Modifier.width(80.dp)) {
                     viewModel.invite(friend, room)
                 }
             }

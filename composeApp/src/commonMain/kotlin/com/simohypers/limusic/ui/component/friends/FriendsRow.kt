@@ -68,20 +68,28 @@ fun FriendsRow(
         exit = fadeOut() + shrinkVertically(),
     ) {
         // The first face, not its touch target, stands in line with the page.
-        LazyRow(Modifier.fillMaxWidth().offset(x = (-9).dp)) {
+        LazyRow(Modifier.fillMaxWidth().offset(x = (STAND - WIDE) / 2)) {
             item(key = "") {
                 val state = stringResource(if (view.me.status == Status.Off) Res.string.friends_invisible else statusWord(view.me.status))
-                Standing(stringResource(Res.string.ltd_you), state, Modifier, { viewModel.open(FriendsPage.Mine) }) { OwnFace(view.me, 48.dp) }
+                Standing(stringResource(Res.string.ltd_you), state, Modifier, { viewModel.open(FriendsPage.Mine) }) {
+                    val song = shownSong(view.me, viewModel)
+                    if (song == null) OwnFace(view.me, STAND) else FaceOnCover(song, STAND) { OwnFace(view.me, it) }
+                }
             }
             items(faces, key = { it.id }) { friend ->
-                val state = friend.now?.track?.title ?: stringResource(statusWord(friend.status))
+                val now = friend.now?.track
+                val state = now?.title ?: stringResource(statusWord(friend.status))
+                val bell = view.wants(friend.id)
                 Standing(friend.name.substringBefore(' '), state, Modifier.animateItem(), { viewModel.open(FriendsPage.Person(friend.id)) }) {
-                    FriendFace(friend, 48.dp, bell = view.wants(friend.id))
+                    if (now == null) FriendFace(friend, STAND, bell = bell) else FaceOnCover(now, STAND, bell = bell) { FriendFace(friend, it, note = false) }
                 }
             }
         }
     }
 }
+
+private val STAND = 60.dp
+private val WIDE = 78.dp
 
 @Composable
 private fun Standing(
@@ -93,7 +101,7 @@ private fun Standing(
 ) {
     Column(
         modifier
-            .width(66.dp)
+            .width(WIDE)
             .clip(rounded(14.dp))
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { stateDescription = state }
