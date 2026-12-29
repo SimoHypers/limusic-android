@@ -5,6 +5,7 @@ import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.nullable
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.descriptors.PrimitiveKind
@@ -12,6 +13,8 @@ import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonDecoder
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.modules.SerializersModule
 
 /*
@@ -242,8 +245,8 @@ internal sealed interface ServerMessage {
     @SerialName("state")
     data class State(
         val me: Me,
-        val friends: List<Friend>,
-        val items: List<Item>,
+        @Serializable(with = ReadableFriends::class) val friends: List<Friend>,
+        @Serializable(with = ReadableItems::class) val items: List<Item>,
     ) : ServerMessage
 
     @Serializable
@@ -398,6 +401,28 @@ internal object ItemKindName : KSerializer<ItemKind> {
 
     override fun deserialize(decoder: Decoder) = decoder.decodeString().let { name -> ItemKind.entries.find { it.wire == name } ?: ItemKind.Unknown }
 }
+
+/** A list without the entries this app cannot read: one of them must not cost all the others. */
+internal abstract class Readable<T>(
+    private val entry: KSerializer<T>,
+) : KSerializer<List<T>> {
+    private val all = ListSerializer(entry)
+    override val descriptor = all.descriptor
+
+    override fun serialize(
+        encoder: Encoder,
+        value: List<T>,
+    ) = all.serialize(encoder, value)
+
+    override fun deserialize(decoder: Decoder): List<T> {
+        val from = decoder as JsonDecoder
+        return from.decodeJsonElement().jsonArray.mapNotNull { runCatching { from.json.decodeFromJsonElement(entry, it) }.getOrNull() }
+    }
+}
+
+internal object ReadableFriends : Readable<Friend>(Friend.serializer())
+
+internal object ReadableItems : Readable<Item>(Item.serializer())
 
 /** Anything but a [googleImage] is read as none. */
 internal object GoogleImage : KSerializer<String?> {

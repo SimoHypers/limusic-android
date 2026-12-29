@@ -115,6 +115,19 @@ class ProtocolTest {
         assertEquals(ItemKind.Unknown, item.kind)
     }
 
+    /** The first message is all there is to start from: what cannot be read in it is left out, no more. */
+    @Test
+    fun oneEntryThatCannotBeReadIsLeftOut() {
+        val state =
+            assertIs<ServerMessage.State>(
+                read(
+                    """{"type":"state","me":{"id":"s","name":"Sam"},"friends":[{"id":"l","name":"Leo"},{"id":"x"},7,{"id":"m","name":"Maya","now":{"at":1}},{"id":"n","name":"Noor"}],"items":[{"id":"1","from":"l","kind":"song","at":"soon"},{"id":"2","from":"l","kind":"knock","at":2}]}""",
+                ),
+            )
+        assertEquals(listOf("l", "n"), state.friends.map { it.id })
+        assertEquals(listOf("2"), state.items.map { it.id })
+    }
+
     @Test
     fun aStatusFromANewerAppReadsAsOnline() {
         assertEquals(Status.On, wire.decodeFromString<Status>("\"brb\""))
