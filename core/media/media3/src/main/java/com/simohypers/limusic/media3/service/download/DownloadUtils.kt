@@ -47,7 +47,6 @@ import com.simohypers.limusic.domain.repository.SongRepository
 import com.simohypers.limusic.domain.repository.StreamRepository
 import com.simohypers.limusic.logger.Logger
 import com.simohypers.limusic.media3.R
-import com.simohypers.limusic.media3.extension.holds
 import com.simohypers.limusic.media3.extension.isFullyCached
 import com.simohypers.limusic.media3.extension.streamFile
 import kotlinx.coroutines.CoroutineScope
@@ -97,7 +96,7 @@ internal class DownloadUtils(
         ResolvingDataSource.Factory(
             CacheDataSource
                 .Factory()
-                .setCache(playerCache)
+                .setCache(StreamedPart(playerCache, downloadCache))
                 // Read only: a song that streams while it downloads, at another quality, shares the key.
                 .setCacheWriteDataSinkFactory(null)
                 .setUpstreamDataSourceFactory(
@@ -135,6 +134,8 @@ internal class DownloadUtils(
             // HttpDataSourceException("Malformed URL", ERROR_CODE_FAILED_RUNTIME_CHECK) — a
             // misleading error for what is really "we could not get a stream URL". Fail loudly
             // instead, and let DownloadManager mark the download failed for the true reason.
+            // Before any lookup: the downloader's retries come through here too.
+            downloadCache.checkNoGap(mediaId, dataSpec.position)
             // Refused once this run: the downloader's retries would only ask again for the same no.
             // Pushed back on altogether: ask nothing until the user resumes.
             PlaybackRefusals.blocked.value?.let { throw PushedBackException(it) }
@@ -189,11 +190,7 @@ internal class DownloadUtils(
                 if (mediaId in UnreachableStreams) throw StreamUnreachableException(mediaId)
                 throw NoStreamException(mediaId)
             }
-            // What was streamed of the song counts only when it is this very file: at another quality
-            // the download would be two files in one. A key nothing is kept under reads the network.
-            if (!playerCache.holds(mediaId, streamFile(dataSpecReturn.uri.toString()))) {
-                dataSpecReturn = dataSpecReturn.buildUpon().setKey("$mediaId.download").build()
-            }
+            downloadCache.fillWith(mediaId, streamFile(dataSpecReturn.uri.toString()), dataSpec.position, dataSpec.length)
             return@Factory dataSpecReturn
         }
     val downloadManager: DownloadManager =
@@ -601,6 +598,12 @@ internal class DownloadUtils(
                 ) {
                     val id = download.request.id
                     if (id.startsWith(MERGING_DATA_TYPE.VIDEO)) return
+                    // Not a failure to show. Asked for again it gets a new writer, from the first byte.
+                    if (generateSequence(finalException as Throwable?) { it.cause }.any { it is StartOverException }) {
+                        Logger.i("Download", "$id: its file changed, starting over")
+                        downloadManager.addDownload(download.request)
+                        return
+                    }
                     states[id] = download.state
                     if (download.state != Download.STATE_FAILED) failures -= id
                     when (download.state) {

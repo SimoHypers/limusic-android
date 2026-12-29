@@ -220,12 +220,9 @@ internal fun streamFile(url: String): String {
 
 private const val STREAM_FILE = "limusic_file"
 
-/** Whether [key]'s bytes are known to come from [file] ([streamFile]). */
+/** The file ([streamFile]) [key]'s bytes come from, null when it was never written down. */
 @UnstableApi
-internal fun Cache.holds(
-    key: String,
-    file: String,
-): Boolean = getContentMetadata(key).get(STREAM_FILE, null as String?) == file
+internal fun Cache.fileOf(key: String): String? = getContentMetadata(key).get(STREAM_FILE, null as String?)
 
 /**
  * Drops [key]'s bytes unless they come from [file], which is what gets written from here on. The cache
@@ -237,7 +234,7 @@ internal fun Cache.keepOnly(
     key: String,
     file: String,
 ) {
-    if (holds(key, file)) return
+    if (fileOf(key) == file) return
     removeResource(key)
     // The length goes too: a resource something still reads outlives removeResource, with its metadata.
     applyContentMetadataMutations(key, ContentMetadataMutations().remove(ContentMetadata.KEY_CONTENT_LENGTH).set(STREAM_FILE, file))
