@@ -7,6 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import kotlin.math.abs
 
 class LoudnessAudioProcessorTest {
     private var song: String? = "a"
@@ -34,15 +35,15 @@ class LoudnessAudioProcessorTest {
     ) = play(ShortArray(frames) { value })
 
     @Test
-    fun gainBringsLoudSongsDownToTheTargetAndNeverLifts() {
+    fun gainBringsSongsToTheTargetAndCapsTheLift() {
         assertEquals(1f, loudnessGain(null), 0f)
         assertEquals(1f, loudnessGain(25f), 0f)
         // loudnessDb 0 is a -7 LUFS master: 7 dB down to -14 LUFS.
         assertEquals(0.4467f, loudnessGain(0f), 0.001f)
         assertEquals(0.2239f, loudnessGain(6f), 0.001f)
-        // Already at the target, or quieter: left alone.
         assertEquals(1f, loudnessGain(-7f), 0f)
-        assertEquals(1f, loudnessGain(-12f), 0f)
+        assertEquals(1.4125f, loudnessGain(-10f), 0.001f)
+        assertEquals(1.9953f, loudnessGain(-16f), 0.001f)
     }
 
     @Test
@@ -55,9 +56,22 @@ class LoudnessAudioProcessorTest {
     }
 
     @Test
-    fun aGainAboveOneIsIgnored() {
+    fun aLiftNeverClipsAndLeavesQuietSamplesAlone() {
         gain = 2f
-        assertEquals(listOf<Short>(30000, -30000), play(shortArrayOf(30000, -30000)).toList())
+        assertEquals(listOf<Short>(2000, -2000), play(shortArrayOf(1000, -1000)).toList())
+        val out = play(ShortArray(4_000) { (if (it % 2 == 0) 30_000 else -30_000).toShort() })
+        // Held near full scale rather than clipped flat at 60000 or squashed far below it.
+        assertTrue(out.all { abs(it.toInt()) in 32_001..32_767 })
+    }
+
+    @Test
+    fun bothChannelsOfAFrameTakeTheReductionItsLoudestOneNeeds() {
+        gain = 2f
+        processor.configure(AudioProcessor.AudioFormat(44_100, 2, C.ENCODING_PCM_16BIT))
+        processor.flush()
+        val (left, right) = play(shortArrayOf(10000, 30000))
+        assertEquals(10922f, left.toFloat(), 2f)
+        assertEquals(32767f, right.toFloat(), 2f)
     }
 
     @Test

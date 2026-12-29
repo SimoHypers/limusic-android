@@ -753,10 +753,9 @@ internal class CrossfadeExoPlayerAdapter(
                                 .setEnableAudioOutputPlaybackParameters(enableAudioTrackPlaybackParams)
                                 .setAudioProcessorChain(
                                     DefaultAudioSink.DefaultAudioProcessorChain(
-                                        // Stabilization first: it only ever turns a song down, so the
-                                        // equalizer's boosts get that headroom instead of clipping at
-                                        // full scale, and its preamp keeps meaning headroom relative to
-                                        // a stabilized song. The sleep fade stays last, because it is
+                                        // Stabilization first: it turns most songs down, so the equalizer's
+                                        // boosts get that headroom instead of clipping at full scale, and
+                                        // its preamp keeps meaning headroom relative to a stabilized song. The sleep fade stays last, because it is
                                         // the master attenuation and has to survive everything above.
                                         arrayOf(loudness, equalizer, sleepFade),
                                         SilenceSkippingAudioProcessor(

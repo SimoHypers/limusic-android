@@ -6,9 +6,13 @@ import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.util.UnstableApi
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import kotlin.math.abs
+import kotlin.math.exp
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.pow
 
-/** Integrated loudness volume stabilization brings songs down to, YouTube's and Spotify's reference. */
+/** Integrated loudness volume stabilization brings songs to, YouTube's and Spotify's reference. */
 const val LOUDNESS_TARGET_LUFS = -14f
 
 /**
@@ -17,16 +21,18 @@ const val LOUDNESS_TARGET_LUFS = -14f
  */
 const val YOUTUBE_LOUDNESS_REFERENCE_LUFS = -7f
 
+/** Most a song quieter than the target is lifted. */
+const val MAX_LOUDNESS_BOOST_DB = 6f
+
 /**
  * Volume stabilization's gain for a song with YouTube's `loudnessDb`, as a linear factor: a song
- * louder than [LOUDNESS_TARGET_LUFS] is turned down to it, a quieter one is left as it is, as
- * YouTube does. With no peak data a lift could only be made safe by a limiter, so there is none.
- * No value, or one outside ±20 dB, leaves the song as it is.
+ * louder than [LOUDNESS_TARGET_LUFS] is turned down to it, a quieter one lifted by at most
+ * [MAX_LOUDNESS_BOOST_DB]. No value, or one outside ±20 dB, leaves the song as it is.
  */
 fun loudnessGain(loudnessDb: Float?): Float {
     if (loudnessDb == null || loudnessDb !in -20f..20f) return 1f
     val gainDb = LOUDNESS_TARGET_LUFS - (loudnessDb + YOUTUBE_LOUDNESS_REFERENCE_LUFS)
-    return 10f.pow(minOf(gainDb, 0f) / 20f)
+    return 10f.pow(minOf(gainDb, MAX_LOUDNESS_BOOST_DB) / 20f)
 }
 
 /**
@@ -35,11 +41,12 @@ fun loudnessGain(loudnessDb: Float?): Float {
  * LoudnessEnhancer sat on the audio session every player shares, so the incoming song's gain hit
  * the outgoing one, and rebuilding it per song played a moment unstabilized (#79, #95).
  *
- * [gainFor] gives the linear gain, never above 1, for the song [song] says the output is on. Both
- * are read fresh on every buffer, so the setting and a late loudness value apply mid-song, ramped
- * over [RAMP_MS] so the step does not click. A new song, or a flush, takes its gain at once: at a
- * gapless join or a seek a ramp would play the start at the wrong level. PCM 16-bit only, like the
- * other processors in the chain.
+ * [gainFor] gives the linear gain for the song [song] says the output is on. Both are read fresh
+ * on every buffer, so the setting and a late loudness value apply mid-song, ramped over [RAMP_MS] so
+ * the step does not click. A new song, or a flush, takes its gain at once: at a gapless join or a
+ * seek a ramp would play the start at the wrong level. Above 1 a peak limiter keeps the lifted
+ * samples off full scale: instant attack, so no sample clips, and a short release back to no
+ * reduction. PCM 16-bit only, like the other processors in the chain.
  */
 @UnstableApi
 class LoudnessAudioProcessor(
@@ -57,12 +64,19 @@ class LoudnessAudioProcessor(
     private var gainStep = 0f
     private var rampFramesLeft = 0
 
+    /** Reduction the limiter holds, 1 = none. */
+    private var reduction = 1f
+
+    /** Per-frame step of the release back toward 1. */
+    private var release = 0f
+
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT) {
             return AudioProcessor.AudioFormat.NOT_SET
         }
         channelCount = inputAudioFormat.channelCount
         rampFrames = (inputAudioFormat.sampleRate * RAMP_MS / 1000).coerceAtLeast(1)
+        release = 1f - exp(-1f / (RELEASE_S * inputAudioFormat.sampleRate))
         return inputAudioFormat
     }
 
@@ -74,7 +88,7 @@ class LoudnessAudioProcessor(
         if (remaining == 0) return
 
         val id = song()
-        val target = gainFor(id).coerceIn(0f, 1f)
+        val target = gainFor(id)
         if (!started || id != appliedSong) {
             started = true
             appliedSong = id
@@ -100,8 +114,18 @@ class LoudnessAudioProcessor(
             if (rampFramesLeft > 0) {
                 gain = if (--rampFramesLeft == 0) targetGain else gain + gainStep
             }
+            var frameGain = gain
+            if (gain > 1f) {
+                // One reduction for the whole frame, from its loudest channel: a peak on one side turns
+                // both down, so the stereo image doesn't shift.
+                val start = inputBuffer.position()
+                var peak = 0f
+                for (c in 0 until channelCount) peak = max(peak, abs(inputBuffer.getShort(start + 2 * c) * gain))
+                reduction = min(if (peak > PCM16_MAX) PCM16_MAX / peak else 1f, reduction + (1f - reduction) * release)
+                frameGain = gain * reduction
+            }
             repeat(channelCount) {
-                output.putShort((inputBuffer.short * gain).toInt().toShort())
+                output.putShort((inputBuffer.short * frameGain).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort())
             }
         }
         // Media3 hands over whole frames; this only honours the contract to consume it all.
@@ -114,6 +138,7 @@ class LoudnessAudioProcessor(
 
     override fun onFlush() {
         started = false
+        reduction = 1f
     }
 
     override fun onReset() {
@@ -122,11 +147,15 @@ class LoudnessAudioProcessor(
         gain = 1f
         targetGain = 1f
         rampFramesLeft = 0
+        reduction = 1f
+        release = 0f
         channelCount = 0
         rampFrames = 1
     }
 
     private companion object {
         const val RAMP_MS = 50
+        const val PCM16_MAX = 32767f
+        const val RELEASE_S = 0.1f
     }
 }
