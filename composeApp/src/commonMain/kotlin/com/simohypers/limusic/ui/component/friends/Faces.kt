@@ -1,6 +1,7 @@
 package com.simohypers.limusic.ui.component.friends
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.offset
@@ -18,6 +19,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -27,6 +29,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -36,6 +39,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.simohypers.limusic.friends.Face
 import com.simohypers.limusic.friends.Friend
+import com.simohypers.limusic.friends.FriendTrack
 import com.simohypers.limusic.friends.FriendsSession
 import com.simohypers.limusic.friends.Me
 import com.simohypers.limusic.friends.Status
@@ -43,12 +47,15 @@ import com.simohypers.limusic.friends.TINTS
 import com.simohypers.limusic.ui.icon.LimusicIcons
 import com.simohypers.limusic.ui.icon.MusicNote
 import com.simohypers.limusic.ui.icon.Notifications
+import com.simohypers.limusic.ui.theme.rounded
 import limusic.composeapp.generated.resources.Res
 import limusic.composeapp.generated.resources.friends_dnd
 import limusic.composeapp.generated.resources.friends_idle
 import limusic.composeapp.generated.resources.friends_offline
 import limusic.composeapp.generated.resources.friends_online
+import limusic.composeapp.generated.resources.play
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 
 // The eight colours a face can have, as hue and saturation. Not the theme's: it is somebody's own
@@ -104,9 +111,14 @@ internal fun FaceCircle(
             style = TextStyle(fontSize = with(LocalDensity.current) { (size * .42f).toSp() }, fontWeight = FontWeight.Bold),
             color = tintInk(face.tint),
         )
-        if (image != null) AsyncImage(image, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(size))
+        if (image != null) {
+            AsyncImage(image, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(size).scale(zoomOf(image as? String)))
+        }
     }
 }
+
+/** A video's plain still is 4:3 with black bands above and below, which anything square would show. */
+internal fun zoomOf(url: String?) = if (url.orEmpty().endsWith("hqdefault.jpg")) 1.36f else 1f
 
 /**
  * A friend's face with how they are on it: the mark of their status, or a note in its colour while
@@ -118,11 +130,13 @@ internal fun FriendFace(
     size: Dp,
     modifier: Modifier = Modifier,
     bell: Boolean = false,
+    // Not on the cover of their song, which says it already.
+    note: Boolean = true,
 ) {
     val here = friend.status != Status.Off
     Marked(
         size = size,
-        mark = if (here) ({ StatusMark(friend.status, it, listening = friend.now != null) }) else null,
+        mark = if (here) ({ StatusMark(friend.status, it, listening = note && friend.now != null) }) else null,
         bell = bell,
         modifier = modifier,
     ) { FaceCircle(friend.face, friend.name, size, Modifier.alpha(if (here) 1f else .5f)) }
@@ -135,6 +149,45 @@ internal fun OwnFace(
     size: Dp,
     modifier: Modifier = Modifier,
 ) = Marked(size, mark = { StatusMark(me.status, it) }, bell = false, modifier) { FaceCircle(me.face, me.name, size) }
+
+/**
+ * What somebody plays, with their [face] on its corner in a hole of its own, so that it stands out on any cover.
+ * A tap on the cover plays it, where that is of use.
+ */
+@Composable
+internal fun FaceOnCover(
+    track: FriendTrack,
+    modifier: Modifier = Modifier,
+    onPlay: (() -> Unit)? = null,
+    face: @Composable (Dp) -> Unit,
+) {
+    val badge = 30.dp
+    // How far it hangs over the cover.
+    val over = 5.dp
+    Box(modifier) {
+        Box(
+            Modifier
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                .drawWithContent {
+                    drawContent()
+                    val at = size.width + (over - badge / 2).toPx()
+                    drawCircle(Color.Black, (badge / 2 + 2.5.dp).toPx(), Offset(at, at), blendMode = BlendMode.Clear)
+                },
+        ) {
+            val play = stringResource(Res.string.play)
+            Cover(
+                track,
+                COVER,
+                if (onPlay != null) Modifier.clip(rounded(COVER * .15f)).clickable(onClickLabel = play, role = Role.Button, onClick = onPlay) else Modifier,
+                playSign = onPlay != null,
+            )
+        }
+        Box(Modifier.align(Alignment.BottomEnd).offset(over, over)) { face(badge) }
+    }
+}
+
+/** The cover a row begins with. */
+internal val COVER = 72.dp
 
 /** The marks stand in holes cut out of the face: it can lie on a picture, so there is no colour to ring them with. */
 @Composable

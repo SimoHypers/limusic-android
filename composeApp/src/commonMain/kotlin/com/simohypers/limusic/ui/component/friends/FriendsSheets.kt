@@ -31,6 +31,7 @@ import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
@@ -120,7 +121,7 @@ internal fun Cover(
     modifier: Modifier = Modifier,
     playSign: Boolean = false,
 ) {
-    Box(modifier.size(size).clip(rounded(8.dp)), contentAlignment = Alignment.Center) {
+    Box(modifier.size(size).clip(rounded(size * .15f)), contentAlignment = Alignment.Center) {
         AsyncImage(
             model = track.thumbnail,
             placeholder = rememberHolderPainter(),
@@ -128,11 +129,12 @@ internal fun Cover(
             fallback = rememberHolderPainter(),
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.size(size),
+            modifier = Modifier.size(size).scale(zoomOf(track.thumbnail)),
         )
         if (playSign) {
-            Box(Modifier.size(size).background(Color.Black.copy(alpha = .35f)))
-            Icon(LimusicIcons.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
+            Box(Modifier.size(26.dp).clip(CircleShape).background(Color.Black.copy(alpha = .5f)), contentAlignment = Alignment.Center) {
+                Icon(LimusicIcons.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+            }
         }
     }
 }

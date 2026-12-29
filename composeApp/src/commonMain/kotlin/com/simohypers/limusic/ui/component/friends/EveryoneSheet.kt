@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
@@ -30,6 +29,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -43,8 +44,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -60,12 +63,15 @@ import com.simohypers.limusic.friends.Phase
 import com.simohypers.limusic.friends.Played
 import com.simohypers.limusic.friends.Status
 import com.simohypers.limusic.ui.component.LimusicLoader
+import com.simohypers.limusic.ui.component.playerIsPlaying
 import com.simohypers.limusic.ui.component.rememberSurfaceDarkColors
+import com.simohypers.limusic.ui.icon.Check
 import com.simohypers.limusic.ui.icon.CloudOff
+import com.simohypers.limusic.ui.icon.Headphones
 import com.simohypers.limusic.ui.icon.Info
 import com.simohypers.limusic.ui.icon.LimusicIcons
 import com.simohypers.limusic.ui.icon.PersonAdd
-import com.simohypers.limusic.ui.icon.PlayArrow
+import com.simohypers.limusic.ui.icon.Send
 import com.simohypers.limusic.ui.theme.AppThemeContent
 import com.simohypers.limusic.ui.theme.rounded
 import com.simohypers.limusic.ui.theme.typo
@@ -74,6 +80,7 @@ import com.simohypers.limusic.viewModel.FriendsViewModel
 import kotlinx.coroutines.launch
 import limusic.composeapp.generated.resources.Res
 import limusic.composeapp.generated.resources.friends_add
+import limusic.composeapp.generated.resources.friends_asking
 import limusic.composeapp.generated.resources.friends_asks_along
 import limusic.composeapp.generated.resources.friends_asks_with
 import limusic.composeapp.generated.resources.friends_empty_text
@@ -85,11 +92,14 @@ import limusic.composeapp.generated.resources.friends_intro_text
 import limusic.composeapp.generated.resources.friends_intro_title
 import limusic.composeapp.generated.resources.friends_invisible
 import limusic.composeapp.generated.resources.friends_invite_title
+import limusic.composeapp.generated.resources.friends_listen_along
 import limusic.composeapp.generated.resources.friends_listening_now
 import limusic.composeapp.generated.resources.friends_offline
 import limusic.composeapp.generated.resources.friends_offline_note
 import limusic.composeapp.generated.resources.friends_online
-import limusic.composeapp.generated.resources.friends_sent_this
+import limusic.composeapp.generated.resources.friends_send_playing
+import limusic.composeapp.generated.resources.friends_sent
+import limusic.composeapp.generated.resources.friends_sent_you
 import limusic.composeapp.generated.resources.friends_signed_out_note
 import limusic.composeapp.generated.resources.friends_start
 import limusic.composeapp.generated.resources.friends_update_note
@@ -145,7 +155,7 @@ internal fun EveryoneSheet(
                     else ->
                         Column(Modifier.height(maxHeight - statusBar - 20.dp)) {
                             Header(view.me, viewModel)
-                            Everyone(view, viewModel, play, PaddingValues(start = 12.dp, end = 12.dp, bottom = bottom))
+                            Everyone(view, viewModel, play, PaddingValues(start = 12.dp, end = 8.dp, bottom = bottom))
                         }
                 }
             }
@@ -153,36 +163,27 @@ internal fun EveryoneSheet(
     }
 }
 
-/** The user's own face, status and line, which open their own sheet, and the way to a new friend. */
+/** The user's own row, as friends see it: a tap opens their own sheet. At its end the way to a new friend. */
 @Composable
 private fun Header(
     me: Me,
     viewModel: FriendsViewModel,
 ) {
-    val colors = rememberSurfaceDarkColors()
-    Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 16.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Row(
-            Modifier
-                .weight(1f)
-                .clip(rounded(14.dp))
-                .clickable { viewModel.open(FriendsPage.Mine) }
-                .padding(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            OwnFace(me, 44.dp)
-            Spacer(Modifier.width(12.dp))
-            Column {
-                Text(me.name, style = typo().labelMedium, color = colors.content, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(
-                    me.note.ifEmpty { stringResource(if (me.status == Status.Off) Res.string.friends_invisible else statusWord(me.status)) },
-                    style = typo().bodySmall,
-                    color = colors.subtitle,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-        Spacer(Modifier.width(8.dp))
+    val playing by viewModel.playing.collectAsStateWithLifecycle()
+    val on = playerIsPlaying()
+    // Friends see no song that is paused, kept to oneself, or played by somebody invisible.
+    val song = playing.takeIf { on && me.sharing && me.status != Status.Off }
+    val status = stringResource(if (me.status == Status.Off) Res.string.friends_invisible else statusWord(me.status))
+    Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+        Entry(
+            me.name,
+            song = song,
+            line = me.note.ifEmpty { status },
+            status = status,
+            onClick = { viewModel.open(FriendsPage.Mine) },
+            // As tall without a song: a pause must not move the list under a finger.
+            modifier = Modifier.weight(1f).heightIn(min = COVER + 16.dp),
+        ) { if (song == null) OwnFace(me, FACE) else FaceOnCover(song) { OwnFace(me, it) } }
         FilledTonalIconButton({ viewModel.open(FriendsPage.Add) }) {
             Icon(LimusicIcons.PersonAdd, contentDescription = stringResource(Res.string.friends_add), modifier = Modifier.size(22.dp))
         }
@@ -203,35 +204,26 @@ private fun Everyone(
     LazyColumn(contentPadding = padding) {
         item(key = "note") { Note(view.phase, viewModel::retry) }
         if (left.isNotEmpty()) {
-            title(Res.string.friends_for_you, null)
+            title(Res.string.friends_for_you)
             items(left, key = { (item, _) -> "item ${item.id}" }) { (item, from) -> Left(item, from, viewModel, play, Modifier.animateItem()) }
         }
-        if (on.isNotEmpty()) {
-            title(Res.string.friends_listening_now, on.size)
-            items(on, key = { it.id }) { f -> f.now?.let { Listening(f, it, viewModel, play, Modifier.animateItem()) } }
-        }
-        if (idle.isNotEmpty()) {
-            title(Res.string.friends_online, idle.size)
-            items(idle, key = { it.id }) { Person(it, viewModel, play, Modifier.animateItem()) }
-        }
-        if (off.isNotEmpty()) {
-            title(Res.string.friends_offline, off.size)
-            items(off, key = { it.id }) { Person(it, viewModel, play, Modifier.animateItem()) }
+        listOf(Res.string.friends_listening_now to on, Res.string.friends_online to idle, Res.string.friends_offline to off).forEach { (title, friends) ->
+            if (friends.isEmpty()) return@forEach
+            title(title)
+            items(friends, key = { it.id }) { Person(it, asked = it.id in view.asked, viewModel, play, Modifier.animateItem()) }
         }
     }
 }
 
-private fun LazyListScope.title(
-    text: StringResource,
-    count: Int?,
-) = item(key = text.key) {
-    val colors = rememberSurfaceDarkColors()
-    Row(Modifier.animateItem().padding(start = 8.dp, top = 14.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        val style = typo().bodyMedium.copy(fontWeight = FontWeight.Medium)
-        Text(stringResource(text), style = style, color = colors.subtitle)
-        if (count != null) Text("$count", style = style, color = colors.subtitle.copy(alpha = .6f))
+private fun LazyListScope.title(text: StringResource) =
+    item(key = text.key) {
+        Text(
+            stringResource(text),
+            style = typo().headlineMedium,
+            color = rememberSurfaceDarkColors().content,
+            modifier = Modifier.animateItem().padding(start = 8.dp, top = 18.dp, bottom = 4.dp),
+        )
     }
-}
 
 /** Why the list may be behind. */
 @Composable
@@ -265,83 +257,122 @@ private fun Note(
 
 // --- Rows -------------------------------------------------------------------------------------------
 
-/** What a row starts with, two lines of words, and what it ends with. */
+/**
+ * Somebody in one row: the [lead] shows them, then their name, the [song] that is on, one [line] of words, and what
+ * can be done at the [end].
+ */
 @Composable
-private fun TwoLines(
-    first: String,
-    second: String,
-    onClick: (() -> Unit)?,
+private fun Entry(
+    name: String,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    song: FriendTrack? = null,
+    line: String? = null,
+    lineColour: Color = Color.Unspecified,
+    status: String? = null,
     clickLabel: String? = null,
     faint: Boolean = false,
-    end: (@Composable () -> Unit)? = null,
-    start: @Composable () -> Unit,
+    end: @Composable () -> Unit = {},
+    lead: @Composable () -> Unit,
 ) {
     val colors = rememberSurfaceDarkColors()
     Row(
         modifier
             .fillMaxWidth()
-            .clip(rounded(12.dp))
-            .then(if (onClick != null) Modifier.clickable(onClickLabel = clickLabel, onClick = onClick) else Modifier)
-            .heightIn(min = 52.dp)
-            .padding(horizontal = 8.dp, vertical = 6.dp),
+            .clip(rounded(14.dp))
+            .clickable(onClickLabel = clickLabel, onClick = onClick)
+            .semantics { if (status != null) stateDescription = status }
+            .padding(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        start()
-        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-            Text(first, style = typo().labelSmall, color = if (faint) colors.subtitle else colors.content, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(second, style = typo().bodySmall, color = colors.subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        lead()
+        Column(Modifier.weight(1f).padding(start = 16.dp, end = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(name, style = typo().labelMedium, color = if (faint) colors.subtitle else colors.content, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (song != null) {
+                Text(
+                    listOf(song.title, song.artist).filter { it.isNotBlank() }.joinToString(" • "),
+                    style = typo().bodyMedium,
+                    color = colors.content,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (line != null) {
+                Text(line, style = typo().bodySmall, color = lineColour.takeOrElse { colors.subtitle }, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
-        end?.invoke()
+        end()
     }
 }
 
-/** Somebody listening: them over their song. A tap on the one opens their sheet, on the other plays it. */
+/** What a row does with one tap. In the accent once it is done, when [state] says what a second tap undoes. */
 @Composable
-private fun Listening(
-    friend: Friend,
-    song: Played,
-    viewModel: FriendsViewModel,
-    play: (FriendTrack) -> Unit,
-    modifier: Modifier,
-) {
-    val colors = rememberSurfaceDarkColors()
-    Column(modifier.padding(bottom = 8.dp).clip(rounded(14.dp)).background(colors.content.copy(alpha = .05f))) {
-        TwoLines(
-            friend.name,
-            lineOf(friend),
-            onClick = { viewModel.open(FriendsPage.Person(friend.id)) },
-            modifier = Modifier.background(colors.content.copy(alpha = .05f)),
-        ) { FriendFace(friend, 38.dp) }
-        TwoLines(
-            song.track.title,
-            song.track.artist,
-            onClick = { play(song.track) },
-            clickLabel = stringResource(Res.string.play),
-            end = { Icon(LimusicIcons.PlayArrow, contentDescription = null, tint = colors.subtitle, modifier = Modifier.padding(end = 6.dp).size(20.dp)) },
-        ) { Cover(song.track, 38.dp) }
-    }
+private fun Act(
+    icon: ImageVector,
+    description: String,
+    state: String?,
+    onClick: () -> Unit,
+) = IconButton(onClick, Modifier.size(44.dp, 48.dp).semantics { if (state != null) stateDescription = state }) {
+    Icon(
+        icon,
+        contentDescription = description,
+        tint = if (state != null) MaterialTheme.colorScheme.primary else rememberSurfaceDarkColors().subtitle,
+        modifier = Modifier.size(22.dp),
+    )
 }
 
-/** Somebody who plays nothing now: how they are, or what they played last when they are gone, which its cover plays. */
+/**
+ * A friend: over the cover of their song while they listen, which a tap plays, else their face and what they
+ * played last. The row opens their sheet; asking to listen along and sending them the user's own song take one tap.
+ */
 @Composable
 private fun Person(
     friend: Friend,
+    asked: Boolean,
     viewModel: FriendsViewModel,
     play: (FriendTrack) -> Unit,
     modifier: Modifier,
 ) {
+    val mine by viewModel.playing.collectAsStateWithLifecycle()
+    val sent by viewModel.sent.collectAsStateWithLifecycle()
     val off = friend.status == Status.Off
-    val last = friend.last
-    TwoLines(
+    val now = friend.now?.track
+    val last = friend.last?.takeIf { now == null }
+    val status = stringResource(statusWord(friend.status))
+    val asking = stringResource(Res.string.friends_asking)
+    Entry(
         friend.name,
-        if (off && last != null) withAgo(last.track.title, last.at) else lineOf(friend),
         onClick = { viewModel.open(FriendsPage.Person(friend.id)) },
         modifier = modifier,
+        song = now,
+        line =
+            when {
+                asked -> asking
+                !off && friend.note.isNotEmpty() -> friend.note
+                last != null -> withAgo(last.track.title, last.at)
+                else -> status.takeIf { now == null }
+            },
+        lineColour = if (asked) MaterialTheme.colorScheme.primary else Color.Unspecified,
+        status = status,
         faint = off,
-        end = last?.let { { LastCover(it.track, Modifier.alpha(if (off) .6f else 1f)) { play(it.track) } } },
-    ) { FriendFace(friend, 38.dp) }
+        end = {
+            if (last != null) LastCover(last.track, Modifier.alpha(if (off) .6f else 1f)) { play(last.track) }
+            if (now != null || asked) {
+                Act(LimusicIcons.Headphones, stringResource(Res.string.friends_listen_along), asking.takeIf { asked }) { viewModel.knock(friend) }
+            }
+            mine?.let { song ->
+                val done = (friend.id to song.id) in sent
+                Act(
+                    if (done) LimusicIcons.Check else LimusicIcons.Send,
+                    stringResource(Res.string.friends_send_playing),
+                    if (done) stringResource(Res.string.friends_sent) else null,
+                ) { viewModel.toggleSent(friend, song) }
+            }
+        },
+    ) { if (now == null) FriendFace(friend, FACE) else FaceOnCover(now, onPlay = { play(now) }) { FriendFace(friend, it, note = false) } }
 }
+
+private val FACE = 48.dp
 
 @Composable
 private fun LastCover(
@@ -350,9 +381,9 @@ private fun LastCover(
     onPlay: () -> Unit,
 ) {
     Box(
-        Modifier.size(44.dp).clip(rounded(10.dp)).clickable(onClickLabel = stringResource(Res.string.play), onClick = onPlay),
+        Modifier.size(48.dp).clip(rounded(10.dp)).clickable(onClickLabel = stringResource(Res.string.play), onClick = onPlay),
         contentAlignment = Alignment.Center,
-    ) { Cover(track, 34.dp, modifier) }
+    ) { Cover(track, 40.dp, modifier) }
 }
 
 /** Something a friend left: a song, which a tap plays, or a question with its yes. */
@@ -366,32 +397,31 @@ private fun Left(
 ) {
     if (item.kind == ItemKind.Song) {
         val track = item.track ?: return
-        TwoLines(
-            track.title,
-            withAgo(stringResource(Res.string.friends_sent_this, from.name), item.at),
-            onClick = {
-                viewModel.dismiss(item)
-                play(track)
-            },
+        val open = {
+            viewModel.dismiss(item)
+            play(track)
+        }
+        Entry(
+            from.name,
+            onClick = open,
             modifier = modifier,
+            song = track,
+            line = withAgo(stringResource(Res.string.friends_sent_you), item.at),
             clickLabel = stringResource(Res.string.play),
             end = { DismissButton { viewModel.dismiss(item) } },
-        ) { Cover(track, 38.dp, playSign = true) }
+        ) { FaceOnCover(track, onPlay = open) { FriendFace(from, it, note = false) } }
         return
     }
-    val room = item.kind == ItemKind.Room
-    TwoLines(
+    Entry(
         from.name,
-        stringResource(if (room) Res.string.friends_asks_along else Res.string.friends_asks_with),
         onClick = { viewModel.open(FriendsPage.Person(from.id)) },
         modifier = modifier,
+        line = stringResource(if (item.kind == ItemKind.Room) Res.string.friends_asks_along else Res.string.friends_asks_with),
         end = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                YesButton(item, viewModel, Modifier.height(34.dp), PaddingValues(horizontal = 14.dp))
-                DismissButton { viewModel.dismiss(item) }
-            }
+            YesButton(item, viewModel, Modifier.height(36.dp), PaddingValues(horizontal = 14.dp))
+            DismissButton { viewModel.dismiss(item) }
         },
-    ) { FriendFace(from, 38.dp) }
+    ) { FriendFace(from, FACE) }
 }
 
 // --- Before there is anybody --------------------------------------------------------------------------
