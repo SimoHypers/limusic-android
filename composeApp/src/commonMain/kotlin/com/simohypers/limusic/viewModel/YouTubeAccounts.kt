@@ -204,7 +204,7 @@ class YouTubeAccounts(
     suspend fun replaceCookie(fresh: String) =
         op {
             val live = dataStoreManager.cookie.first()
-            if (sapisid(fresh) == null || sapisid(fresh) != sapisid(live)) return@op
+            if (!isFresher(fresh, live)) return@op
             val row = _saved.value.firstOrNull { sapisid(it.cache) == sapisid(live) }
             row?.let { accountRepository.insertGoogleAccount(it.copy(cache = fresh)).firstOrNull() }
             dataStoreManager.setCookie(fresh, dataStoreManager.pageId.first().ifEmpty { null }, dataStoreManager.authUser.first())
@@ -316,7 +316,24 @@ internal fun sameJar(
     return pairs(a) == pairs(b)
 }
 
-/** The jar's SAPISID: one per Google sign-in, so it tells two saved logins apart. Null = not signed in. */
+/**
+ * Whether the web view's [jar] holds a session. YouTube answers a dead one by clearing its cookies, all
+ * but the `__Secure-3P*` ones: [sapisid] can still name the account then, but no request can be signed
+ * with what is left. The page may sign itself in again a moment later.
+ */
+internal fun holdsSession(jar: String): Boolean =
+    jar.split(';').map { it.trim() }.any { it.startsWith("SAPISID=") && it != "SAPISID=" }
+
+/** Whether the web view's [jar] can replace [current]: a session of the same account, with other cookies. */
+internal fun isFresher(
+    jar: String,
+    current: String,
+): Boolean = holdsSession(jar) && sapisid(jar) == sapisid(current) && !sameJar(jar, current)
+
+/**
+ * The jar's SAPISID: one per Google sign-in, so it tells two saved logins apart. Null = no account.
+ * An old saved jar may only have the second name; for a jar from the web view ask [holdsSession] too.
+ */
 internal fun sapisid(cookie: String?): String? {
     val parts = cookie?.split(';')?.map { it.trim() } ?: return null
     return listOf("SAPISID=", "__Secure-3PAPISID=")
