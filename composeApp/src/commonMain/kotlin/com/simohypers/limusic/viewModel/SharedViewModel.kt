@@ -45,6 +45,7 @@ import com.simohypers.limusic.domain.extension.isSong
 import com.simohypers.limusic.domain.extension.isVideo
 import com.simohypers.limusic.domain.manager.DataStoreManager
 import com.simohypers.limusic.domain.data.model.lyrics.RomanizationLanguage
+import com.simohypers.limusic.domain.manager.DataStoreManager.Values.FALSE
 import com.simohypers.limusic.domain.manager.DataStoreManager.Values.TRUE
 import com.simohypers.limusic.domain.mediaservice.handler.ControlState
 import com.simohypers.limusic.domain.mediaservice.handler.NowPlayingTrackState
@@ -1436,6 +1437,13 @@ class SharedViewModel(
         viewModelScope.launch { dataStoreManager.putString(FLAT_PROGRESS_BAR, if (on) TRUE else "") }
     }
 
+    // On unless turned off, so "" (never set) reads as on.
+    val coverLyric: StateFlow<Boolean> = dataStoreManager.getString(COVER_LYRIC).map { it != FALSE }.stateInStored()
+
+    fun setCoverLyric(on: Boolean) {
+        viewModelScope.launch { dataStoreManager.putString(COVER_LYRIC, if (on) TRUE else FALSE) }
+    }
+
     // Off by default: the 56dp tab bar is a taste, not a fix, so existing users keep Material's 80dp.
     val compactNavBar: StateFlow<Boolean> = dataStoreManager.getString(COMPACT_NAV_BAR).map { it == TRUE }.stateInStored()
 
@@ -1662,5 +1670,6 @@ private fun String.isCanvasVideoUrl(): Boolean = contains(".mp4") || contains(".
 private const val NEW_PLAYLIST_WHERE = "new_playlist_where"
 internal const val ARTWORK_COLOR = "artwork_color"
 private const val FLAT_PROGRESS_BAR = "flat_progress_bar"
+private const val COVER_LYRIC = "cover_lyric"
 private const val COMPACT_NAV_BAR = "compact_nav_bar"
 private const val BOTTOM_BAR_TABS = "bottom_bar_tabs"
