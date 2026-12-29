@@ -1356,4 +1356,20 @@
     <string name="various_artists">Varios artistas</string>
     <string name="local_song_unplayable">No se pudo reproducir %1$s. Ya no está el archivo o este teléfono no puede reproducirlo.</string>
     <string name="local_song_stays_here">Archivos de música en este teléfono solo se reproducen en este teléfono.</string>
+    <string name="suggestions">Sugerencias</string>
+    <string name="suggestions_hint">Según lo que hay en esta playlist</string>
+    <string name="suggestions_failed">No se pudieron cargar las sugerencias.</string>
+    <string name="add_to_this_playlist">Añadir %1$s a esta playlist</string>
+    <string name="clear_added_songs">Limpiar canciones añadidas</string>
+    <string name="clear_added_songs_hint">Lo que añadiste con "A continuación" o "Añadir a la cola"</string>
+    <string name="clear_entire_queue">Limpiar la cola entera</string>
+    <string name="clear_entire_queue_hint">Todo menos la canción reproduciéndose</string>
+    <string name="save_queue">Añadir la cola a una playlist</string>
+    <plurals name="remove_n_from_queue">
+        <item quantity="one">¿Quitar %1$d canción de la cola?</item>
+        <item quantity="many">¿Quitar %1$d de canciones de la cola?</item>
+        <item quantity="other">¿Quitar %1$d canciones de la cola?</item>
+    </plurals>
+    <string name="playback_skipped_silent">%1$s omitido: Su servidor de audio no respondió</string>
+    <string name="audio_servers_silent">Los servidores de YouTube no respondieron. Revisa tu conexión, VPN o firewall y presiona reproducir.</string>
 </resources>
