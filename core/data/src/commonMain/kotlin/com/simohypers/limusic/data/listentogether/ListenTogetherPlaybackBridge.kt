@@ -44,7 +44,8 @@ private val YOUTUBE_ID = Regex("[A-Za-z0-9_-]{11}")
 /**
  * Host: the queue index of a row a guest names. A guest's queue is the one it was sent: the
  * playing track at 0, then the rows after it that may cross the wire, so a row that can't is not
- * counted. With [id] the row must hold that track; a queue that moved meanwhile is searched for it.
+ * counted. With [id] the row must hold that track; a queue that moved meanwhile is searched for it,
+ * and 0 is also how a guest names a track that has played.
  */
 internal fun guestRow(
     ids: List<String>,
@@ -59,7 +60,29 @@ internal fun guestRow(
             (current + 1 until ids.size).filter { YOUTUBE_ID.matches(ids[it]) }.getOrNull(index - 1)
         }
     if (id == null) return at
-    return at?.takeIf { ids[it] == id } ?: (current + 1 until ids.size).firstOrNull { ids[it] == id }
+    val played = if (index == 0) ids.take(current).lastIndexOf(id).takeIf { it >= 0 } else null
+    return at?.takeIf { ids[it] == id } ?: played ?: (current + 1 until ids.size).firstOrNull { ids[it] == id }
+}
+
+/**
+ * Guest: what goes above the host's new [track] and its [upcoming] in the queue (desktop #971), out of
+ * the room's [rows] with the one at [current] playing: all that played, the one it replaces included.
+ * Not when it is the same one loaded again, and when the host went back, not what is coming up once
+ * more: then the rows since [track] are the ones that follow it.
+ */
+internal fun roomHistory(
+    rows: List<Track>,
+    current: Int,
+    track: String,
+    upcoming: List<String>,
+): List<Track> {
+    val played = rows.take(current + 1)
+    val back =
+        played.indices.lastOrNull { at ->
+            val since = played.drop(at + 1).map { it.videoId }
+            played[at].videoId == track && since == upcoming.take(since.size)
+        }
+    return if (back == null) played else played.take(back)
 }
 
 /** What the guest reacts to. A data class so `distinctUntilChanged` compares every field. */
@@ -106,6 +129,12 @@ class ListenTogetherPlaybackBridge(
     private var lastPublishedTrackId: String? = null
     private var lastAppliedTrackId: String? = null
     private var lastAppliedQueueIds: List<String> = emptyList()
+
+    /**
+     * Guest: the queue here is the room's, so the rows above the playing one are what was heard in it.
+     * Not yet on joining, where they are this phone's own.
+     */
+    private var roomRows = false
 
     /**
      * Whether the room was playing before the command currently being applied.
@@ -226,7 +255,12 @@ class ListenTogetherPlaybackBridge(
             }
             .distinctUntilChanged()
             .collect { (snapshot, shouldFollow) ->
-                if (!shouldFollow) return@collect
+                if (!shouldFollow) {
+                    // The queue is this phone's own again, and the next room is loaded from scratch.
+                    roomRows = false
+                    lastAppliedTrackId = null
+                    return@collect
+                }
                 val (track, isPlaying, position, _, queueIds) = snapshot
                 Logger.i(TAG, "Room says: track=${track?.id} playing=$isPlaying pos=$position queue=${queueIds.size}")
                 applyingRemote = true
@@ -366,7 +400,14 @@ class ListenTogetherPlaybackBridge(
         withContext(Dispatchers.Main) {
             // The playing track carries on when only the queue changed.
             handler.followingRoom = true
-            handler.playRoomQueue(ordered.map { it.toRoomTrack() }, playWhenReady, keepPosition)
+            val played =
+                if (roomRows) {
+                    roomHistory(handler.queueData.value?.data?.listTracks.orEmpty(), handler.currentOrderIndex(), info.id, ordered.drop(1).map { it.id })
+                } else {
+                    emptyList()
+                }
+            roomRows = true
+            handler.playRoomQueue(played + ordered.map { it.toRoomTrack() }, playWhenReady, keepPosition, current = played.size)
         }
     }
 

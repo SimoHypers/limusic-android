@@ -1588,11 +1588,13 @@ internal class MediaServiceHandlerImpl(
         tracks: List<Track>,
         playWhenReady: Boolean,
         positionMs: Long,
+        current: Int,
     ) {
-        if (tracks.isEmpty()) return
+        if (current !in tracks.indices) return
         generation++
         resetQueue()
         q.items = tracks.toMutableList()
+        q.current = current
         playlistType = null
         sync(startPositionMs = positionMs, playWhenReady = playWhenReady)
     }
