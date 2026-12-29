@@ -408,7 +408,7 @@ internal class MessageCodec {
             title = str("title"),
             artist = str("artist"),
             duration = long("duration_ms"),
-            thumbnail = str("thumbnail"),
+            thumbnail = str("thumbnail").takeIf(::isGoogleImage).orEmpty(),
             suggestedBy = str("queued_by"),
         )
 

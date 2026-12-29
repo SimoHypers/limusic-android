@@ -23,13 +23,13 @@ class SyncWireTest {
                 albumName = "Album",
                 albumId = "MPREb_x",
                 durationSeconds = 213,
-                thumbnails = "https://t",
+                thumbnails = "https://i.ytimg.com/t",
                 videoType = "MUSIC_VIDEO_TYPE_ATV",
             )
         val wire = row.toWire()
         assertEquals(
             """{"played_at":1765100123,"secs":187,"song":{"id":"dQw4w9WgXcQ","title":"Song","artists":[{"name":"A","id":"UCa"},{"name":"B"}],""" +
-                """"album":{"name":"Album","id":"MPREb_x"},"duration_s":213,"thumbnail":"https://t","video":false}}""",
+                """"album":{"name":"Album","id":"MPREb_x"},"duration_s":213,"thumbnail":"https://i.ytimg.com/t","video":false}}""",
             wire.toString(),
         )
         val (listen, song) = wire.toPlay()!!
@@ -37,6 +37,8 @@ class SyncWireTest {
         assertEquals(listOf("UCa", ""), song.artistId)
         assertEquals("3:33", song.duration)
         assertEquals("MUSIC_VIDEO_TYPE_ATV", song.videoType)
+        assertEquals("https://i.ytimg.com/t", song.thumbnails)
+        assertNull(row.copy(thumbnails = "https://evil.com/t").toWire().toPlay()!!.second.thumbnails)
     }
 
     @Test
@@ -71,8 +73,6 @@ class SyncWireTest {
     }
 
     @Test
-    fun theLookGoesOutAndIsLaidOverWhatIsHere() {
-    @Test
     fun aChangeMadeHereBeatsAClockThatRunsAhead() {
         // The other device's clock is a day ahead: its marks are from this one's future.
         val ahead = SearchState(items = listOf(SearchMark("ahead", 9_000)), removed = listOf(SearchMark("gone", 9_500)), clearedAt = 0)
@@ -90,6 +90,8 @@ class SyncWireTest {
         assertEquals(9_001, stampAfter(now = 5, newest = 9_000))
     }
 
+    @Test
+    fun theLookGoesOutAndIsLaidOverWhatIsHere() {
         val phone = Json.parseToJsonElement("""{"theme":"BREEZE","accent":"E11D48","hue":null,"radius":12.0,"fontBody":"DM_SANS","fontFiles":["/f.ttf"]}""").jsonObject
         val wire = phone.toThemeWire(at = 9)
         assertEquals(JsonPrimitive("breeze"), wire["theme"])

@@ -100,6 +100,21 @@ data class TrackInfo(
     val suggestedBy: String = "",
 )
 
+private val IMAGE_HOSTS = listOf("googleusercontent.com", "ggpht.com", "ytimg.com")
+
+/**
+ * Whether [url] is a picture on one of Google's image hosts, the only ones YouTube's covers are on.
+ * The host has to be plain letters, digits, dots and dashes up to the first slash, so no other URL
+ * parser can read a different one out of it.
+ */
+fun isGoogleImage(url: String): Boolean {
+    val rest = url.removePrefix("https://")
+    if (rest == url || '/' !in rest) return false
+    val host = rest.substringBefore('/')
+    return host.all { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' || it == '.' || it == '-' } &&
+        IMAGE_HOSTS.any { host == it || host.endsWith(".$it") }
+}
+
 @Serializable
 data class UserInfo(
     val userId: String = "",

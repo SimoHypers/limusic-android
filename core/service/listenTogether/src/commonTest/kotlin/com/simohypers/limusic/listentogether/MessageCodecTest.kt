@@ -189,9 +189,9 @@ class MessageCodecTest {
             LinkStatus(
                 items =
                     listOf(
-                        LinkItem(TrackInfo(id = "dQw4w9WgXcQ", title = "x", artist = "y", thumbnail = "t")),
-                        LinkItem(TrackInfo(id = "a-B_c123456", title = "z", artist = "w", thumbnail = "u"), queued = true, queuedFrom = "Album", autoplay = true),
-                        LinkItem(TrackInfo(id = "s0", title = "s", artist = "v", thumbnail = "r"), suggested = true),
+                        LinkItem(TrackInfo(id = "dQw4w9WgXcQ", title = "x", artist = "y", thumbnail = "https://i.ytimg.com/t")),
+                        LinkItem(TrackInfo(id = "a-B_c123456", title = "z", artist = "w", thumbnail = "https://i.ytimg.com/u"), queued = true, queuedFrom = "Album", autoplay = true),
+                        LinkItem(TrackInfo(id = "s0", title = "s", artist = "v", thumbnail = "https://i.ytimg.com/r"), suggested = true),
                     ),
                 offset = 2,
                 current = 1,
@@ -203,9 +203,9 @@ class MessageCodecTest {
             )
         val json = codec.encode(MessageTypes.LINK_STATUS, LinkStatusPayload(status))!!
         assertEquals(
-            """{"type":"link_status","status":{"items":[{"id":"dQw4w9WgXcQ","title":"x","artist":"y","thumbnail":"t","duration_ms":0},""" +
-                """{"id":"a-B_c123456","title":"z","artist":"w","thumbnail":"u","duration_ms":0,"queued":true,"queued_from":"Album","autoplay":true},""" +
-                """{"id":"s0","title":"s","artist":"v","thumbnail":"r","duration_ms":0,"suggested":true}],""" +
+            """{"type":"link_status","status":{"items":[{"id":"dQw4w9WgXcQ","title":"x","artist":"y","thumbnail":"https://i.ytimg.com/t","duration_ms":0},""" +
+                """{"id":"a-B_c123456","title":"z","artist":"w","thumbnail":"https://i.ytimg.com/u","duration_ms":0,"queued":true,"queued_from":"Album","autoplay":true},""" +
+                """{"id":"s0","title":"s","artist":"v","thumbnail":"https://i.ytimg.com/r","duration_ms":0,"suggested":true}],""" +
                 """"offset":2,"current":1,"shuffle":true,"dynamic":true,"repeat":"all","source":"Mix","autoplay":true}}""",
             json,
         )
@@ -270,5 +270,40 @@ class MessageCodecTest {
         val json = codec.encode(MessageTypes.REMOTE, RemotePayload(RemoteAction.PlayTrack(track)))!!
         val (_, payload) = codec.decode(json.replace("\"type\":\"remote\"", "\"type\":\"remote\",\"from\":\"d\""))!!
         assertEquals(RemotePayload(RemoteAction.PlayTrack(track), from = "d"), payload)
+    }
+
+    @Test
+    fun onlyCoversOnGooglesImageHostsAreRead() {
+        listOf(
+            "https://lh3.googleusercontent.com/abc=w544-h544-l90-rj",
+            "https://yt3.ggpht.com/a",
+            "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg?sqp=a&rs=b",
+        ).forEach { assertTrue(isGoogleImage(it), it) }
+        listOf(
+            "",
+            "\\\\evil\\share\\a.jpg",
+            "/home/me/a.jpg",
+            "file://evil/share/a.jpg",
+            "http://i.ytimg.com/a.jpg",
+            "https://192.168.1.1/reboot",
+            "https://evilytimg.com/a",
+            "https://ytimg.com.evil.com/a",
+            "https://i.ytimg.com@evil.com/a",
+            "https://evil.com#.ytimg.com/a",
+            "https://evil.com?.ytimg.com/a",
+            "https://evil.com\\.ytimg.com/a",
+            "https://i.ytimg.com:8080/a",
+            "https://evil.com/.ytimg.com/a",
+            "https://i.ytimg.com",
+        ).forEach { assertFalse(isGoogleImage(it), it) }
+
+        // Every track that arrives, wherever it sits in a message.
+        fun decoded(cover: String): PlaybackActionPayload {
+            val track = """{"id":"dQw4w9WgXcQ","title":"t","artist":"a","thumbnail":"$cover"}"""
+            return codec.decode("""{"type":"sync_playback","kind":"change_track","track":$track,"queue":[$track]}""")!!.second as PlaybackActionPayload
+        }
+        val dropped = decoded("https://evil.com/a.jpg")
+        assertEquals(listOf("", ""), listOf(dropped.trackInfo!!.thumbnail, dropped.queue.single().thumbnail))
+        assertEquals("https://i.ytimg.com/a.jpg", decoded("https://i.ytimg.com/a.jpg").trackInfo!!.thumbnail)
     }
 }

@@ -5,6 +5,7 @@ import com.simohypers.limusic.domain.data.entities.ListenRow
 import com.simohypers.limusic.domain.data.entities.SongEntity
 import com.simohypers.limusic.domain.extension.epochMillisToLocalDateTime
 import com.simohypers.limusic.domain.utils.MusicVideoType
+import com.simohypers.limusic.listentogether.isGoogleImage
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
@@ -96,7 +97,7 @@ internal fun JsonElement.toPlay(): Pair<ListenEntity, SongEntity>? {
             isAvailable = true,
             isExplicit = false,
             likeStatus = "",
-            thumbnails = song.str("thumbnail"),
+            thumbnails = song.str("thumbnail")?.takeIf(::isGoogleImage),
             title = song.str("title").orEmpty(),
             videoType = if (song.bool("video")) "MUSIC_VIDEO_TYPE_OMV" else "MUSIC_VIDEO_TYPE_ATV",
             category = null,
@@ -129,7 +130,6 @@ internal const val MAX_SEARCHES = 50
 internal fun searchKey(q: String): String = q.trim().replace(Regex("\\s+"), " ").lowercase()
 
 /**
-/**
  * The time of a change made here: [now], or just after the [newest] mark known. After a device whose
  * clock runs ahead, the clock alone would file this change as the older one and the next merge undo it.
  */
@@ -140,6 +140,7 @@ internal fun stampAfter(
 
 internal fun SearchState.stamp(now: Long): Long = stampAfter(now, (items + removed).fold(clearedAt) { newest, m -> maxOf(newest, m.at) })
 
+/**
  * Both lists as one: per search the latest time wins, and a search goes when a clear or a removal
  * came after it. Removals stay so a device that still has the search learns it went.
  */
