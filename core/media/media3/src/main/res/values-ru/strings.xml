@@ -5,4 +5,9 @@
     <string name="like">Нравиться</string>
     <string name="download">Скачать</string>
     <string name="downloaded">Скачано</string>
+    <string name="search">Поиск</string>
+    <string name="songs">Песни</string>
+    <string name="playlists">Плейлисты</string>
+    <string name="library">Медиатека</string>
+    <string name="home">Главная</string>
 </resources>
