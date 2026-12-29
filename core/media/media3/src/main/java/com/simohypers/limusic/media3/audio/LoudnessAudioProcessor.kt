@@ -102,7 +102,7 @@ class LoudnessAudioProcessor(
         }
 
         val output = replaceOutputBuffer(remaining)
-        if (gain == 1f && rampFramesLeft == 0) {
+        if (gain == 1f && rampFramesLeft == 0 && reduction == 1f) {
             output.put(inputBuffer)
             output.flip()
             return
@@ -115,13 +115,16 @@ class LoudnessAudioProcessor(
                 gain = if (--rampFramesLeft == 0) targetGain else gain + gainStep
             }
             var frameGain = gain
-            if (gain > 1f) {
+            // Back at 1 or below, the limiter still lets go over its own time: dropped at once, it clicks.
+            if (gain > 1f || reduction < 1f) {
                 // One reduction for the whole frame, from its loudest channel: a peak on one side turns
                 // both down, so the stereo image doesn't shift.
                 val start = inputBuffer.position()
                 var peak = 0f
                 for (c in 0 until channelCount) peak = max(peak, abs(inputBuffer.getShort(start + 2 * c) * gain))
-                reduction = min(if (peak > PCM16_MAX) PCM16_MAX / peak else 1f, reduction + (1f - reduction) * release)
+                val released = reduction + (1f - reduction) * release
+                // The last steps are too small for a float to take, so it would never quite reach 1.
+                reduction = min(if (peak > PCM16_MAX) PCM16_MAX / peak else 1f, if (released > RELEASED) 1f else released)
                 frameGain = gain * reduction
             }
             repeat(channelCount) {
@@ -157,5 +160,8 @@ class LoudnessAudioProcessor(
         const val RAMP_MS = 50
         const val PCM16_MAX = 32767f
         const val RELEASE_S = 0.1f
+
+        /** Close enough to no reduction: a step of 0.004 dB. */
+        const val RELEASED = 0.9995f
     }
 }

@@ -16,6 +16,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -60,7 +61,11 @@ internal fun TranslationToggle(
 ) {
     if (state == LyricsTranslationState.None) return
     var offer by remember { mutableStateOf(false) }
-    LaunchedEffect(offer) { onOffer(offer) }
+    // Also gone when the song changes to one that needs no translation, card and all.
+    DisposableEffect(offer) {
+        onOffer(offer)
+        onDispose { onOffer(false) }
+    }
     val off = state as? LyricsTranslationState.Off
     val lit = off == null && state != LyricsTranslationState.Hidden
     val working = state == LyricsTranslationState.Working

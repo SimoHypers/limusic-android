@@ -85,6 +85,7 @@ class LoudnessAudioProcessorTest {
         play(10000, 10)
         gain = 0.5f
         val out = play(10000, 100)
+        assertEquals(100, out.size)
         // Steps down evenly over 50 frames, then holds.
         assertTrue(out.take(50).zipWithNext().all { (a, b) -> b < a })
         assertTrue(out[0] > 9800)
@@ -92,11 +93,24 @@ class LoudnessAudioProcessorTest {
     }
 
     @Test
+    fun theLimiterLetsGoSmoothlyWhenTheGainComesBackToOne() {
+        gain = 2f
+        play(30000, 10)
+        gain = 1f
+        val out = play(30000, 1_000)
+        assertEquals(1_000, out.size)
+        assertTrue(out.toList().zipWithNext().all { (a, b) -> abs(a - b) < 1_000 })
+        assertEquals(30000.toShort(), out.last())
+    }
+
+    @Test
     fun aNewSongTakesItsGainAtOnce() {
         play(10000, 10)
         song = "b"
         gain = 0.5f
-        assertTrue(play(10000, 10).all { it == 5000.toShort() })
+        val out = play(10000, 10)
+        assertEquals(10, out.size)
+        assertTrue(out.all { it == 5000.toShort() })
     }
 
     @Test
