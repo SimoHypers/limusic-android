@@ -1,5 +1,6 @@
 package com.simohypers.limusic.domain.repository
 
+import com.simohypers.limusic.domain.data.model.lyrics.AiAccess
 import com.simohypers.limusic.domain.data.model.lyrics.TranslateService
 import com.simohypers.limusic.domain.data.model.lyrics.TranslationSettings
 import kotlinx.coroutines.flow.Flow
@@ -11,19 +12,39 @@ import kotlinx.coroutines.flow.Flow
 interface LyricsTranslationRepository {
     val settings: Flow<TranslationSettings>
 
+    /** Switched on, translations also show again if they were hidden. */
     suspend fun setOn(on: Boolean)
 
-    suspend fun setTarget(tag: String)
+    suspend fun setShown(shown: Boolean)
+
+    suspend fun setLit(lit: Boolean)
+
+    /** Null goes by the app's language. */
+    suspend fun setTarget(tag: String?)
 
     suspend fun setService(service: TranslateService)
 
-    /** The picked service's address, only [TranslateService.OTHER] has one. Another server drops the key. */
-    suspend fun setUrl(url: String)
+    /** Each service keeps its own, so trying another loses nothing. */
+    suspend fun ai(service: TranslateService): AiAccess
 
-    suspend fun setModel(model: String)
+    suspend fun setAi(
+        service: TranslateService,
+        ai: AiAccess,
+    )
 
-    /** Empty forgets it. */
-    suspend fun setKey(key: String)
+    /**
+     * The models [ai]'s service offers its key, the newest first.
+     *
+     * @throws com.simohypers.limusic.domain.data.model.lyrics.TranslationException
+     */
+    suspend fun models(ai: AiAccess): List<String>
+
+    /**
+     * Has [ai]'s service translate one line, so a wrong key shows in Settings and not under a song.
+     *
+     * @throws com.simohypers.limusic.domain.data.model.lyrics.TranslationException
+     */
+    suspend fun check(ai: AiAccess)
 
     /** Whether [lines] have anything to translate into [target]. */
     fun worthTranslating(

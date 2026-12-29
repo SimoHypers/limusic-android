@@ -99,6 +99,66 @@ internal fun ParsedRichSyncLine.endOf(i: Int): Long {
 }
 
 /**
+ * A line's translation, which nobody timed, in step with the words [sung]: a word as far into it by
+ * length as one of the singer's lights with that one, so it waits where the singer waits and runs
+ * where they run. Which word means which is not known. Null with nothing to share out.
+ */
+internal fun spread(
+    text: String,
+    sung: ParsedRichSyncLine,
+): ParsedRichSyncLine? {
+    val parts = lightPieces(text)
+    val lengths = sung.words.map { it.text.trim().length.toDouble() }
+    val whole = lengths.sum()
+    val total = parts.sumOf { it.first.length }
+    if (total == 0 || whole == 0.0) return null
+
+    // When the singer is [at] letters into the line. Between two words, [after] the pause or before it.
+    fun timeAt(
+        at: Double,
+        after: Boolean,
+    ): Long {
+        var from = 0.0
+        lengths.forEachIndexed { i, n ->
+            val to = from + n
+            val inside = if (after) at < to - 1e-6 else at <= to + 1e-6
+            if (n > 0 && (inside || i == lengths.lastIndex)) {
+                val start = sung.words[i].startTimeMs
+                return start + ((sung.endOf(i) - start) * ((at - from) / n).coerceIn(0.0, 1.0)).roundToLong()
+            }
+            from = to
+        }
+        return sung.endOf(sung.words.lastIndex)
+    }
+    var at = 0
+    val words =
+        parts.map { (piece, glued) ->
+            val start = timeAt(at * whole / total, after = true)
+            at += piece.length
+            // Two singers' words can overlap: never back in time.
+            WordTiming(piece, start, timeAt(at * whole / total, after = false).coerceAtLeast(start), glued)
+        }
+    return sung.copy(words = words)
+}
+
+/**
+ * [text] in the pieces that light one after another, and whether each continues the one before: its
+ * words, and the letters of Chinese and Japanese, which put no spaces between words.
+ */
+internal fun lightPieces(text: String): List<Pair<String, Boolean>> {
+    fun letter(c: Char) = c in '\u3041'..'\u30FF' || c in '\u3400'..'\u9FFF'
+    return text.split(Regex("\\s+")).filter { it.isNotEmpty() }.flatMap { word ->
+        val pieces = mutableListOf<String>()
+        for (c in word) {
+            val last = pieces.lastOrNull()?.last()
+            // Punctuation stays with the letter it follows.
+            if (last != null && !letter(c) && (!letter(last) || !c.isLetterOrDigit())) pieces[pieces.lastIndex] += c.toString() else pieces += c.toString()
+        }
+        pieces.mapIndexed { i, piece -> piece to (i > 0) }
+    }
+}
+
+/**
  * The line in runs a row may not break inside, each in the pieces that light on their own: a word
  * split on `|` is one run of two pieces. Rows break where plain text would, at a space, after a
  * hyphen and between the letters of a script written without spaces, also inside a piece the source
@@ -513,7 +573,8 @@ private const val GLOW_ALPHA = 0.55f
  * on a dark page glows while it is sung; a held note lights, crests and glows letter by letter.
  * Words not sung yet read at [unsung] of the [ink] (read when drawn, so it can animate). Off the
  * sung line the words are plain [ink], dimmed by the line. [singleLine] keeps them on one row for a
- * marquee.
+ * marquee. [calm] only moves the light: a translation, whose letters nobody sings, neither rises nor
+ * crests.
  */
 @Composable
 internal fun SungWords(
@@ -528,6 +589,7 @@ internal fun SungWords(
     far: Boolean = false,
     maxLines: Int = Int.MAX_VALUE,
     singleLine: Boolean = false,
+    calm: Boolean = false,
 ) {
     val runs = remember(line) { line.runs() }
     // shortcut: a single Latin word wider than the page is still cut, scale it down if one turns up.
@@ -535,7 +597,7 @@ internal fun SungWords(
         content = {
             for (run in runs) {
                 val pieces: @Composable () -> Unit = {
-                    for (p in run) SungWord(p.text, p.startTimeMs, p.endTimeMs ?: p.startTimeMs, active, playhead, style, ink, unsung, glow)
+                    for (p in run) SungWord(p.text, p.startTimeMs, p.endTimeMs ?: p.startTimeMs, active, playhead, style, ink, unsung, glow, calm)
                 }
                 // Only left-to-right scripts stay in pieces, so they read that way in any line.
                 if (run.size == 1) pieces() else CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) { Row { pieces() } }
@@ -598,7 +660,9 @@ private fun SungWord(
     ink: Color,
     unsung: () -> Float,
     glow: Boolean,
+    calm: Boolean,
 ) {
+    if (calm) return SweptText(text, startMs, endMs, active, playhead, style, ink, unsung, glow)
     val fontPx = with(LocalDensity.current) { style.fontSize.toPx() }
     val reached by remember(active, playhead, startMs) { derivedStateOf { active && playhead.value >= startMs } }
     val lift = animateFloatAsState(if (reached) 1f else 0f, LiftSpring, label = "wordLift")

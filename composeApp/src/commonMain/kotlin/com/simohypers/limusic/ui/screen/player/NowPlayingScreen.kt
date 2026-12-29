@@ -89,6 +89,8 @@ import com.simohypers.limusic.ui.icon.KeyboardArrowDown
 import com.simohypers.limusic.ui.icon.LimusicIcons
 import com.simohypers.limusic.ui.navigation.destination.home.ListenTogetherDestination
 import com.simohypers.limusic.ui.navigation.destination.home.LyricsSourcesDestination
+import com.simohypers.limusic.ui.navigation.destination.home.SettingsSectionDestination
+import com.simohypers.limusic.ui.screen.home.SettingsSection
 import com.simohypers.limusic.ui.navigation.destination.list.AlbumDestination
 import com.simohypers.limusic.ui.navigation.destination.list.ArtistDestination
 import com.simohypers.limusic.ui.navigation.destination.player.FullscreenDestination
@@ -852,6 +854,10 @@ fun NowPlayingScreenContent(
             onOpenLyricsSettings = {
                 onDismiss()
                 navController.navigate(LyricsSourcesDestination)
+            },
+            onOpenTranslationSettings = {
+                onDismiss()
+                navController.navigate(SettingsSectionDestination(SettingsSection.LYRICS.name))
             },
         )
 

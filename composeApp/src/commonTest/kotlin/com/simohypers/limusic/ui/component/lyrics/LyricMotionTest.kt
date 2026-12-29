@@ -21,6 +21,26 @@ class LyricMotionTest {
         assertEquals(2_000L + LAST_WORD_FALLBACK_MS, old.endOf(1))
     }
 
+    private fun spreadTimes(text: String): List<Pair<Long, Long>>? {
+        // Four letters held, a pause, four quick ones.
+        val sung = parseRichSyncWords("<00:00.000>lama<00:04.000> <00:06.000>azul<00:06.400>", "0", "7000")!!
+        return spread(text, sung)?.words?.map { it.startTimeMs to it.endTimeMs!! }
+    }
+
+    @Test
+    fun aTranslationWaitsAndRunsWithTheSinger() {
+        assertEquals(listOf(0L to 4000L, 6000L to 6400L), spreadTimes("blue lamp"), "the pause stays a pause")
+        assertEquals(listOf(0L to 889L, 889L to 6044L, 6044L to 6400L), spreadTimes("a blue bird"))
+        assertEquals(listOf(0L to 6400L), spreadTimes("lamp"), "one word lasts the line")
+        assertNull(spreadTimes("  "))
+    }
+
+    @Test
+    fun aChineseTranslationLightsLetterByLetterAndALatinOneWordByWord() {
+        assertEquals(listOf("绿" to false, "灯，" to true, "在" to true, "OK" to false, "吗" to true), lightPieces("绿灯，在 OK吗"))
+        assertEquals(listOf("it's" to false, "late," to false, "now" to false), lightPieces("it's  late, now"))
+    }
+
     private fun runs(words: String) = parseRichSyncWords(words, "1000", "3000")!!.runs()
 
     private fun List<List<WordTiming>>.texts() = map { run -> run.joinToString("|") { it.text } }

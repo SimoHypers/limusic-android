@@ -789,9 +789,15 @@ class SharedViewModel(
                 val videoId = _nowPlayingState.value?.songEntity?.videoId
                 val lines = lyrics?.lines.orEmpty().map { if (lyrics?.syncType == "RICH_SYNCED") it.words.stripRichSyncTimestamps() else it.words }
                 val worthIt = videoId != null && translation.worthTranslating(lines, settings.target)
-                if (!worthIt || settings.on != true) {
+                if (!worthIt || !settings.on || !settings.shown) {
                     setTranslated(lyrics, null)
-                    emit(if (worthIt) LyricsTranslationState.Off(settings) else LyricsTranslationState.None)
+                    emit(
+                        when {
+                            !worthIt -> LyricsTranslationState.None
+                            !settings.on -> LyricsTranslationState.Off(settings)
+                            else -> LyricsTranslationState.Hidden
+                        },
+                    )
                     return@transformLatest
                 }
                 try {
@@ -803,14 +809,20 @@ class SharedViewModel(
                             if (!again) delay(800)
                         }
                     setTranslated(lyrics, translated)
-                    emit(LyricsTranslationState.Done)
+                    // All of it in the language already: nothing to show, so nothing to hide either.
+                    emit(if (translated.any { !it.isNullOrBlank() }) LyricsTranslationState.Done else LyricsTranslationState.None)
                 } catch (e: TranslationException) {
                     emit(LyricsTranslationState.Failed(e.error))
                 }
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), LyricsTranslationState.None)
 
-    fun setLyricsTranslated(on: Boolean) {
-        viewModelScope.launch { translation.setOn(on) }
+    fun turnOnTranslation() {
+        viewModelScope.launch { translation.setOn(true) }
+    }
+
+    /** Shows or hides translations. Hidden, nothing is sent. */
+    fun showTranslation(shown: Boolean) {
+        viewModelScope.launch { translation.setShown(shown) }
     }
 
     fun retryTranslation() = translateTries.update { it + 1 }
@@ -1566,10 +1578,13 @@ sealed interface LyricsTranslationState {
     /** No lyrics, or nothing in them to translate. */
     data object None : LyricsTranslationState
 
-    /** Switched off, or never switched on yet ([TranslationSettings.on] null). */
+    /** The lyrics could have one, and translating is switched off. */
     data class Off(
         val settings: TranslationSettings,
     ) : LyricsTranslationState
+
+    /** The same with it on, but translations are hidden. */
+    data object Hidden : LyricsTranslationState
 
     data object Working : LyricsTranslationState
 

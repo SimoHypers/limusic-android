@@ -1441,8 +1441,6 @@ data class SettingAlertState(
         val value: String = "",
         // User typing string -> (true or false, If false, show error message)
         val verifyCodeBlock: ((String) -> Pair<Boolean, String?>)? = null,
-        /** Typed as dots. */
-        val secret: Boolean = false,
     )
 
     data class SelectData(
