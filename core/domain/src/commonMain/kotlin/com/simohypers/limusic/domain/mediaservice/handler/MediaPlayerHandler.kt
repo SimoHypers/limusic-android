@@ -305,6 +305,8 @@ data class QueueData(
         val playlistType: PlaylistType? = null,
         val continuation: String? = null,
         /** Play the list shuffled (a page's Shuffle button). */
+        /** How many songs the whole list has, [continuation]'s included, as YouTube says; 0 when unknown. */
+        val total: Int = 0,
         val shuffle: Boolean = false,
         /**
          * The page shuffle menu's pick, which implies [shuffle] either way: true dynamic shuffle,
