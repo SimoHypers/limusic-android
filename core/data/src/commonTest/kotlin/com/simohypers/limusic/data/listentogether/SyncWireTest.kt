@@ -72,6 +72,24 @@ class SyncWireTest {
 
     @Test
     fun theLookGoesOutAndIsLaidOverWhatIsHere() {
+    @Test
+    fun aChangeMadeHereBeatsAClockThatRunsAhead() {
+        // The other device's clock is a day ahead: its marks are from this one's future.
+        val ahead = SearchState(items = listOf(SearchMark("ahead", 9_000)), removed = listOf(SearchMark("gone", 9_500)), clearedAt = 0)
+        val here = SearchState().merge(ahead)
+        val at = here.stamp(now = 5)
+        assertEquals(9_501, at)
+        // Removing it, clearing the list and searching the removed one again all stand after the next merge.
+        val removed = here.copy(items = emptyList(), removed = listOf(SearchMark("ahead", at)) + here.removed)
+        assertEquals(emptyList(), removed.merge(ahead).items)
+        assertEquals(emptyList(), SearchState(clearedAt = at).merge(ahead).items)
+        assertEquals(SearchMark("gone", at), here.copy(items = here.items + SearchMark("gone", at)).merge(ahead).items.first())
+        // With the clocks right, a change has the time it was made.
+        assertEquals(20_000, here.stamp(now = 20_000))
+        // The look goes by the same rule: newer than the one it replaces, whatever the clock says.
+        assertEquals(9_001, stampAfter(now = 5, newest = 9_000))
+    }
+
         val phone = Json.parseToJsonElement("""{"theme":"BREEZE","accent":"E11D48","hue":null,"radius":12.0,"fontBody":"DM_SANS","fontFiles":["/f.ttf"]}""").jsonObject
         val wire = phone.toThemeWire(at = 9)
         assertEquals(JsonPrimitive("breeze"), wire["theme"])
