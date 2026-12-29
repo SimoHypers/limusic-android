@@ -1,5 +1,6 @@
 package com.simohypers.limusic.ui.screen.home
 
+import com.simohypers.limusic.ui.icon.Headphones
 import limusic.composeapp.generated.resources.friends_invited
 import limusic.composeapp.generated.resources.friends_invite_friend
 import com.simohypers.limusic.viewModel.FriendsViewModel
@@ -128,7 +129,6 @@ import com.simohypers.limusic.ui.icon.ArrowForwardIos
 import com.simohypers.limusic.ui.icon.Check
 import com.simohypers.limusic.ui.icon.ContentCopy
 import com.simohypers.limusic.ui.icon.Edit
-import com.simohypers.limusic.ui.icon.Groups
 import com.simohypers.limusic.ui.icon.MoreVert
 import com.simohypers.limusic.ui.icon.PersonAdd
 import com.simohypers.limusic.ui.icon.Share
@@ -351,7 +351,7 @@ private fun Start(
     }
 
     Column(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        HeaderIcon(LimusicIcons.Groups)
+        HeaderIcon(LimusicIcons.Headphones)
         Spacer(Modifier.height(14.dp))
         Text(
             stringResource(Res.string.ltd_subtitle),

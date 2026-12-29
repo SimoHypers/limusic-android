@@ -1,5 +1,9 @@
 package com.simohypers.limusic.ui.component
 
+import org.jetbrains.compose.resources.stringResource
+import limusic.composeapp.generated.resources.ltd_title
+import limusic.composeapp.generated.resources.Res
+import com.simohypers.limusic.ui.icon.Headphones
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
@@ -18,7 +22,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.simohypers.limusic.domain.repository.ListenTogetherRepository
-import com.simohypers.limusic.ui.icon.Groups
 import com.simohypers.limusic.ui.icon.LimusicIcons
 import org.koin.compose.koinInject
 
@@ -36,7 +39,13 @@ fun ListenTogetherIconButton(onClick: () -> Unit) {
     val repository = koinInject<ListenTogetherRepository>()
     val room by repository.room.collectAsStateWithLifecycle()
 
-    DotIconButton(LimusicIcons.Groups, dot = MaterialTheme.colorScheme.error.takeIf { room.inRoom }, onClick = onClick)
+    DotIconButton(
+        // Friends stands next to it on Home and has the people, so this one is about the listening.
+        LimusicIcons.Headphones,
+        dot = MaterialTheme.colorScheme.error.takeIf { room.inRoom },
+        description = stringResource(Res.string.ltd_title),
+        onClick = onClick,
+    )
 }
 
 /** A top app bar's icon, wearing a [dot] of that colour while there is one. */
