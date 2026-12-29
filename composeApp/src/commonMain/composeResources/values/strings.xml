@@ -1510,5 +1510,6 @@
     <string name="friends_err_in_room">You are in a room already. Leave it first.</string>
     <string name="friends_err_no_room">The room couldn't be opened. Try again.</string>
     <string name="friends_err_room_gone">You couldn't get into that room. It may be closed.</string>
+    <string name="friends_err_unheard">It stays off here, and no song is sent. Your friends see the change once Friends can be reached.</string>
     <string name="friends_err_internal">Something went wrong. Try again.</string>
 </resources>

@@ -20,6 +20,9 @@ internal class Presence {
 
     /** Somebody is there to see it: sharing is on and there is a friend. */
     private var open = false
+
+    /** No new song goes out: the server does not know yet who is not to see it. What it has runs out. */
+    private var held = false
     private var heard = 0L
     private var since: Long? = null
 
@@ -75,6 +78,10 @@ internal class Presence {
         open = on
     }
 
+    fun hold(on: Boolean) {
+        held = on
+    }
+
     /** A new socket: the server may have let go of what it had. */
     fun connected() {
         said = null
@@ -103,7 +110,7 @@ internal class Presence {
     }
 
     private fun songStep(now: Long): Step {
-        val on = track?.takeIf { since != null && open }
+        val on = track?.takeIf { since != null && open && !held }
         if (on != null && heard >= COUNTS) {
             over = null
             if (said == on.id) return Step(null, null)

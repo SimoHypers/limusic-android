@@ -314,6 +314,59 @@ class FriendsSessionTest {
             }
         }
 
+    /** Off holds with a server that does not take it, over a restart too, and is told again. Only an on goes back. */
+    @Test
+    fun offStaysOff() =
+        runBlocking {
+            var takes = false
+            var sharing = true
+            var status = "on"
+            val state = """{"type":"state","me":{"id":"s","name":"Sam","sharing":true},"friends":[{"id":"l","name":"Leo","shows":true}],"items":[]}"""
+            val server =
+                FakeServer({ listOf(state) }) {
+                    if (takes && "sharing" in it) sharing = "true" in it
+                    if (takes && "status" in it) status = if ("off" in it) "off" else "on"
+                    when {
+                        !takes -> 500 to ""
+                        "/v1/friends/" in it -> 204 to ""
+                        else -> 200 to """{"id":"s","name":"Sam","sharing":$sharing,"status":"$status"}"""
+                    }
+                }
+            server.use {
+                val (store, dir) = Memory("""{"key":"k"}""") to dir()
+                val s = session(store, dir, server.url)
+                until("signed in") { s.view.value.signedIn }
+                s.onMessage(state(), "k")
+                s.onMessage(ServerMessage.Changed(Friend("l", "leo", shows = true)), "k")
+                assertEquals("unheard", assertFailsWith<FriendsError> { s.setSharing(false) }.code)
+                assertEquals("unheard", assertFailsWith<FriendsError> { s.setStatus(Status.Off) }.code)
+                assertEquals("unheard", assertFailsWith<FriendsError> { s.setShows("l", false) }.code)
+
+                fun kept() = runCatching { File(dir, "list.json").readText() }.getOrDefault("").substringAfter("unheard", "")
+
+                fun off(v: FriendsView) = listOf(!v.me.sharing, v.me.status == Status.Off, v.friend("l")?.shows == false)
+                val all = listOf(true, true, true)
+                assertEquals(all, off(s.view.value))
+                assertFailsWith<FriendsError> { s.setSharing(true) }
+                assertEquals(all, off(s.view.value), "an on that failed goes back")
+                until("written down") { listOf("status", "sharing", "\"l\"").all { it in kept() } }
+
+                // After a start the server still says on.
+                server.asked.clear()
+                takes = true
+                val again = session(store, dir, server.url)
+                again.setForeground(true)
+                until("told again") { server.asked.size == 3 }
+                assertEquals(setOf("""PATCH /v1/me {"sharing":false}""", """PATCH /v1/me {"status":"off"}""", """PATCH /v1/friends/l {"shows":false}"""), server.asked.toSet())
+                assertEquals(all, off(again.view.value))
+
+                // It knows now: what it says from here on counts, as from the user's computer.
+                until("heard") { kept().isEmpty() }
+                again.onMessage(ServerMessage.Mine(Me("s", "Sam", sharing = true)), "k")
+                assertTrue(again.view.value.me.sharing)
+            }
+        }
+
     /** Only the room the user asked for is gone into by itself, and only on a server they use. */
     @Test
     fun onlyTheRoomOneAskedForOpensByItself() =

@@ -54,6 +54,7 @@ import limusic.composeapp.generated.resources.friends_err_internal
 import limusic.composeapp.generated.resources.friends_err_offline
 import limusic.composeapp.generated.resources.friends_err_own
 import limusic.composeapp.generated.resources.friends_err_slow_down
+import limusic.composeapp.generated.resources.friends_err_unheard
 import limusic.composeapp.generated.resources.friends_err_waiting
 import limusic.composeapp.generated.resources.friends_now
 import limusic.composeapp.generated.resources.friends_reported
@@ -505,5 +506,6 @@ private fun words(code: String) =
         "no_room" -> Res.string.friends_err_no_room
         "room_gone" -> Res.string.friends_err_room_gone
         "signed_out" -> Res.string.friends_signed_out_note
+        "unheard" -> Res.string.friends_err_unheard
         else -> Res.string.friends_err_internal
     }

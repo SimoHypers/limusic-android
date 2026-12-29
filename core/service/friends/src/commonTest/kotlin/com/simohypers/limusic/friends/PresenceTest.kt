@@ -40,6 +40,21 @@ private class Phone {
 
 class PresenceTest {
     @Test
+    fun heldBackNothingNewGoesOut() {
+        val d = Phone()
+        d.song("a")
+        assertEquals(listOf("a"), d.wait(20))
+        d.p.hold(true)
+        d.p.hold(false)
+        assertEquals(nothing, d.wait(30))
+        d.p.hold(true)
+        d.song("b")
+        assertEquals(listOf("stop"), d.wait(300))
+        d.p.hold(false)
+        assertEquals(listOf("b"), d.wait(1))
+    }
+
+    @Test
     fun aSongCountsAfterTwentySecondsHeard() {
         val d = Phone()
         d.song("a")

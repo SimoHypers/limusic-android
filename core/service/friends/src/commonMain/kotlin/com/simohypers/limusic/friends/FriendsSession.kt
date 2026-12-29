@@ -67,10 +67,13 @@ private const val CLOSE_AFTER = 30_000L
 
 private const val ANSWER_LIMIT = 15_000L
 
+/** How often the server is told again what was switched off, while it does not take it. */
+private const val TELL_AGAIN = 5 * 60_000L
+
 /** How long somebody is asked whether the user can listen along. */
 internal const val KNOCK_LASTS = 5 * 60_000L
 
-/** What a request failed with: a code from the server, `offline`, or `internal`. */
+/** What a request failed with: a code from the server, `offline`, or `internal`. `unheard` is an off that holds here only. */
 class FriendsError(
     val code: String,
 ) : Exception(code)
@@ -126,7 +129,21 @@ private data class Cache(
     val friends: List<Friend>,
     val items: List<Item>,
     val seen: Long,
+    val unheard: Set<String> = emptySet(),
 )
+
+/** Something about what friends see that can be [off]. A friend's goes by their id. */
+private class Switch<T>(
+    val name: String,
+    val off: T,
+    val of: (FriendsView) -> T?,
+    val set: (FriendsView, T) -> FriendsView,
+    val tell: suspend (T) -> Unit,
+) {
+    fun isOff(v: FriendsView) = of(v) == off
+
+    fun turnedOff(v: FriendsView) = set(v, off)
+}
 
 /**
  * Friends: what they play right now, and songs sent to each other. The same server and the same
@@ -169,6 +186,12 @@ class FriendsSession(
     private val unsaid = ArrayDeque<String>()
     private var seen = 0L
 
+    /** The [Switch]es that are off here without the server having said yes. Laid over whatever it says. */
+    private var unheard = emptySet<String>()
+
+    /** One change of a [Switch] is told at a time, so that the last one counts. */
+    private val telling = Mutex()
+
     /** Grows with every profile that comes or goes. */
     private var profile = 0
 
@@ -196,6 +219,13 @@ class FriendsSession(
 
     private val inFront = MutableStateFlow(false)
     private val playing = MutableStateFlow(false)
+
+    // Above `init`, whose coroutine needs them.
+    private val sharing =
+        Switch("sharing", off = false, { it.me.sharing }, { v, on -> v.copy(me = v.me.copy(sharing = on)) }) { update(Profile(sharing = it)) }
+
+    private val status =
+        Switch("status", off = Status.Off, { it.me.status }, { v, s -> v.copy(me = v.me.copy(status = s)) }) { update(Profile(status = it)) }
 
     init {
         scope.launch {
@@ -232,6 +262,7 @@ class FriendsSession(
             if (account.value != null) return@change it
             account.value = stored
             seen = cache?.seen ?: 0
+            unheard = cache?.unheard.orEmpty()
             it.copy(
                 phase = Phase.Connecting,
                 me = cache?.me ?: Me(),
@@ -256,9 +287,13 @@ class FriendsSession(
     ) {
         synchronized(lock) {
             if (of != null && account.value?.key != of) return
-            val v = f(_view.value)
+            val said = f(_view.value)
+            // Somebody who is no friend any more has no switch.
+            unheard = unheard.filter { switch(it).of(said) != null }.toSet()
+            val v = unheard.fold(said) { v, name -> switch(name).turnedOff(v) }
             val items = v.items.filter { it.kind != ItemKind.Unknown && it.id !in gone }.sortedByDescending { it.at }
             presence.open(v.me.sharing && v.me.status != Status.Off && v.friends.isNotEmpty())
+            presence.hold(unheard.isNotEmpty())
             _view.value = v.copy(items = items, unseen = items.count { it.at > seen }, listening = inOrder(v.listening, v.friends))
         }
         changed.trySend(Unit)
@@ -270,7 +305,7 @@ class FriendsSession(
         val cache =
             synchronized(lock) {
                 val v = _view.value
-                account.value?.key?.let { Cache(it.hashCode(), v.me, v.friends.map(Friend::atRest), v.items, seen) }
+                account.value?.key?.let { Cache(it.hashCode(), v.me, v.friends.map(Friend::atRest), v.items, seen, unheard) }
             }
         runCatching {
             if (cache == null) {
@@ -453,6 +488,12 @@ class FriendsSession(
                     worked = true
                     works()
                     launch { speak(ws) }
+                    launch {
+                        while (true) {
+                            tellAgain()
+                            delay(TELL_AGAIN)
+                        }
+                    }
                 }
             }
             coroutineContext.cancelChildren()
@@ -606,6 +647,7 @@ class FriendsSession(
         seen = 0
         gone.clear()
         unsaid.clear()
+        unheard = emptySet()
         File(dir, PHOTOS).deleteRecursively()
         account.value = next
         shows
@@ -649,42 +691,87 @@ class FriendsSession(
         photosWanted.trySend(Unit)
     }
 
-    /** Shown at once, and put back if it did not arrive. */
-    private suspend fun show(
-        p: Profile,
-        set: (Me) -> Me,
-        undo: (Me) -> Me,
-    ) {
+    private fun shows(id: String) =
+        Switch(id, off = false, { it.friend(id)?.shows }, { v, on -> v.map(id) { f -> f.copy(shows = on) } }) {
+            ask(HttpMethod.Patch, "/v1/friends/$id", json(Shows(it)))
+        }
+
+    private fun switch(name: String): Switch<*> =
+        when (name) {
+            sharing.name -> sharing
+            status.name -> status
+            else -> shows(name)
+        }
+
+    /** Shown at once. Off stays off whether the server answers or not: what leaves is decided here. Only an on goes back. */
+    private suspend fun <T> Switch<T>.turn(to: T) {
         val key = account.value?.key
-        change(keep = true, of = key) { it.copy(me = set(it.me)) }
+        val was = of(view.value)
+        change(keep = true, of = key) {
+            unheard = if (to == off) unheard + name else unheard - name
+            set(it, to)
+        }
+        arrive(to, was, key)
+    }
+
+    private suspend fun <T> Switch<T>.arrive(
+        to: T,
+        was: T?,
+        key: String?,
+    ) = telling.withLock {
+        // Turned once more while this one waited.
+        if (of(view.value) != to) return@withLock
         try {
-            update(p)
+            tell(to)
+            if (to == off) {
+                change(keep = true, of = key) {
+                    unheard -= name
+                    it
+                }
+            }
         } catch (e: Exception) {
-            change(keep = true, of = key) { it.copy(me = undo(it.me)) }
-            throw e
+            change(keep = true, of = key) {
+                val v = if (was != null && of(it) == to && to != off) set(it, was) else it
+                // Also when an on went back: it may have arrived with only its answer lost.
+                if (isOff(v)) unheard += name
+                v
+            }
+            throw if (to == off && e is FriendsError) FriendsError("unheard") else e
         }
     }
 
-    /**
-     * Whether friends see what plays here. Off, nothing is said from this moment on; should the server
-     * not hear of it, the switch goes back on with the error, and says what is true.
-     */
-    suspend fun setSharing(on: Boolean) {
-        val was = view.value.me.sharing
-        show(Profile(sharing = on), { it.copy(sharing = on) }, { it.copy(sharing = was) })
+    /** What was switched off while the server did not take it. */
+    private suspend fun tellAgain() {
+        val key = account.value?.key
+        for (name in synchronized(lock) { unheard }) {
+            try {
+                switch(name).stayOff(key)
+            } catch (e: FriendsError) {
+                Logger.d(TAG, "still off here only: ${e.code}")
+            }
+        }
     }
 
+    private suspend fun <T> Switch<T>.stayOff(key: String?) = arrive(off, off, key)
+
+    /** Whether friends see what plays here. */
+    suspend fun setSharing(on: Boolean) = sharing.turn(on)
+
     /** How friends see the user. [Status.Off] is invisible: no song leaves this phone either. */
-    suspend fun setStatus(status: Status) {
-        val was = view.value.me.status
-        show(Profile(status = status), { it.copy(status = status) }, { it.copy(status = was) })
-    }
+    suspend fun setStatus(to: Status) = status.turn(to)
 
     /** The line next to the status; an empty one takes it away. */
     suspend fun setNote(raw: String) {
         val note = cleanNote(raw) ?: throw FriendsError("bad_name")
+        val key = account.value?.key
         val was = view.value.me.note
-        show(Profile(note = note), { it.copy(note = note) }, { it.copy(note = was) })
+        change(keep = true, of = key) { it.copy(me = it.me.copy(note = note)) }
+        try {
+            update(Profile(note = note))
+        } catch (e: Exception) {
+            change(keep = true, of = key) { it.copy(me = it.me.copy(note = was)) }
+            throw e
+        }
     }
 
     /** The code that brings this profile back, if this device knows it. A credential. */
@@ -771,18 +858,7 @@ class FriendsSession(
     suspend fun setShows(
         id: String,
         on: Boolean,
-    ) {
-        val key = account.value?.key
-
-        fun set(on: Boolean) = change(keep = true, of = key) { it.map(id) { f -> f.copy(shows = on) } }
-        set(on)
-        try {
-            ask(HttpMethod.Patch, "/v1/friends/$id", json(Shows(on)))
-        } catch (e: Exception) {
-            set(!on)
-            throw e
-        }
-    }
+    ) = shows(id).turn(on)
 
     suspend fun block(id: String) {
         val key = account.value?.key
