@@ -22,6 +22,35 @@ import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 
 /**
+ * Whether this phone shows the computer's player. Swiping it away reaches the session as a Stop, the
+ * same one a headset's stop button sends, but it only clears the phone's screen: the music is the
+ * computer's and plays on (#185). It comes back when the app is opened or play is pressed, not with
+ * the next song.
+ */
+internal class LinkPlayerScreen {
+    var hidden = false
+        private set
+    private var swiped = false
+
+    /** The Stop that follows is a swipe's. */
+    fun swiped() {
+        swiped = true
+    }
+
+    /** A Stop arrived: whether the music stops with it. */
+    fun stopsMusic(): Boolean {
+        if (!swiped) return true
+        swiped = false
+        hidden = true
+        return false
+    }
+
+    fun show() {
+        hidden = false
+    }
+}
+
+/**
  * The media session's player while this phone is the remote for a linked computer: the
  * notification, the lock screen, headset buttons and Android Auto show the computer's song and
  * queue and control it, and the volume keys move its volume (remote playback). Commands go out as
@@ -38,6 +67,7 @@ internal class LinkSessionPlayer(
 ) : SimpleBasePlayer(looper) {
     private var link = DeviceLink()
     private var sentPlaying: Boolean? = null
+    val screen = LinkPlayerScreen()
 
     /**
      * The volume last sent and when. It stands until the computer reports that very value, or
@@ -50,11 +80,18 @@ internal class LinkSessionPlayer(
 
     /** On the main thread, with every link change. */
     fun update(next: DeviceLink) {
+        if (!next.controlling) screen.show()
         if (next.updatedAtMs != link.updatedAtMs) sentPlaying = null
         val reported = next.reportedVolume()
         if (reported == sentVolume) sentVolume = null
         if (next.volume != link.volume) Logger.d(TAG, "volume reported $reported, sent $sentVolume")
         link = next
+        invalidateState()
+    }
+
+    /** The app was opened. */
+    fun show() {
+        screen.show()
         invalidateState()
     }
 
@@ -81,7 +118,8 @@ internal class LinkSessionPlayer(
                         .build()
                 },
             ).setCurrentMediaItemIndex(current)
-            .setPlaybackState(if (rows.isEmpty()) Player.STATE_IDLE else Player.STATE_READY)
+            // Idle takes the notification down.
+            .setPlaybackState(if (rows.isEmpty() || screen.hidden) Player.STATE_IDLE else Player.STATE_READY)
             .setPlayWhenReady(playing, Player.PLAY_WHEN_READY_CHANGE_REASON_REMOTE)
             .setContentPositionMs(if (playing) PositionSupplier.getExtrapolating(position, 1f) else PositionSupplier.getConstant(position))
             .setRepeatMode(
@@ -105,12 +143,13 @@ internal class LinkSessionPlayer(
     }
 
     override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> {
+        if (playWhenReady) screen.show()
         deviceLink.remote(if (playWhenReady) LinkRemote.Play else LinkRemote.Pause)
         sentPlaying = playWhenReady
         return Futures.immediateVoidFuture()
     }
 
-    override fun handleStop(): ListenableFuture<*> = handleSetPlayWhenReady(false)
+    override fun handleStop(): ListenableFuture<*> = if (screen.stopsMusic()) handleSetPlayWhenReady(false) else Futures.immediateVoidFuture()
 
     override fun handleSetRepeatMode(repeatMode: @Player.RepeatMode Int): ListenableFuture<*> {
         val mode =
