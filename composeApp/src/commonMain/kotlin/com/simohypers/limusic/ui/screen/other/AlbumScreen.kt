@@ -372,7 +372,7 @@ fun AlbumScreen(
                     )
                 }
                 if (albumBottomSheetShow) {
-                    AlbumMenu(viewModel, uiState, browseId, onClose = { albumBottomSheetShow = false }, onSelectTracks = selection::enter)
+                    AlbumMenu(viewModel, uiState, uiState.browseId.ifEmpty { browseId }, onClose = { albumBottomSheetShow = false }, onSelectTracks = selection::enter)
                 }
             }
 
