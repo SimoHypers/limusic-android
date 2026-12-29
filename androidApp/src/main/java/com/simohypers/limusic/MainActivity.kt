@@ -62,6 +62,9 @@ import com.simohypers.limusic.crashlytics.pushPlayerError
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 
+/** Saved with the activity: its link has not been opened yet. */
+private const val LINK_PENDING = "link_pending"
+
 @Suppress("DEPRECATION")
 class MainActivity : AppCompatActivity() {
     val viewModel: SharedViewModel by inject()
@@ -110,9 +113,15 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(LINK_PENDING, viewModel.intent.value != null)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         Logger.d("MainActivity", "onNewIntent: $intent")
+        setIntent(intent)
         viewModel.setIntent(
             GenericIntent(
                 action = intent.action,
@@ -140,8 +149,9 @@ class MainActivity : AppCompatActivity() {
         }
         Logger.d("MainActivity", "onCreate: ")
         val data = (intent?.data ?: intent?.getStringExtra(Intent.EXTRA_TEXT)?.toUri())?.toKmpUriOrNull()
-        // Recreation keeps the launch intent, which was already handled.
-        if (data != null && savedInstanceState == null) {
+        // Recreation keeps the intent. Its link runs again only if it was still waiting, as on a
+        // first launch, where picking the language recreates the activity straight away.
+        if (data != null && savedInstanceState?.getBoolean(LINK_PENDING) != false) {
             viewModel.setIntent(
                 GenericIntent(
                     action = intent.action,
