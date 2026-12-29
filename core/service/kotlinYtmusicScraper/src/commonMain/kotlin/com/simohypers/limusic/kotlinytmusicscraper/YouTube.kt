@@ -30,7 +30,7 @@ import com.simohypers.limusic.kotlinytmusicscraper.parser.LibraryPage
 import com.simohypers.limusic.kotlinytmusicscraper.parser.HistoryShelf
 import com.simohypers.limusic.kotlinytmusicscraper.parser.parseHistory
 import com.simohypers.limusic.kotlinytmusicscraper.parser.parseLibraryPage
-import com.simohypers.limusic.kotlinytmusicscraper.models.SearchSuggestions
+import com.simohypers.limusic.kotlinytmusicscraper.parser.parseSearchSuggestions
 import com.simohypers.limusic.kotlinytmusicscraper.models.SectionListRenderer
 import com.simohypers.limusic.kotlinytmusicscraper.models.SongInfo
 import com.simohypers.limusic.kotlinytmusicscraper.models.SongItem
@@ -51,7 +51,6 @@ import com.simohypers.limusic.kotlinytmusicscraper.models.response.BrowseRespons
 import com.simohypers.limusic.kotlinytmusicscraper.models.response.CreatePlaylistResponse
 import com.simohypers.limusic.kotlinytmusicscraper.models.response.ImageUploadResponse
 import com.simohypers.limusic.kotlinytmusicscraper.models.response.GetQueueResponse
-import com.simohypers.limusic.kotlinytmusicscraper.models.response.GetSearchSuggestionsResponse
 import com.simohypers.limusic.kotlinytmusicscraper.models.response.LikeStatus
 import com.simohypers.limusic.kotlinytmusicscraper.models.response.NextAndroidMusicResponse
 import com.simohypers.limusic.kotlinytmusicscraper.models.response.NextResponse
@@ -77,7 +76,6 @@ import com.simohypers.limusic.kotlinytmusicscraper.pages.PlaylistPage
 import com.simohypers.limusic.kotlinytmusicscraper.pages.RelatedPage
 import com.simohypers.limusic.kotlinytmusicscraper.pages.SearchPage
 import com.simohypers.limusic.kotlinytmusicscraper.pages.SearchResult
-import com.simohypers.limusic.kotlinytmusicscraper.pages.SearchSuggestionPage
 import com.simohypers.limusic.kotlinytmusicscraper.parser.fromPlaylistContinuationToTrackWithSetVideoId
 import com.simohypers.limusic.kotlinytmusicscraper.parser.fromPlaylistContinuationToTracks
 import com.simohypers.limusic.kotlinytmusicscraper.parser.fromPlaylistToTrack
@@ -121,6 +119,7 @@ import kotlinx.datetime.todayIn
 import kotlinx.serialization.SerializationException
 import com.simohypers.limusic.kotlinytmusicscraper.parser.findAll
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -2085,30 +2084,14 @@ class YouTube {
 
     suspend fun getYTMusicSearchSuggestions(query: String) =
         runCatching {
-            val response = ytMusic.getSearchSuggestions(WEB_REMIX, query).body<GetSearchSuggestionsResponse>()
-            SearchSuggestions(
-                queries =
-                    response.contents
-                        ?.getOrNull(0)
-                        ?.searchSuggestionsSectionRenderer
-                        ?.contents
-                        ?.mapNotNull { content ->
-                            content.searchSuggestionRenderer
-                                ?.suggestion
-                                ?.runs
-                                ?.joinToString(separator = "") { it.text }
-                        }.orEmpty(),
-                recommendedItems =
-                    response.contents
-                        ?.getOrNull(1)
-                        ?.searchSuggestionsSectionRenderer
-                        ?.contents
-                        ?.mapNotNull {
-                            it.musicResponsiveListItemRenderer?.let { renderer ->
-                                SearchSuggestionPage.fromMusicResponsiveListItemRenderer(renderer)
-                            }
-                        }.orEmpty(),
-            )
+            val answer = ytMusic.getSearchSuggestions(WEB_REMIX, query).body<JsonObject>()
+            parseSearchSuggestions(answer, ytMusic.normalJson).also { found ->
+                // Entries but nothing in them for us: say what YouTube sent, or nobody can tell why it stays empty.
+                val kinds = (answer["contents"] as? JsonArray)?.flatMap { (it as? JsonObject)?.keys.orEmpty() }.orEmpty()
+                if (kinds.isNotEmpty() && found.queries.isEmpty() && found.recommendedItems.isEmpty()) {
+                    Logger.w(TAG, "no search suggestions in $kinds")
+                }
+            }
         }
 
     suspend fun scrapeYouTube(videoId: String) =
