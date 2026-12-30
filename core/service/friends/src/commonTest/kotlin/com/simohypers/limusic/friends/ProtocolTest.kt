@@ -140,6 +140,7 @@ class ProtocolTest {
     fun aCoverOnlyFromGoogle() {
         fun cover(url: String) = wire.decodeFromString<Face>("""{"tint":3,"cover":"$url"}""").cover
         assertNotNull(cover("https://lh3.googleusercontent.com/a"))
+        assertNotNull(cover("https://yt3.ggpht.com/a"))
         assertNotNull(cover("https://i.ytimg.com/vi/x/hq.jpg"))
         for (url in listOf(
             "https://example.com/a.png",
@@ -150,6 +151,9 @@ class ProtocolTest {
             "https://a@i.ytimg.com/a",
             "https://evil.example?.ytimg.com/a",
             "https://i.ytimg.com",
+            "https://ytimg.com/a",
+            "https://.ytimg.com/a",
+            "https://a.b.googleusercontent.com/a",
         )) {
             assertNull(cover(url), url)
         }
