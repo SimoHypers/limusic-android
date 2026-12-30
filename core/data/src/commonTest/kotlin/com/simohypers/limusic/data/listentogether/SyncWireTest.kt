@@ -23,13 +23,13 @@ class SyncWireTest {
                 albumName = "Album",
                 albumId = "MPREb_x",
                 durationSeconds = 213,
-                thumbnails = "https://t",
+                thumbnails = "https://i.ytimg.com/t",
                 videoType = "MUSIC_VIDEO_TYPE_ATV",
             )
         val wire = row.toWire()
         assertEquals(
             """{"played_at":1765100123,"secs":187,"song":{"id":"dQw4w9WgXcQ","title":"Song","artists":[{"name":"A","id":"UCa"},{"name":"B"}],""" +
-                """"album":{"name":"Album","id":"MPREb_x"},"duration_s":213,"thumbnail":"https://t","video":false}}""",
+                """"album":{"name":"Album","id":"MPREb_x"},"duration_s":213,"thumbnail":"https://i.ytimg.com/t","video":false}}""",
             wire.toString(),
         )
         val (listen, song) = wire.toPlay()!!
@@ -37,6 +37,8 @@ class SyncWireTest {
         assertEquals(listOf("UCa", ""), song.artistId)
         assertEquals("3:33", song.duration)
         assertEquals("MUSIC_VIDEO_TYPE_ATV", song.videoType)
+        assertEquals("https://i.ytimg.com/t", song.thumbnails)
+        assertNull(row.copy(thumbnails = "https://evil.com/t").toWire().toPlay()!!.second.thumbnails)
     }
 
     @Test
@@ -68,6 +70,24 @@ class SyncWireTest {
         assertEquals(merged, merged.merge(desktop))
         // Searching it again after the removal brings it back.
         assertEquals(SearchMark("ABBA", 400), merged.merge(SearchState(items = listOf(SearchMark("ABBA", 400)))).items.first())
+    }
+
+    @Test
+    fun aChangeMadeHereBeatsAClockThatRunsAhead() {
+        // The other device's clock is a day ahead: its marks are from this one's future.
+        val ahead = SearchState(items = listOf(SearchMark("ahead", 9_000)), removed = listOf(SearchMark("gone", 9_500)), clearedAt = 0)
+        val here = SearchState().merge(ahead)
+        val at = here.stamp(now = 5)
+        assertEquals(9_501, at)
+        // Removing it, clearing the list and searching the removed one again all stand after the next merge.
+        val removed = here.copy(items = emptyList(), removed = listOf(SearchMark("ahead", at)) + here.removed)
+        assertEquals(emptyList(), removed.merge(ahead).items)
+        assertEquals(emptyList(), SearchState(clearedAt = at).merge(ahead).items)
+        assertEquals(SearchMark("gone", at), here.copy(items = here.items + SearchMark("gone", at)).merge(ahead).items.first())
+        // With the clocks right, a change has the time it was made.
+        assertEquals(20_000, here.stamp(now = 20_000))
+        // The look goes by the same rule: newer than the one it replaces, whatever the clock says.
+        assertEquals(9_001, stampAfter(now = 5, newest = 9_000))
     }
 
     @Test

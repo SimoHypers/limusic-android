@@ -51,7 +51,7 @@
     <string name="downloads_progress">Baixando %1$d de %2$d</string>
     <string name="downloads_waiting_wifi">Aguardando conexão Wi-Fi</string>
     <string name="downloads_waiting_network">Aguardando conexão</string>
-    <string name="link_playing_on">Tocando em %1$s</string>
+    <string name="link_playing_on">Reproduzindo em %1$s</string>
     <string name="widget_name">Tocando agora</string>
     <string name="widget_description">Reproduza, pause e pule músicas pela tela inicial</string>
     <string name="widget_nothing_playing">Nada tocando</string>

@@ -1,3 +1,59 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="liked">좋아요</string>
+    <string name="like">좋아요</string>
+    <string name="radio">라디오</string>
+    <string name="repeat_one">한 곡 반복</string>
+    <string name="repeat_all">모두 반복</string>
+    <string name="repeat_off">반복 끄기</string>
+    <string name="shuffle">셔플</string>
+    <string name="dynamic_shuffle">다이내믹 셔플</string>
+    <string name="home">홈</string>
+    <string name="search">검색</string>
+    <string name="library">보관함</string>
+    <string name="available_online">온라인에서 재생 가능</string>
+    <string name="songs">곡</string>
+    <string name="favorites">즐겨찾기</string>
+    <string name="playlists">재생목록</string>
+    <string name="track">곡</string>
+    <string name="download">다운로드</string>
+    <string name="downloaded">다운로드됨</string>
+    <string name="view_count">조회수 %1$s회</string>
+    <string name="song">곡</string>
+    <plurals name="n_song">
+        <item quantity="one">%d song</item>
+        <item quantity="other">%d곡</item>
+    </plurals>
+    <plurals name="downloads_finished">
+        <item quantity="one">%d song downloaded</item>
+        <item quantity="other">%d곡 다운로드됨</item>
+    </plurals>
+    <plurals name="downloads_failed">
+        <item quantity="one">%d couldn\'t download</item>
+        <item quantity="other">%d곡 다운로드 실패</item>
+    </plurals>
+    <string name="downloads_paused_title">다운로드 일시중지됨</string>
+    <string name="download_failed_song">%1$s 다운로드 실패</string>
+    <plurals name="downloads_failed_more">
+        <item quantity="one">and %d more</item>
+        <item quantity="other">외 %d곡</item>
+    </plurals>
+    <string name="download_error_youtube">YouTube 응답: %1$s</string>
+    <string name="download_error_network">연결이 끊어짐</string>
+    <string name="download_error_no_stream">YouTube에서 스트림을 제공하지 않음</string>
+    <string name="download_error_http">서버 응답: %1$d</string>
+    <string name="download_error_storage">휴대전화 저장공간 부족</string>
+    <string name="download_error_unknown">알 수 없는 오류</string>
+    <string name="downloads_progress">%2$d곡 중 \\%1$d곡 다운로드 중</string>
+    <string name="downloads_waiting_wifi">Wi-Fi 대기 중</string>
+    <string name="downloads_waiting_network">연결 대기 중</string>
+    <string name="link_playing_on">%1$s에서 재생 중</string>
+    <string name="widget_name">지금 재생 중</string>
+    <string name="widget_description">홈 화면에서 재생, 일시중지, 건너뛰기</string>
+    <string name="widget_nothing_playing">재생 중인 항목 없음</string>
+    <string name="widget_pick_something">탭하여 재생할 항목 찾기</string>
+    <string name="widget_play">재생</string>
+    <string name="widget_pause">일시중지</string>
+    <string name="widget_next">다음</string>
+    <string name="widget_previous">이전</string>
 </resources>

@@ -253,6 +253,8 @@ import limusic.composeapp.generated.resources.clear_player_cache
 import limusic.composeapp.generated.resources.clear_thumbnail_cache
 import limusic.composeapp.generated.resources.content
 import limusic.composeapp.generated.resources.content_country
+import limusic.composeapp.generated.resources.cover_lyric
+import limusic.composeapp.generated.resources.cover_lyric_info
 import limusic.composeapp.generated.resources.cover_lyric_romanized
 import limusic.composeapp.generated.resources.cover_lyric_romanized_info
 import limusic.composeapp.generated.resources.crossfade
@@ -530,6 +532,7 @@ fun SettingScreen(
     val amAnimatedArtwork by viewModel.amAnimatedArtwork.collectAsStateWithLifecycle()
     val openPlayerOnPlay by sharedViewModel.getOpenPlayerOnPlay().collectAsStateWithLifecycle(false)
     val pauseAtZeroVolume by sharedViewModel.getPauseAtZeroVolume().collectAsStateWithLifecycle(true)
+    val coverLyric by sharedViewModel.coverLyric.collectAsStateWithLifecycle()
     val coverLyricRomanized by sharedViewModel.getCoverLyricRomanized().collectAsStateWithLifecycle(false)
     val flatProgressBar by sharedViewModel.flatProgressBar.collectAsStateWithLifecycle()
     val playerCache by viewModel.cacheSize.collectAsStateWithLifecycle()
@@ -976,10 +979,17 @@ fun SettingScreen(
                                 switch = (flatProgressBar to { sharedViewModel.setFlatProgressBar(it) }),
                             )
                             SettingItem(
-                                title = stringResource(Res.string.cover_lyric_romanized),
-                                subtitle = stringResource(Res.string.cover_lyric_romanized_info),
-                                switch = (coverLyricRomanized to { sharedViewModel.setCoverLyricRomanized(it) }),
+                                title = stringResource(Res.string.cover_lyric),
+                                subtitle = stringResource(Res.string.cover_lyric_info),
+                                switch = (coverLyric to { sharedViewModel.setCoverLyric(it) }),
                             )
+                            if (coverLyric) {
+                                SettingItem(
+                                    title = stringResource(Res.string.cover_lyric_romanized),
+                                    subtitle = stringResource(Res.string.cover_lyric_romanized_info),
+                                    switch = (coverLyricRomanized to { sharedViewModel.setCoverLyricRomanized(it) }),
+                                )
+                            }
                             SettingItem(
                                 title = stringResource(Res.string.open_player_on_play),
                                 subtitle = stringResource(Res.string.open_player_on_play_info),
@@ -1503,6 +1513,7 @@ fun SettingScreen(
                                 },
                             )
                         }
+                        TranslationSettingsGroup(ask = viewModel::setAlertData)
                     }
                     SettingsSection.INTEGRATIONS -> {
                         val discordPage by viewModel.discordPage.collectAsStateWithLifecycle()

@@ -451,6 +451,45 @@ class QueueStateTest {
         assertEquals("p0", q.items[q.current].videoId, "not shuffled: the top row")
     }
 
+    /** #186: the page had 100 songs of a long playlist, and shuffle opens on two that are further down. */
+    @Test
+    fun aShuffleOpensOnSongsStillToBeWalkedIn() {
+        val page = (0 until 100).map { song("p$it") }
+        val rest = (100 until 300).map { song("p$it") }
+
+        fun opened(vararg openers: Track?) =
+            queue(song("x"), queued("next")).apply {
+                startTracks(page, null, "VLPL1", "List", shuffle = true, sticky = false, whole = false, positionMs = 0, openers = openers.toList())
+            }
+        val q = opened(song("p250"), song("p180"))
+        assertEquals("p250", q.items[q.current].videoId)
+        assertEquals(listOf("next", "p180"), ids(q.items.subList(1, 3)), "Play next goes first, then the second opener")
+
+        // Their pages arrive: each song is in the queue once, and the one up next stays.
+        q.appendPage(rest, playing = true, whole = false)
+        assertEquals(listOf("p250", "next"), ids(q.items.take(2)))
+        assertEquals(ids(page + rest).sorted(), ids(q.items).minus("next").sorted())
+        // Another copy, later in the playlist, still plays.
+        q.appendPage(listOf(song("p250")), playing = true, whole = false)
+        assertEquals(2, ids(q.items).count { it == "p250" })
+        q.setShuffle(ShuffleMode.Off, whole = false)
+        assertEquals("p250", q.items[q.current].videoId)
+        assertEquals(250, q.current, "shuffle off carries on from its place in the playlist")
+
+        // The first place is on the page already: one of its songs opens, the second is still from afar.
+        val near = opened(null, song("p180"))
+        assertTrue(near.items[0] in page)
+        assertEquals("p180", near.items[2].videoId)
+
+        // Shuffle off before the pages are in: the second opener comes with its page, the playing one doesn't twice.
+        val off = opened(song("p250"), song("p180"))
+        off.setShuffle(ShuffleMode.Off, whole = false)
+        assertEquals("p250", off.items[off.current].videoId)
+        off.appendPage(rest, playing = true, whole = false)
+        assertEquals(1, ids(off.items).count { it == "p180" })
+        assertEquals(1, ids(off.items).count { it == "p250" })
+    }
+
     @Test
     fun aPlayNextOfARowAlreadyQueuedMovesIt() {
         val q = queue(song("now"), queued("a"), queued("b"), song("p1"))

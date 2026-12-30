@@ -125,24 +125,7 @@ class LyricsProviders {
         val theirs = k["metadata"]["totalDuration"].str?.let(::parseTtmlTime)
         val ours = q.durationSeconds?.takeIf { it > 0 }
         if (ours != null && theirs != null && abs(ours - theirs / 1000.0) > MATCH_TOLERANCE_SECS) return null
-        val wordTimed = k["type"].str == "Word"
-        val lines =
-            k["lyrics"].arr.map { l ->
-                val time = l["time"].num?.toLong() ?: 0L
-                LyricLine(
-                    timeMs = time,
-                    endMs = time + (l["duration"].num?.toLong() ?: 0L),
-                    text = l["text"].str.orEmpty(),
-                    words =
-                        l["syllabus"].arr
-                            .takeIf { wordTimed && it.isNotEmpty() }
-                            ?.map { w ->
-                                val at = w["time"].num?.toLong() ?: time
-                                LyricWord(w["text"].str.orEmpty(), at, endMs = w["duration"].num?.toLong()?.let { at + it })
-                            },
-                )
-            }
-        return Found(lines)
+        return Found(lyricsPlusLines(k))
     }
 
     // LRCLIB: the exact match, then the fuzzy search for synced lyrics, then whichever plain text
@@ -371,7 +354,7 @@ internal data class LyricLine(
     val endMs: Long? = null,
     val text: String,
     val words: List<LyricWord>? = null,
-    /** The singer, `v1`, `v2`... Only Limusic Lyrics sends it. */
+    /** The singer, `v1`, `v2`..., `v1000` for everyone. Null when the source names none. */
     val agent: String? = null,
 )
 
@@ -389,7 +372,7 @@ internal class Found(
 
 /**
  * Into the shape the lyrics view reads: RICH_SYNCED lines carry `<mm:ss.mmm>word` runs, one per
- * word, background vocals in a run string of their own. Null when there is nothing to show. An
+ * timed piece, background vocals in a run string of their own. Null when there is nothing to show. An
  * instrumental is one timed line, so it counts as a synced answer and stops the chain the way it
  * does in Limusic.
  */
@@ -423,45 +406,78 @@ private fun line(
 ) = Lyrics.LyricsX.Line(endTimeMs = end, startTimeMs = start, syllables = listOf(), words = words)
 
 /**
- * Apple times syllables ("beau", "ti", "ful "), and the view draws one run per word with a space
- * between runs. So syllables join into words, a word ending where a syllable ends in whitespace,
- * and the word starts with its first syllable. A word that ends before the next one starts carries
- * its end as a stamp with nothing after it (`<00:01.500>Hello<00:02.100> <00:02.400>world`), so the
- * view stops its sweep with the singer and knows a held note from a word before a pause.
+ * One stamp per timed piece, with a space only where the lyric has one: Apple times syllables and
+ * Limusic's editor splits words on `|`, so `<00:01.000>beau<00:01.200>ti<00:01.400>ful <00:02.000>day`
+ * is two words, the first in three pieces. A piece that ends before the next one starts carries its
+ * end as a stamp with nothing after it (`<00:01.500>Hello<00:02.100> <00:02.400>world`), so the view
+ * stops its sweep with the singer and knows a held note from a word before a pause.
  */
-internal fun List<LyricWord>.toRichSync(): String {
-    // Each word's first syllable, and when its last one ends.
-    val starts = mutableListOf<Long>()
-    val texts = mutableListOf<StringBuilder>()
-    val ends = mutableListOf<Long?>()
-    var wordEnded = true
-    for (w in this) {
-        if (w.text.isBlank()) {
-            wordEnded = true
-            continue
-        }
-        if (wordEnded || w.text.first().isWhitespace()) {
-            starts += w.startMs
-            texts += StringBuilder()
-            ends += null
-        }
-        texts.last().append(w.text.trim())
-        ends[ends.lastIndex] = w.endMs
-        wordEnded = w.text.last().isWhitespace()
-    }
-    return buildString {
-        for (i in starts.indices) {
-            if (i > 0) append(' ')
-            append(richStamp(starts[i])).append(texts[i])
-            val end = ends[i]
-            if (end != null && end > starts[i] && end != starts.getOrNull(i + 1)) append(richStamp(end))
+internal fun List<LyricWord>.toRichSync(): String =
+    buildString {
+        var spaced = false
+        for ((i, w) in this@toRichSync.withIndex()) {
+            if (w.text.isBlank()) {
+                spaced = true
+                continue
+            }
+            if (isNotEmpty() && (spaced || w.text.first().isWhitespace())) append(' ')
+            append(richStamp(w.startMs)).append(w.text.trim())
+            val next = this@toRichSync.drop(i + 1).firstOrNull { it.text.isNotBlank() }?.startMs
+            if (w.endMs != null && w.endMs > w.startMs && w.endMs != next) append(richStamp(w.endMs))
+            spaced = w.text.last().isWhitespace()
         }
     }
-}
 
 private fun richStamp(ms: Long): String {
     fun pad(v: Long, n: Int) = v.toString().padStart(n, '0')
     return "<${pad(ms / 60_000, 2)}:${pad(ms / 1000 % 60, 2)}.${pad(ms % 1000, 3)}>"
+}
+
+/** The id of a line everyone sings, whatever its source calls the group. */
+private const val EVERYONE = "v1000"
+private val SINGER_ID = Regex("""v\d{1,4}""")
+
+/**
+ * A source's singers by the ids [LyricLine.agent] has, from the (id, type) of each it declares. It
+ * is free to call its group `v3` or `group`: the type says what it is, not the id.
+ */
+internal class Singers(
+    declared: List<Pair<String, String?>>,
+) {
+    private val ours: Map<String, String>
+
+    init {
+        val taken = declared.map { it.first }
+        val free = generateSequence(1) { it + 1 }.map { "v$it" }.filter { it !in taken }.iterator()
+        ours =
+            declared.associate { (id, type) ->
+                id to if (type == "group") EVERYONE else if (SINGER_ID.matches(id)) id else free.next()
+            }
+    }
+
+    fun of(id: String?): String? = id?.let { ours[it] ?: it.takeIf(SINGER_ID::matches) }
+}
+
+/** LyricsPlus' KPOE JSON: `{type, metadata: {agents: {"v1": {type}}}, lyrics: [{time, duration, text, syllabus, element: {singer}}]}`. */
+internal fun lyricsPlusLines(k: JsonElement): List<LyricLine> {
+    val wordTimed = k["type"].str == "Word"
+    val singers = Singers((k["metadata"]["agents"] as? JsonObject).orEmpty().map { (id, a) -> id to a["type"].str })
+    return k["lyrics"].arr.map { l ->
+        val time = l["time"].num?.toLong() ?: 0L
+        LyricLine(
+            timeMs = time,
+            endMs = time + (l["duration"].num?.toLong() ?: 0L),
+            text = l["text"].str.orEmpty(),
+            words =
+                l["syllabus"].arr
+                    .takeIf { wordTimed && it.isNotEmpty() }
+                    ?.map { w ->
+                        val at = w["time"].num?.toLong() ?: time
+                        LyricWord(w["text"].str.orEmpty(), at, endMs = w["duration"].num?.toLong()?.let { at + it })
+                    },
+            agent = singers.of(l["element"]["singer"].str),
+        )
+    }
 }
 
 /** Unison's answer: `{data: {lyrics, format}}`, format "ttml" (Apple's dialect), "lrc" or "plain". */
@@ -598,6 +614,8 @@ internal fun parseLrcOrTtml(text: String): List<LyricLine> {
  */
 internal fun parseTtml(xml: String): List<LyricLine> {
     val lines = mutableListOf<LyricLine>()
+    val heads = Regex("<ttm:agent[^>]*>").findAll(xml).map { it.value }
+    val singers = Singers(heads.mapNotNull { h -> xmlAttr(h, "xml:id")?.let { it to xmlAttr(h, "type") } }.toList())
     var pos = 0
     while (true) {
         val pStart = xml.indexOf("<p", pos).takeIf { it >= 0 } ?: break
@@ -615,7 +633,10 @@ internal fun parseTtml(xml: String): List<LyricLine> {
         val begin = xmlAttr(tag, "begin")?.let(::parseTtmlTime)
         val end = xmlAttr(tag, "end")?.let(::parseTtmlTime)
         val (text, words) = ttmlSpans(inner, begin)
-        if (text.isNotEmpty() || begin != null) lines += LyricLine(begin, end, text, words)
+        // The line's singer, or the one its whole section is given.
+        val section = xml.lastIndexOf("<div", pStart).takeIf { it >= 0 }?.let { xml.substring(it, xml.indexOf('>', it) + 1) }
+        val agent = xmlAttr(tag, "ttm:agent") ?: section?.let { xmlAttr(it, "ttm:agent") }
+        if (text.isNotEmpty() || begin != null) lines += LyricLine(begin, end, text, words, singers.of(agent))
     }
     return lines.sortedBy { it.timeMs }
 }

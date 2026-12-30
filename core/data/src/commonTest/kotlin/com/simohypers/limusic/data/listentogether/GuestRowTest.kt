@@ -20,5 +20,7 @@ class GuestRowTest {
         // Gone from the queue, or only in the history: nothing.
         assertNull(guestRow(q, 1, 1, "zzzzzzzzzzz"))
         assertNull(guestRow(q, 1, 1, "aaaaaaaaaaa"))
+        // A row the guest saw play (desktop #971).
+        assertEquals(0, guestRow(q, 1, 0, "aaaaaaaaaaa"))
     }
 }

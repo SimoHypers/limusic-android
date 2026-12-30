@@ -12,8 +12,8 @@
     <string name="like">좋아요</string>
     <string name="dislike">싫어요</string>
     <string name="remove_dislike">싫어요 취소</string>
-    <string name="download">오프라인 저장</string>
-    <string name="downloaded">오프라인 저장됨</string>
+    <string name="download">다운로드</string>
+    <string name="downloaded">다운로드됨</string>
     <string name="library_downloads">오프라인 저장</string>
     <string name="new_playlist">새 재생목록</string>
     <string name="see_all">모두 보기</string>
@@ -281,7 +281,6 @@
     <string name="other_app">다른 앱</string>
     <string name="database">앱 데이터베이스</string>
     <string name="free_space">사용 가능한 공간</string>
-    <string name="suggest">추천</string>
     <string name="reload">새로고침</string>
     <string name="sort_by">정렬 기준</string>
     <string name="featured_inArtist">참여 앨범</string>
@@ -423,7 +422,6 @@
     <string name="duration_hours_short">%1$d시간</string>
     <string name="duration_minutes_short">%1$d분</string>
     <string name="back_to">%1$s(으)로 돌아가기</string>
-    <string name="clear_queue">대기열 비우기</string>
     <string name="queue_ends">이 곡이 끝나면 대기열이 종료됩니다.</string>
     <string name="empty_queue">대기열이 비어 있습니다</string>
     <string name="queue_move_below_playing">곡은 현재 재생 중인 트랙 아래로만 이동할 수 있습니다</string>
@@ -1334,4 +1332,20 @@
     <string name="various_artists">다양한 아티스트</string>
     <string name="local_song_unplayable">%1$s을(를) 재생할 수 없습니다. 파일이 삭제되었거나 이 기기에서 지원하지 않는 형식입니다.</string>
     <string name="local_song_stays_here">이 기기에 있는 음악 파일은 이 기기에서만 재생됩니다.</string>
+    <string name="suggestions">추천 곡</string>
+    <string name="suggestions_hint">이 재생목록의 곡을 기반으로 추천</string>
+    <string name="suggestions_failed">추천 곡을 불러올 수 없습니다.</string>
+    <string name="add_to_this_playlist">이 재생목록에 %1$s 추가</string>
+    <string name="clear_added_songs">추가한 곡 지우기</string>
+    <string name="clear_added_songs_hint">다음에 재생' 또는 '대기열에 추가'로 담은 곡</string>
+    <string name="clear_entire_queue">전체 대기열 비우기</string>
+    <string name="clear_entire_queue_hint">현재 재생 중인 곡을 제외한 모든 항목</string>
+    <string name="save_queue">대기열을 재생목록에 저장</string>
+    <plurals name="remove_n_from_queue">
+        <item quantity="one">Remover %1$d música da fila?</item>
+        <item quantity="many">Remover %1$d músicas da fila?</item>
+        <item quantity="other">대기열에서 %1$d곡을 삭제할까요?</item>
+    </plurals>
+    <string name="playback_skipped_silent">%1$s 건너뜀: 오디오 서버 응답 없음</string>
+    <string name="audio_servers_silent">YouTube 오디오 서버가 응답하지 않습니다. 인터넷 연결, VPN 또는 방화벽을 확인한 후 재생을 누르세요.</string>
 </resources>

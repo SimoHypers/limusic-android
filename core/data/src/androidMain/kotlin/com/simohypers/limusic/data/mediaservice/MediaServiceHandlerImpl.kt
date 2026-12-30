@@ -104,6 +104,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -148,6 +150,9 @@ private val TAG = "Media3ServiceHandlerImpl"
 
 /** How far into a track Previous stops meaning "go back" and starts meaning "start over". */
 private const val PREV_REWIND_MS = 3_000L
+
+/** How long a shuffle waits for the songs it opens on before it opens on ones it has. */
+private const val OPENER_WAIT_MS = 1_000L
 
 /** DataStore key of the saved queue's pointer and source. */
 private const val QUEUE_META_KEY = "queue_meta"
@@ -875,6 +880,7 @@ internal class MediaServiceHandlerImpl(
             PlayerEvent.SkipToPrevious -> previous(always = true)
 
             PlayerEvent.Stop -> {
+                generation++ // a shuffle still fetching what it opens on would start after this
                 stopProgressUpdate()
                 player.stop()
                 _nowPlayingState.value = NowPlayingTrackState.initial()
@@ -1108,9 +1114,39 @@ internal class MediaServiceHandlerImpl(
         } else {
             // No index is a header Play with no song picked: a shuffled queue starts anywhere, as
             // on desktop. A pick from the page shuffle menu shuffles either way.
-            playTracks(list, if (index == null || data.shuffle || data.dynamic != null) null else start, data, play)
+            val shuffle = data.shuffle || data.dynamic != null
+            val places = if (shuffle || (index == null && stickyShuffle && q.shuffled)) openerPlaces(data) else emptyList()
+            if (places.isEmpty()) {
+                playTracks(list, if (index == null || shuffle) null else start, data, play)
+                return
+            }
+            // Claimed before the wait, so whatever is played meanwhile wins, a newer shuffle and a
+            // room joined included. In this scope, so leaving the page doesn't call the shuffle off.
+            val gen = ++generation
+            coroutineScope
+                .launch {
+                    val openers =
+                        places
+                            .map { async { withTimeoutOrNull(OPENER_WAIT_MS) { songRepository.getPlaylistSongAt(data.continuation.orEmpty(), it) } } }
+                            .awaitAll()
+                    if (generation == gen && !followingRoom) playTracks(list, null, data, play, openers = openers)
+                }.join()
         }
     }
+
+    /**
+     * Where in the whole playlist a shuffle opens: its first two songs, the second because the player
+     * loads it as soon as the first plays, before the rest is walked in. Empty when the whole list is
+     * here already, and while YouTube asks for a bot check.
+     */
+    private fun openerPlaces(data: QueueData.Data): List<Int> =
+        if (data.continuation.isNullOrEmpty() || data.nextContinuation || isMix(data.playlistId) ||
+            data.total <= data.listTracks.size || PlaybackRefusals.blocked.value != null
+        ) {
+            emptyList()
+        } else {
+            List(2) { (0 until data.total).random() }.distinct()
+        }
 
     /**
      * A song clicked outside the queue: it replaces the queue (kept for Previous), then its radio is
@@ -1145,9 +1181,10 @@ internal class MediaServiceHandlerImpl(
         data: QueueData.Data,
         play: Boolean,
         radio: Boolean = false,
+        openers: List<Track?> = emptyList(),
     ) {
         generation++
-        q.startTracks(list, start, data.playlistId, data.playlistName, data.shuffle, stickyShuffle, shuffleWhole, player.contentPosition, data.dynamic)
+        q.startTracks(list, start, data.playlistId, data.playlistName, data.shuffle, stickyShuffle, shuffleWhole, player.contentPosition, data.dynamic, openers)
         q.radio = radio
         if (radio) q.dynamic = false
         playlistType = data.playlistType
@@ -1188,6 +1225,7 @@ internal class MediaServiceHandlerImpl(
         val after = (start + 1).coerceAtMost(items.size)
         items.subList(after, items.size).let { rest -> freshen(rest, heardLately(rest)) }
         if (q.items.getOrNull(q.current)?.videoId == seedVideoId && player.mediaItemCount > 0) {
+            generation++
             if (!stickyShuffle) q.shuffleOrig = null
             q.spliceRadio(items, seed, name)
             playlistType = PlaylistType.RADIO
@@ -1223,7 +1261,8 @@ internal class MediaServiceHandlerImpl(
 
     /**
      * Walk the rest of the playing playlist page by page, so a long one starts now instead of after
-     * every page has loaded. Skipping around doesn't stop it; another queue taking over does.
+     * every page has loaded. A shuffle takes them in together, so the list on screen changes order
+     * once. Skipping around doesn't stop it; another queue taking over does.
      */
     private fun fill(
         epoch: Long,
@@ -1232,15 +1271,25 @@ internal class MediaServiceHandlerImpl(
         fromNext: Boolean,
     ) {
         coroutineScope.launch {
-            var token: String = first
+            val shuffled = q.shuffled
+            val held = mutableListOf<Track>()
+            var token: String? = first
             // ponytail: 50 pages, ~5k tracks, like desktop. Raise it if a real playlist hits it.
-            repeat(50) {
-                val (page, more) = nextPage(playlistId, token, fromNext) ?: return@launch
-                if (q.epoch != epoch || page.isEmpty()) return@launch
-                q.appendPage(page, playing = true, whole = shuffleWhole)
-                sync()
-                token = more ?: return@launch
+            for (i in 0 until 50) {
+                val (page, more) = nextPage(playlistId, token ?: break, fromNext) ?: break
+                if (q.epoch != epoch) return@launch
+                if (page.isEmpty()) break
+                if (shuffled) {
+                    held += page
+                } else {
+                    q.appendPage(page, playing = true, whole = shuffleWhole)
+                    sync()
+                }
+                token = more
             }
+            if (held.isEmpty() || q.epoch != epoch) return@launch
+            q.appendPage(held, playing = true, whole = shuffleWhole)
+            sync()
         }
     }
 
@@ -1540,11 +1589,13 @@ internal class MediaServiceHandlerImpl(
         tracks: List<Track>,
         playWhenReady: Boolean,
         positionMs: Long,
+        current: Int,
     ) {
-        if (tracks.isEmpty()) return
+        if (current !in tracks.indices) return
         generation++
         resetQueue()
         q.items = tracks.toMutableList()
+        q.current = current
         playlistType = null
         sync(startPositionMs = positionMs, playWhenReady = playWhenReady)
     }

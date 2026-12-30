@@ -266,7 +266,6 @@
     <string name="other_app">Altra app</string>
     <string name="database">Database dell'app</string>
     <string name="free_space">Spazio libero</string>
-    <string name="suggest">Suggerimento</string>
     <string name="reload">Ricarica</string>
     <string name="sort_by">Ordina per</string>
     <string name="featured_inArtist">In evidenza in</string>
@@ -408,7 +407,6 @@
     <string name="duration_hours_short">%1$d h</string>
     <string name="duration_minutes_short">%1$d min</string>
     <string name="back_to">Torna a %1$s</string>
-    <string name="clear_queue">Svuota la coda</string>
     <string name="queue_ends">La coda finisce dopo questo brano.</string>
     <string name="empty_queue">La coda è vuota</string>
     <string name="queue_move_below_playing">I brani possono essere spostati solo sotto quello in riproduzione</string>

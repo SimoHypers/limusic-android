@@ -52,14 +52,14 @@ internal fun NowPlayingContentState.secondaryTextColor(): Color =
 // area below the gradient so all three match exactly and leave no seam.
 internal val PlayerBackdropColor = Color(0xFF121212)
 
-private val RICH_SYNC_TIMESTAMP_REGEX = Regex("""<\d{2}:\d{2}\.\d{2,3}>\s*""")
+private val RICH_SYNC_TIMESTAMP_REGEX = Regex("""<\d{2}:\d{2}\.\d{2,3}>""")
 private val WHITESPACE_REGEX = Regex("""\s+""")
 
-// Word-by-word lyrics carry a timestamp per word; replace each with a space
-// (not ""), then collapse — otherwise the words run together.
+// Word-by-word lyrics carry a timestamp per timed piece. The spaces around the stamps are the
+// line's own: none between two pieces of one word.
 // Shared by every Now Playing content style (Spotify + M3 Expressive).
 internal fun String.stripRichSyncTimestamps(): String =
-    replace(RICH_SYNC_TIMESTAMP_REGEX, " ")
+    replace(RICH_SYNC_TIMESTAMP_REGEX, "")
         .replace(WHITESPACE_REGEX, " ")
         .trim()
 
@@ -128,6 +128,8 @@ class NowPlayingContentState(
      * its video frame from this one value, so a frame and the spacer that measures it cannot drift.
      */
     val videoAspectRatio: Float = 16f / 9,
+    /** Settings > Appearance > Player: the line being sung shows outside the lyrics page. */
+    val coverLyric: Boolean = true,
     /** The playing track has another version (song or video) and videos are on: show Song | Video. */
     val canSwitchVersion: Boolean = false,
     /**
@@ -181,6 +183,8 @@ class NowPlayingContentActions(
     val onQueueItemMore: (index: Int, track: Track) -> Unit,
     /** Closes the player and opens Settings › Lyrics sources. */
     val onOpenLyricsSettings: () -> Unit = {},
+    /** Closes the player and opens Settings › Lyrics, where translation is. */
+    val onOpenTranslationSettings: () -> Unit = {},
     /** Song | Video: play the playing track's other version from the same moment. */
     val onSwitchVersion: () -> Unit = {},
 )

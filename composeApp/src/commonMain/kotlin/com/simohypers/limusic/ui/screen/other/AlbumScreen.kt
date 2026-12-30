@@ -149,8 +149,9 @@ fun AlbumScreen(
     }
     val hazeState = rememberHazeState()
     val background = MaterialTheme.colorScheme.background
-    val isThisPlaying = playingVideoId.isNotEmpty() && playingPlaylistId == browseId.replaceFirst("VL", "")
     val audioPlaylistId = uiState.audioPlaylistId.ifEmpty { null }
+    // An album's queue is filed under its audio playlist, whichever id opened the page.
+    val isThisPlaying = playingVideoId.isNotEmpty() && audioPlaylistId != null && playingPlaylistId == audioPlaylistId
     val shuffleMode by remember(audioPlaylistId) { viewModel.shuffleModeFor(audioPlaylistId) }.collectAsState(initial = null)
 
     Crossfade(uiState.loadState) {
@@ -372,7 +373,7 @@ fun AlbumScreen(
                     )
                 }
                 if (albumBottomSheetShow) {
-                    AlbumMenu(viewModel, uiState, browseId, onClose = { albumBottomSheetShow = false }, onSelectTracks = selection::enter)
+                    AlbumMenu(viewModel, uiState, uiState.browseId.ifEmpty { browseId }, onClose = { albumBottomSheetShow = false }, onSelectTracks = selection::enter)
                 }
             }
 

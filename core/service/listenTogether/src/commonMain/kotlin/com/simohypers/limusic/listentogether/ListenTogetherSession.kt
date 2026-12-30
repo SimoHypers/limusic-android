@@ -591,9 +591,12 @@ class ListenTogetherSession(
                 // alarming banner up for something the user cannot act on.
                 if (p.code != "rate_limited") {
                     Logger.w(TAG, "Server error ${p.code}: ${p.message}")
-                    // An error while waiting to be let in ends that wait — most often a bad code.
-                    _state.update {
-                        it.copy(pendingJoinCode = null, error = p.message.ifBlank { p.code })
+                    val error = p.message.ifBlank { p.code }
+                    if (endsSession(_state.value.inRoom, p.code)) {
+                        client.disconnect()
+                        _state.value = ListenTogetherState(error = error)
+                    } else {
+                        _state.update { it.copy(error = error) }
                     }
                 }
             }
@@ -684,6 +687,16 @@ internal class InvitedNames {
         const val INVITED_FOR_MS = 10 * 60_000L
     }
 }
+
+/**
+ * Whether a server error ends it all, as on desktop: before a room is entered it means starting or
+ * joining failed (most often a bad code), and in one only a session the server no longer knows does.
+ * The rest are refusals.
+ */
+internal fun endsSession(
+    inRoom: Boolean,
+    code: String,
+): Boolean = !inRoom || code == "session_expired"
 
 internal enum class JoinAnswer { APPROVE, ASK, KNOWN }
 

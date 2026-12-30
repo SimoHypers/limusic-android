@@ -384,6 +384,8 @@ class LinkAwareMediaPlayerHandler(
     }
 
     override fun removeMediaItem(position: Int) {
+        // The host's queue starts at the playing row: what played before it is only on this phone.
+        if (remote.value == null && isGuest() && position < local.currentOrderIndex()) return local.removeMediaItem(position)
         if (wireRow(position)?.takeIf { it.first > 0 }?.let { (at, id) -> toHost(LinkRemote.Remove(at, id)) } == true || hostOnly()) return
         if (remote.value == null) return local.removeMediaItem(position)
         row(position)?.let { (at, id) -> deviceLink.remote(LinkRemote.Remove(at, id)) }
@@ -510,12 +512,12 @@ class LinkAwareMediaPlayerHandler(
 
     /**
      * A guest's queue row as the host counts it, with its track: 0 the playing one, then the rows
-     * after it (the guest's queue is the host's upcoming). Null for a row before the playing one.
+     * after it (the guest's queue is the host's upcoming). One that has played is 0 like the playing
+     * one, told from it by its track ([guestRow]).
      */
     private fun wireRow(index: Int): Pair<Int, String>? {
-        val at = index - local.currentOrderIndex()
         val id = local.queueData.value?.data?.listTracks?.getOrNull(index)?.videoId ?: return null
-        return (at to id).takeIf { at >= 0 }
+        return (index - local.currentOrderIndex()).coerceAtLeast(0) to id
     }
 
     /** A guest's reorder, to the host as [toHost]; the playing row and what came before it stay put. */

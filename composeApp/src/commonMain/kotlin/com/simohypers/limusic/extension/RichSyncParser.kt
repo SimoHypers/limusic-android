@@ -2,6 +2,7 @@ package com.simohypers.limusic.extension
 
 import com.simohypers.limusic.domain.data.model.metadata.Line
 import com.simohypers.limusic.domain.extension.decodeHtmlEntities
+import com.simohypers.limusic.ui.component.lyrics.BREAK_NOTE
 
 /**
  * Represents a single word with its timing information for rich sync lyrics
@@ -11,6 +12,8 @@ data class WordTiming(
     val startTimeMs: Long,
     /** When the singer lets go of it, if the source said; else the word runs to the next one. */
     val endTimeMs: Long? = null,
+    /** No space before it: it continues the word before it ("Psilo|cybin", or any Japanese line). */
+    val glued: Boolean = false,
 )
 
 /**
@@ -27,6 +30,7 @@ data class ParsedRichSyncLine(
  *
  * Expected format: <MM:SS.mm> word <MM:SS.mm> word ...
  * Example: <00:16.62> Và <00:16.64> em <00:16.68> nói
+ * No space between two of them means one word in pieces: <00:16.62>Psilo<00:16.90>cybin
  * A stamp with no text after it is when the word before it ends: <00:16.62>Và<00:16.63> <00:16.64>em
  *
  * @param words The rich sync string containing timestamps and words
@@ -52,6 +56,7 @@ fun parseRichSyncWords(
     val timestampRegex = Regex("""<(\d{2}):(\d{2})\.(\d{2,3})>""")
 
     val wordTimings = mutableListOf<WordTiming>()
+    var spaced = true
 
     // Find all timestamp matches with their positions
     val timestamps = timestampRegex.findAll(words).toList()
@@ -77,13 +82,22 @@ fun parseRichSyncWords(
                 words.length
             }
 
-        // Get the text between timestamps and trim it
-        val textBetween = words.substring(startPos, endPos).trim()
+        val between = words.substring(startPos, endPos)
 
-        if (textBetween.isNotBlank()) {
-            wordTimings.add(WordTiming(text = decodeHtmlEntities(textBetween), startTimeMs = timeMs))
-        } else if (wordTimings.isNotEmpty() && wordTimings.last().endTimeMs == null) {
-            wordTimings[wordTimings.lastIndex] = wordTimings.last().copy(endTimeMs = timeMs)
+        if (between.isNotBlank()) {
+            wordTimings.add(
+                WordTiming(
+                    text = decodeHtmlEntities(between.trim()),
+                    startTimeMs = timeMs,
+                    glued = !spaced && !between.first().isWhitespace(),
+                ),
+            )
+            spaced = between.last().isWhitespace()
+        } else {
+            if (wordTimings.isNotEmpty() && wordTimings.last().endTimeMs == null) {
+                wordTimings[wordTimings.lastIndex] = wordTimings.last().copy(endTimeMs = timeMs)
+            }
+            if (between.isNotEmpty()) spaced = true
         }
     }
 
@@ -105,23 +119,39 @@ fun parseRichSyncWords(
         lineEndTimeMs = lineEnd,
     )
 }
+
+/** Where a line sits: its singer's side, or the middle when everyone sings it. */
+enum class LyricSide { NEAR, FAR, MIDDLE }
+
 /**
- * Which lines of a duet sit on the far side, desktop's `voices()` (Limusic Lyrics sends the singer
- * as `agent`). Sides go by the singer's number, not by who sings first: the lowest is near, the
- * next far, and so on in turn. Lines for everyone (`v1000`) or for nobody named stay near, and one
- * singer alone is not a duet: empty then, so every other lyric pays nothing.
+ * Where each line sits, desktop's `voices()`. Sides go by the singer's number, not by who sings
+ * first: the lowest is near, the next far, and so on in turn. Lines for everyone (`v1000`) are in
+ * the middle, unless they are the whole song; lines for nobody named stay near. Empty when no line
+ * leaves the near side, so every other lyric pays nothing.
  */
-fun farLines(lines: List<Line>): Set<Int> {
+fun lyricSides(lines: List<Line>): List<LyricSide> {
     fun singer(agent: String?): Int? =
         agent
             ?.takeIf { it.length in 2..5 && it[0] == 'v' && it.drop(1).all(Char::isDigit) }
             ?.drop(1)
             ?.toInt()
-            ?.takeIf { it != 1000 }
-    val singers = lines.mapNotNull { singer(it.agent) }.distinct().sorted()
-    if (singers.size < 2) return emptySet()
-    return lines.indices.filterTo(mutableSetOf()) { i -> singer(lines[i].agent)?.let { singers.indexOf(it) % 2 == 1 } == true }
+    val singers = lines.mapNotNull { singer(it.agent) }.filter { it != EVERYONE }.distinct().sorted()
+    val solos = lines.any { singer(it.agent) != EVERYONE && !it.isBreak() }
+    val sides =
+        lines.map {
+            val n = singer(it.agent)
+            when {
+                n == EVERYONE && solos -> LyricSide.MIDDLE
+                singers.indexOf(n) % 2 == 1 -> LyricSide.FAR
+                else -> LyricSide.NEAR
+            }
+        }
+    return if (sides.all { it == LyricSide.NEAR }) emptyList() else sides
 }
+
+private const val EVERYONE = 1000
+
+private fun Line.isBreak() = background == null && (words.isBlank() || words == BREAK_NOTE)
 
 /** For a line that is only background vocals: an empty lead line for them to hang under. */
 fun ParsedRichSyncLine.emptyLead() = ParsedRichSyncLine(emptyList(), lineStartTimeMs, lineEndTimeMs)

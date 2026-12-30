@@ -488,7 +488,12 @@ private fun LyricsView(
         }
         NowPlayingSongHeader(state, actions)
         // A drag on the lines scrolls them and never pulls the player down: only the header does.
-        ClassicLyricsBody(sharedViewModel, onOpenLyricsSettings = actions.onOpenLyricsSettings, modifier = Modifier.weight(1f).keepDragsFromSheet())
+        ClassicLyricsBody(
+            sharedViewModel,
+            onOpenLyricsSettings = actions.onOpenLyricsSettings,
+            onOpenTranslationSettings = actions.onOpenTranslationSettings,
+            modifier = Modifier.weight(1f).keepDragsFromSheet(),
+        )
     }
     if (sharing && lyricsData != null) {
         ShareLyricsSheet(

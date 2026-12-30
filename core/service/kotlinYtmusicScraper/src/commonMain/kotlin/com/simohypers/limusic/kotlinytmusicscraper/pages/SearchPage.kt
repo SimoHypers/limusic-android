@@ -9,7 +9,9 @@ import com.simohypers.limusic.kotlinytmusicscraper.models.PlaylistItem
 import com.simohypers.limusic.kotlinytmusicscraper.models.SongItem
 import com.simohypers.limusic.kotlinytmusicscraper.models.Thumbnails
 import com.simohypers.limusic.kotlinytmusicscraper.models.YTItem
+import com.simohypers.limusic.kotlinytmusicscraper.models.getContinuation
 import com.simohypers.limusic.kotlinytmusicscraper.models.oddElements
+import com.simohypers.limusic.kotlinytmusicscraper.models.response.SearchResponse
 import com.simohypers.limusic.kotlinytmusicscraper.models.splitBySeparator
 import com.simohypers.limusic.kotlinytmusicscraper.utils.parseTime
 
@@ -18,6 +20,17 @@ data class SearchResult(
     val listPodcast: List<PodcastItem>,
     val continuation: String? = null,
 )
+
+/** A filtered search's next page. An answer without a shelf is an empty page, the end of the list. */
+fun SearchResponse.toSearchContinuation(): SearchResult {
+    val shelf = continuationContents?.musicShelfContinuation
+    val rows = shelf?.contents.orEmpty().map { it.musicResponsiveListItemRenderer }
+    return SearchResult(
+        items = rows.mapNotNull(SearchPage::toYTItem),
+        listPodcast = rows.mapNotNull(SearchPage::toPodcast),
+        continuation = shelf?.continuations?.getContinuation(),
+    )
+}
 
 object SearchPage {
     fun toPodcast(renderer: MusicResponsiveListItemRenderer?): PodcastItem? {

@@ -8,6 +8,7 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.cache.Cache
 import androidx.media3.datasource.cache.ContentMetadata
+import androidx.media3.datasource.cache.ContentMetadataMutations
 import androidx.media3.session.CommandButton
 import androidx.media3.session.SessionCommand
 import com.simohypers.limusic.common.isLocalSong
@@ -73,7 +74,7 @@ fun SongEntity.toMediaItem(): MediaItem {
 @UnstableApi
 fun Track.toMediaItem(): MediaItem {
     var thumbUrl =
-        this.thumbnails?.last()?.url
+        this.thumbnails?.lastOrNull()?.url
             ?: "http://i.ytimg.com/vi/${this.videoId}/maxresdefault.jpg"
     if (thumbUrl.contains("w120")) {
         thumbUrl = Regex("([wh])120").replace(thumbUrl, "$1544")
@@ -81,9 +82,9 @@ fun Track.toMediaItem(): MediaItem {
     val artistName: String = this.artists.toListName().connectArtists()
     val isSong =
         (
-            this.thumbnails?.last()?.height != 0 &&
-                this.thumbnails?.last()?.height == this.thumbnails?.last()?.width &&
-                this.thumbnails?.last()?.height != null
+            this.thumbnails?.lastOrNull()?.height != 0 &&
+                this.thumbnails?.lastOrNull()?.height == this.thumbnails?.lastOrNull()?.width &&
+                this.thumbnails?.lastOrNull()?.height != null
         ) &&
             (!thumbUrl.contains("hq720") && !thumbUrl.contains("maxresdefault"))
     return MediaItem
@@ -207,6 +208,37 @@ fun GenericCommandButton.toCommandButton(context: Context): CommandButton =
                 ).build()
         }
     }
+
+/**
+ * Which of a song's files [url] serves: YouTube has one per quality, and two of them share no bytes.
+ * The rest of the url (server, expiry, signature) changes with every lookup of the same file.
+ */
+internal fun streamFile(url: String): String {
+    val query = url.substringAfter('?').split('&')
+    return listOf("itag", "lmt", "clen").joinToString("/") { name -> query.firstOrNull { it.startsWith("$name=") }?.substringAfter('=').orEmpty() }
+}
+
+private const val STREAM_FILE = "limusic_file"
+
+/** The file ([streamFile]) [key]'s bytes come from, null when it was never written down. */
+@UnstableApi
+internal fun Cache.fileOf(key: String): String? = getContentMetadata(key).get(STREAM_FILE, null as String?)
+
+/**
+ * Drops [key]'s bytes unless they come from [file], which is what gets written from here on. The cache
+ * goes by song alone, so half a song kept at one quality was finished with another's bytes, and
+ * playback died where the two met, every time.
+ */
+@UnstableApi
+internal fun Cache.keepOnly(
+    key: String,
+    file: String,
+) {
+    if (fileOf(key) == file) return
+    removeResource(key)
+    // The length goes too: a resource something still reads outlives removeResource, with its metadata.
+    applyContentMetadataMutations(key, ContentMetadataMutations().remove(ContentMetadata.KEY_CONTENT_LENGTH).set(STREAM_FILE, file))
+}
 
 /**
  * True only when every byte of [key] is on disk *at this moment* and [position] falls

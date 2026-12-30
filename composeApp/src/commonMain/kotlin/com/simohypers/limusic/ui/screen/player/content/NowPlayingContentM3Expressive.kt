@@ -567,7 +567,7 @@ private fun NowPlayingM3ExpressiveLayout(
                                                 .animateContentSize(),
                                     ) {
                                         this@Column.AnimatedVisibility(
-                                            visible = state.currentLyricLineIndex > -1,
+                                            visible = state.coverLyric && state.currentLyricLineIndex > -1,
                                             enter = fadeIn() + expandVertically(),
                                             exit = fadeOut() + shrinkVertically(),
                                         ) {
