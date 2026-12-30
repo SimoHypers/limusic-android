@@ -130,7 +130,9 @@ class FriendsSessionTest {
         rooms: Rooms = FakeRooms(),
     ): FriendsSession {
         val scope = CoroutineScope(Dispatchers.IO).also { scopes += it }
-        return FriendsSession(server, "android/test", "test", store, rooms, dir, { System.nanoTime() / 1_000_000 + skipped }, HttpClient(CIO), scope)
+        // Android's own look at a picture is not there in a test.
+        val isSmall = { jpeg: ByteArray -> jpeg.decodeToString() != "huge" }
+        return FriendsSession(server, "android/test", "test", store, rooms, dir, { System.nanoTime() / 1_000_000 + skipped }, isSmall, HttpClient(CIO), scope)
     }
 
     private suspend fun until(
@@ -364,6 +366,21 @@ class FriendsSessionTest {
                 until("heard") { kept().isEmpty() }
                 again.onMessage(ServerMessage.Mine(Me("s", "Sam", sharing = true)), "k")
                 assertTrue(again.view.value.me.sharing)
+            }
+        }
+
+    /** A picture is measured before it is kept, and the others come all the same. */
+    @Test
+    fun aHugePictureIsNotKept() =
+        runBlocking {
+            FakeServer { 200 to if ("/one" in it) "huge" else "small" }.use { server ->
+                val s = session(Memory("""{"key":"k"}"""), server = server.url)
+                until("signed in") { s.view.value.signedIn }
+                val friends = listOf(Friend("l", "Leo", Face(photo = "one")), Friend("m", "Maya", Face(photo = "two")))
+                s.onMessage(state().copy(friends = friends), "k")
+                until("Maya's is here") { s.photo(friends[1].face) != null }
+                assertEquals(2, server.asked.size)
+                assertNull(s.photo(friends[0].face))
             }
         }
 

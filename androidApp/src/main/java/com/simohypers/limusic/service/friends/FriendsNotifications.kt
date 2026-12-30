@@ -15,6 +15,7 @@ import androidx.core.net.toUri
 import com.simohypers.limusic.MainActivity
 import com.simohypers.limusic.R
 import com.simohypers.limusic.common.AppVisible
+import com.simohypers.limusic.data.friends.isSmallPicture
 import com.simohypers.limusic.data.listentogether.parseInvite
 import com.simohypers.limusic.friends.Friend
 import com.simohypers.limusic.friends.FriendsSession
@@ -169,7 +170,10 @@ object FriendsNotifications : KoinComponent {
     private suspend fun picture(
         session: FriendsSession,
         friend: Friend,
-    ) = withContext(Dispatchers.IO) { session.photo(friend.face)?.let { BitmapFactory.decodeFile(it.path) } }
+    ) = withContext(Dispatchers.IO) {
+        val bytes = session.photo(friend.face)?.let { runCatching { it.readBytes() }.getOrNull() }?.takeIf(::isSmallPicture)
+        bytes?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+    }
 
     /** It shows over other apps and buzzes, with no sound: that would turn the music down. */
     private suspend fun createChannel(context: Context) {

@@ -3,6 +3,7 @@ package com.simohypers.limusic.data.di
 import com.simohypers.limusic.common.AppIdentity
 import com.simohypers.limusic.common.Config
 import com.simohypers.limusic.data.friends.FriendsRooms
+import com.simohypers.limusic.data.friends.isSmallPicture
 import com.simohypers.limusic.data.listentogether.DeviceLinkBridge
 import com.simohypers.limusic.data.listentogether.DeviceLinkRepositoryImpl
 import com.simohypers.limusic.data.listentogether.LinkSync
@@ -83,6 +84,7 @@ val listenTogetherModule =
                 rooms = FriendsRooms(get(), get(), settings, bridge = { get() }),
                 dir = noBackupDir().resolve("friends"),
                 now = ::elapsedRealtime,
+                isSmall = ::isSmallPicture,
             )
         }
 

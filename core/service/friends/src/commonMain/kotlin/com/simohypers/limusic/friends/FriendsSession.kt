@@ -163,6 +163,8 @@ class FriendsSession(
     private val dir: File,
     /** Monotonic ms that go on in deep sleep. */
     private val now: () -> Long,
+    /** Whether a picture from the server is as small as it has to be. No other is kept. */
+    private val isSmall: (ByteArray) -> Boolean,
     client: HttpClient = HttpClient(getEngine()),
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
 ) {
@@ -977,7 +979,7 @@ class FriendsSession(
             val was = synchronized(lock) { profile }
             val id = wantedPhotos(v).find { it !in v.photos && tried.add(it) } ?: break
             val jpeg = runCatching { ask(HttpMethod.Get, "/v1/photos/$id") }.getOrNull() ?: continue
-            if (jpeg.size <= PHOTO_MAX_BYTES) keepPhoto(id, jpeg, was)
+            if (isSmall(jpeg)) keepPhoto(id, jpeg, was)
         }
         change { v ->
             val wanted = wantedPhotos(v)

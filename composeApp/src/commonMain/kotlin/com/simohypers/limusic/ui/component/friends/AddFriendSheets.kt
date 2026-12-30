@@ -37,10 +37,10 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.simohypers.limusic.data.friends.isSmallPicture
 import com.simohypers.limusic.expect.copyToClipboard
 import com.simohypers.limusic.expect.shareUrl
 import com.simohypers.limusic.friends.Link
-import com.simohypers.limusic.friends.PHOTO_MAX_BYTES
 import com.simohypers.limusic.friends.codeInLink
 import com.simohypers.limusic.friends.friendLink
 import com.simohypers.limusic.ui.component.LimusicLoader
@@ -213,7 +213,7 @@ internal fun ConfirmFriendSheet(
     val owner = page.owner
     // It comes with the answer: whoever asks may have no profile to fetch it with.
     val picture =
-        remember(owner) { owner.picture?.let { runCatching { Base64.decode(it) }.getOrNull() }?.takeIf { it.size <= PHOTO_MAX_BYTES } }
+        remember(owner) { owner.picture?.let { runCatching { Base64.decode(it) }.getOrNull() }?.takeIf(::isSmallPicture) }
     SettingSheet(stringResource(Res.string.friends_add_title, owner.name), onDismiss) { colors ->
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             FaceCircle(owner.face, owner.name, COVER, picture = picture)
