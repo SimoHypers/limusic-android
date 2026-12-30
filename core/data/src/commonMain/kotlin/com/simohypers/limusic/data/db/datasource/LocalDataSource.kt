@@ -221,7 +221,7 @@ internal class LocalDataSource(
         val rowId = databaseDao.insertSong(song)
         if (rowId == -1L) {
             val albumName = song.albumName
-            if (albumName != null && isRepairableAlbumName(albumName)) {
+            if (albumName != null && isRepairableAlbumName(albumName, song.albumId)) {
                 databaseDao.refreshAlbumIfPlaceholder(
                     videoId = song.videoId,
                     albumName = albumName,

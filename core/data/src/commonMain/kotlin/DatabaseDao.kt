@@ -55,12 +55,16 @@ internal const val PLACEHOLDER_ALBUM_NAME = "Album"
  * Whether a freshly parsed album name is real enough to repair an existing row.
  *
  * A blank value, the old "Album" placeholder and a duration that was mistaken for the album
- * (issue #146) must never be written back or used to overwrite stored values.
+ * (issue #146) must never be written back or used to overwrite stored values. A name shaped like a
+ * duration that comes with an album id is an album ("4:44").
  */
-internal fun isRepairableAlbumName(albumName: String): Boolean =
+internal fun isRepairableAlbumName(
+    albumName: String,
+    albumId: String?,
+): Boolean =
     albumName.isNotBlank() &&
         albumName != PLACEHOLDER_ALBUM_NAME &&
-        !isDurationText(albumName)
+        (!albumId.isNullOrBlank() || !isDurationText(albumName))
 
 @Dao
 interface DatabaseDao {
@@ -299,7 +303,7 @@ interface DatabaseDao {
             val rowId = insertSong(song)
             if (rowId == -1L) {
                 val albumName = song.albumName
-                if (albumName != null && isRepairableAlbumName(albumName)) {
+                if (albumName != null && isRepairableAlbumName(albumName, song.albumId)) {
                     refreshAlbumIfPlaceholder(
                         videoId = song.videoId,
                         albumName = albumName,
@@ -346,14 +350,15 @@ interface DatabaseDao {
      * The WHERE clause is the safety catch, not just a filter. A row that already holds a real
      * album name is untouched no matter who calls this, so a caller holding a sparser entity —
      * the playback path, say — cannot overwrite good data with worse. Duration placeholders are
-     * matched as exact shapes (m:ss, mm:ss, h:mm:ss, hh:mm:ss with ':' or '.') via GLOB, so a
-     * real album title is never treated as a duration.
+     * matched as exact shapes (m:ss, mm:ss, h:mm:ss, hh:mm:ss with ':' or '.') via GLOB, and only
+     * without an album id: the mix-up never stored one, and an album can be called "4:44".
      */
     @Query(
         "UPDATE song SET albumName = :albumName, albumId = :albumId " +
             "WHERE videoId = :videoId AND (" +
             "albumName IS NULL OR albumName = '' OR albumName = 'Album' " +
-            "OR albumName GLOB '[0-9]:[0-9][0-9]' " +
+            "OR (albumId IS NULL OR albumId = '') AND (" +
+            "albumName GLOB '[0-9]:[0-9][0-9]' " +
             "OR albumName GLOB '[0-9][0-9]:[0-9][0-9]' " +
             "OR albumName GLOB '[0-9]:[0-9][0-9]:[0-9][0-9]' " +
             "OR albumName GLOB '[0-9][0-9]:[0-9][0-9]:[0-9][0-9]' " +
@@ -361,7 +366,7 @@ interface DatabaseDao {
             "OR albumName GLOB '[0-9][0-9].[0-9][0-9]' " +
             "OR albumName GLOB '[0-9].[0-9][0-9].[0-9][0-9]' " +
             "OR albumName GLOB '[0-9][0-9].[0-9][0-9].[0-9][0-9]'" +
-            ")",
+            "))",
     )
     suspend fun refreshAlbumIfPlaceholder(
         videoId: String,

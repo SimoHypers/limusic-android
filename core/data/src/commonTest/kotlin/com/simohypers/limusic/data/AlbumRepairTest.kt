@@ -22,11 +22,12 @@ class AlbumRepairTest {
             )
         durations.forEach { duration ->
             assertTrue(isDurationText(duration), duration)
-            assertFalse(isRepairableAlbumName(duration), duration)
+            assertFalse(isRepairableAlbumName(duration, ""), duration)
+            assertTrue(isRepairableAlbumName(duration, "MPREb_x"), "$duration is an album when it links to one")
         }
-        assertFalse(isRepairableAlbumName(""))
-        assertFalse(isRepairableAlbumName("   "))
-        assertFalse(isRepairableAlbumName("Album"))
+        assertFalse(isRepairableAlbumName("", null))
+        assertFalse(isRepairableAlbumName("   ", null))
+        assertFalse(isRepairableAlbumName("Album", "MPREb_x"))
     }
 
     @Test
@@ -40,7 +41,7 @@ class AlbumRepairTest {
             "3:4",
         ).forEach { album ->
             assertFalse(isDurationText(album), album)
-            assertTrue(isRepairableAlbumName(album), album)
+            assertTrue(isRepairableAlbumName(album, null), album)
         }
     }
 }
