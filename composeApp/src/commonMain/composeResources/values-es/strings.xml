@@ -1372,4 +1372,6 @@
     </plurals>
     <string name="playback_skipped_silent">%1$s omitido: Su servidor de audio no respondió</string>
     <string name="audio_servers_silent">Los servidores de YouTube no respondieron. Revisa tu conexión, VPN o firewall y presiona reproducir.</string>
+    <string name="cover_lyric">Linea de letra bajo la carátula</string>
+    <string name="cover_lyric_info">Muestra la linea siendo cantada entre la carátula y el título de la canción, para canciones con letras sincronizadas.</string>
 </resources>
