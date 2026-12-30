@@ -55,33 +55,35 @@ class PresenceTest {
     }
 
     @Test
-    fun aSongCountsAfterTwentySecondsHeard() {
+    fun aSongCountsAfterThreeSecondsHeard() {
         val d = Phone()
         d.song("a")
-        assertEquals(nothing, d.wait(19))
+        assertEquals(nothing, d.wait(2))
         assertEquals(listOf("a"), d.wait(1))
         // The same one again (repeat) says nothing.
         d.song("a")
         assertEquals(nothing, d.wait(300))
         // Skipping through songs: what friends see stays, but not for ever.
-        for (id in listOf("b", "c", "d", "e")) {
-            d.song(id)
-            assertEquals(nothing, d.wait(14))
+        repeat(29) {
+            d.song("b")
+            assertEquals(nothing, d.wait(1))
+            d.song("c")
+            assertEquals(nothing, d.wait(1))
         }
-        d.song("f")
-        assertEquals(listOf("stop"), d.wait(10))
-        assertEquals(listOf("f"), d.wait(10))
+        d.song("d")
+        assertEquals(listOf("stop"), d.wait(2))
+        assertEquals(listOf("d"), d.wait(1))
     }
 
     @Test
     fun pausedSecondsDoNotCountAndALongPauseEndsIt() {
         val d = Phone()
         d.song("a")
-        d.wait(15)
+        d.wait(1)
         d.playing(false)
         assertEquals(nothing, d.wait(590))
         d.playing(true)
-        assertEquals(nothing, d.wait(4))
+        assertEquals(nothing, d.wait(1))
         assertEquals(listOf("a"), d.wait(1))
         d.playing(false)
         assertEquals(nothing, d.wait(59))

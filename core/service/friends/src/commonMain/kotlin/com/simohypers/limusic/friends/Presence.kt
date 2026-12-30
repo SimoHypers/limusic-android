@@ -1,7 +1,7 @@
 package com.simohypers.limusic.friends
 
-/** This much of a song has to be heard before friends see it. */
-internal const val COUNTS = 20_000L
+/** This much of a song has to be heard before friends see it: skipping past ten sends one, not ten. */
+internal const val COUNTS = 3_000L
 
 /** And this long after it stopped they still do: a pause for the door is not the end of it. */
 private const val LINGERS = 60_000L
