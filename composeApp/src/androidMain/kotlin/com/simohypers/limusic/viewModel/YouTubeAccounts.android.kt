@@ -21,7 +21,6 @@ import kotlin.time.Duration.Companion.seconds
  */
 internal actual suspend fun freshYouTubeJar(current: String): String? =
     withContext(Dispatchers.Main) {
-        val account = sapisid(current) ?: return@withContext null
         val context: Context = getKoin().get()
         val web =
             runCatching { WebView(context) }.getOrElse {
@@ -46,7 +45,7 @@ internal actual suspend fun freshYouTubeJar(current: String): String? =
             // Landing on the page and having rotated are not the same instant.
             repeat(8) {
                 val jar = CookieManager.getInstance().getCookie(Config.YOUTUBE_MUSIC_MAIN_URL).orEmpty()
-                if (sapisid(jar) == account && !sameJar(jar, current)) return@withContext jar
+                if (isFresher(jar, current)) return@withContext jar
                 delay(500)
             }
             null

@@ -30,7 +30,7 @@ import com.simohypers.limusic.kotlinytmusicscraper.parser.LibraryPage
 import com.simohypers.limusic.kotlinytmusicscraper.parser.HistoryShelf
 import com.simohypers.limusic.kotlinytmusicscraper.parser.parseHistory
 import com.simohypers.limusic.kotlinytmusicscraper.parser.parseLibraryPage
-import com.simohypers.limusic.kotlinytmusicscraper.models.SearchSuggestions
+import com.simohypers.limusic.kotlinytmusicscraper.parser.parseSearchSuggestions
 import com.simohypers.limusic.kotlinytmusicscraper.models.SectionListRenderer
 import com.simohypers.limusic.kotlinytmusicscraper.models.SongInfo
 import com.simohypers.limusic.kotlinytmusicscraper.models.SongItem
@@ -51,7 +51,6 @@ import com.simohypers.limusic.kotlinytmusicscraper.models.response.BrowseRespons
 import com.simohypers.limusic.kotlinytmusicscraper.models.response.CreatePlaylistResponse
 import com.simohypers.limusic.kotlinytmusicscraper.models.response.ImageUploadResponse
 import com.simohypers.limusic.kotlinytmusicscraper.models.response.GetQueueResponse
-import com.simohypers.limusic.kotlinytmusicscraper.models.response.GetSearchSuggestionsResponse
 import com.simohypers.limusic.kotlinytmusicscraper.models.response.LikeStatus
 import com.simohypers.limusic.kotlinytmusicscraper.models.response.NextAndroidMusicResponse
 import com.simohypers.limusic.kotlinytmusicscraper.models.response.NextResponse
@@ -77,7 +76,6 @@ import com.simohypers.limusic.kotlinytmusicscraper.pages.PlaylistPage
 import com.simohypers.limusic.kotlinytmusicscraper.pages.RelatedPage
 import com.simohypers.limusic.kotlinytmusicscraper.pages.SearchPage
 import com.simohypers.limusic.kotlinytmusicscraper.pages.SearchResult
-import com.simohypers.limusic.kotlinytmusicscraper.pages.SearchSuggestionPage
 import com.simohypers.limusic.kotlinytmusicscraper.parser.fromPlaylistContinuationToTrackWithSetVideoId
 import com.simohypers.limusic.kotlinytmusicscraper.parser.fromPlaylistContinuationToTracks
 import com.simohypers.limusic.kotlinytmusicscraper.parser.fromPlaylistToTrack
@@ -121,6 +119,7 @@ import kotlinx.datetime.todayIn
 import kotlinx.serialization.SerializationException
 import com.simohypers.limusic.kotlinytmusicscraper.parser.findAll
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -241,6 +240,15 @@ class YouTube {
 
     /** A request sent with the cookie came back 401/403. */
     val authRejected: SharedFlow<Unit> get() = ytMusic.authRejected
+
+    /** Set by the app: has the sign-in renewed that was refused with this cookie. True once requests carry the new one. */
+    var renewSession: (suspend (refused: String) -> Boolean)? = null
+
+    /** A change to a playlist's songs, sent again if a stale sign-in was why it was refused ([sendRenewing]). */
+    private suspend fun <T> editSongs(send: suspend () -> T): T {
+        val sent = cookie
+        return sendRenewing(renew = { sent != null && renewSession?.invoke(sent) == true }, send)
+    }
 
     /**
      * Remove proxy for client
@@ -2076,30 +2084,14 @@ class YouTube {
 
     suspend fun getYTMusicSearchSuggestions(query: String) =
         runCatching {
-            val response = ytMusic.getSearchSuggestions(WEB_REMIX, query).body<GetSearchSuggestionsResponse>()
-            SearchSuggestions(
-                queries =
-                    response.contents
-                        ?.getOrNull(0)
-                        ?.searchSuggestionsSectionRenderer
-                        ?.contents
-                        ?.mapNotNull { content ->
-                            content.searchSuggestionRenderer
-                                ?.suggestion
-                                ?.runs
-                                ?.joinToString(separator = "") { it.text }
-                        }.orEmpty(),
-                recommendedItems =
-                    response.contents
-                        ?.getOrNull(1)
-                        ?.searchSuggestionsSectionRenderer
-                        ?.contents
-                        ?.mapNotNull {
-                            it.musicResponsiveListItemRenderer?.let { renderer ->
-                                SearchSuggestionPage.fromMusicResponsiveListItemRenderer(renderer)
-                            }
-                        }.orEmpty(),
-            )
+            val answer = ytMusic.getSearchSuggestions(WEB_REMIX, query).body<JsonObject>()
+            parseSearchSuggestions(answer, ytMusic.normalJson).also { found ->
+                // Entries but nothing in them for us: say what YouTube sent, or nobody can tell why it stays empty.
+                val kinds = (answer["contents"] as? JsonArray)?.flatMap { (it as? JsonObject)?.keys.orEmpty() }.orEmpty()
+                if (kinds.isNotEmpty() && found.queries.isEmpty() && found.recommendedItems.isEmpty()) {
+                    Logger.w(TAG, "no search suggestions in $kinds")
+                }
+            }
         }
 
     suspend fun scrapeYouTube(videoId: String) =
@@ -2112,7 +2104,7 @@ class YouTube {
         videoId: String,
         setVideoId: String,
     ) = runCatching {
-        ytMusic.removeItemYouTubePlaylist(playlistId, videoId, setVideoId).status.value
+        editSongs { ytMusic.removeItemYouTubePlaylist(playlistId, videoId, setVideoId) }.status.value
     }
 
     /** Fails on an HTTP error or YouTube's STATUS_FAILED answer, which comes with a 200. */
@@ -2120,7 +2112,7 @@ class YouTube {
         playlistId: String,
         items: List<Pair<String, String>>,
     ) = runCatching {
-        val response = ytMusic.removeItemsYouTubePlaylist(playlistId, items)
+        val response = editSongs { ytMusic.removeItemsYouTubePlaylist(playlistId, items) }
         check(response.status.value in 200..299) { "HTTP ${response.status.value}" }
         check(!response.bodyAsText().contains("\"STATUS_FAILED\"")) { "YouTube refused the playlist edit" }
     }
@@ -2129,7 +2121,7 @@ class YouTube {
         playlistId: String,
         videoId: String,
     ) = runCatching {
-        ytMusic.addItemYouTubePlaylist(playlistId, videoId).body<AddItemYouTubePlaylistResponse>()
+        editSongs { ytMusic.addItemYouTubePlaylist(playlistId, videoId) }.body<AddItemYouTubePlaylistResponse>()
     }
 
     /**
@@ -2140,7 +2132,7 @@ class YouTube {
         playlistId: String,
         videoIds: List<String>,
     ) = runCatching {
-        val body = ytMusic.addItemsYouTubePlaylist(playlistId, videoIds).bodyAsText()
+        val body = editSongs { ytMusic.addItemsYouTubePlaylist(playlistId, videoIds) }.bodyAsText()
         check(!body.contains("\"STATUS_FAILED\"")) { "YouTube refused the playlist edit" }
         Json { ignoreUnknownKeys = true }
             .decodeFromString<AddItemYouTubePlaylistResponse>(body)
@@ -2153,7 +2145,7 @@ class YouTube {
         playlistId: String,
         moves: List<Pair<String, String?>>,
     ) = runCatching {
-        val body = ytMusic.moveItemsYouTubePlaylist(playlistId, moves).bodyAsText()
+        val body = editSongs { ytMusic.moveItemsYouTubePlaylist(playlistId, moves) }.bodyAsText()
         check(!body.contains("\"STATUS_FAILED\"")) { "YouTube refused the playlist edit" }
     }
 
@@ -2170,7 +2162,7 @@ class YouTube {
         setVideoId: String,
         movedSetVideoIdSuccessor: String? = null,
     ) = runCatching {
-        ytMusic.moveItemYouTubePlaylist(playlistId, setVideoId, movedSetVideoIdSuccessor).status.value
+        editSongs { ytMusic.moveItemYouTubePlaylist(playlistId, setVideoId, movedSetVideoIdSuccessor) }.status.value
     }
 
     suspend fun editPlaylist(
@@ -2380,6 +2372,24 @@ class YouTube {
 
     }
 }
+
+/**
+ * Sends a playlist edit. A 401/403 is either a sign-in gone stale or someone else's playlist, and the
+ * answer doesn't say which. So [renew] gets one go at the sign-in, and only when it did renew it the edit
+ * goes out once more: refused again, it is the playlist.
+ */
+internal suspend fun <T> sendRenewing(
+    renew: suspend () -> Boolean,
+    send: suspend () -> T,
+): T =
+    try {
+        send()
+    } catch (e: ClientRequestException) {
+        val refused = e.response.status == HttpStatusCode.Unauthorized || e.response.status == HttpStatusCode.Forbidden
+        if (!refused || !renew()) throw e
+        Logger.i("Auth", "YouTube: sending the refused playlist edit again")
+        send()
+    }
 
 /**
  * Whether a /player call refused outright: a 4xx (VISIONOS 0.1's "400 Precondition check failed"

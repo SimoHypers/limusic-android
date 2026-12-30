@@ -45,7 +45,7 @@ import com.simohypers.limusic.ui.icon.LimusicIcons
 import com.simohypers.limusic.ui.screen.home.ChannelPicker
 import com.simohypers.limusic.ui.theme.typo
 import com.simohypers.limusic.viewModel.YouTubeAccounts
-import com.simohypers.limusic.viewModel.sapisid
+import com.simohypers.limusic.viewModel.holdsSession
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.blur.hazeBlur
 import dev.chrisbanes.haze.hazeSource
@@ -108,10 +108,10 @@ fun LoginScreen(
                         var cookie = ""
                         for (attempt in 0 until 6) {
                             cookie = createWebViewCookieManager().getCookie(Config.YOUTUBE_MUSIC_MAIN_URL)
-                            if (sapisid(cookie) != null) break
+                            if (holdsSession(cookie)) break
                             delay(500)
                         }
-                        if (sapisid(cookie) == null) {
+                        if (!holdsSession(cookie)) {
                             Logger.d("Auth", "YouTube: landed on music.youtube.com before signing in")
                             handling = false
                             return@launch
