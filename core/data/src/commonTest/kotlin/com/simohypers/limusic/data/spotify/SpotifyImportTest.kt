@@ -1,5 +1,7 @@
 package com.simohypers.limusic.data.spotify
 
+import com.simohypers.limusic.data.mapping.toTrack
+import com.simohypers.limusic.domain.utils.toSongEntity
 import com.simohypers.limusic.kotlinytmusicscraper.models.Album
 import com.simohypers.limusic.kotlinytmusicscraper.models.Artist
 import com.simohypers.limusic.kotlinytmusicscraper.models.SongItem
@@ -52,6 +54,13 @@ class SpotifyImportTest {
         ranked.sortByDescending { it.first }
         val a = classify(ranked)
         return a.tier to a.pick?.id
+    }
+
+    @Test
+    fun anImportedSongBecomesARowWithAndWithoutACover() {
+        val pick = Pick(id = "a", title = "Panama", artists = listOf(Pick.PickArtist("Van Halen")), thumbnail = "https://c/x=w120-h120")
+        assertEquals("https://c/x=w544-h544", pick.toSongItem().toTrack().toSongEntity().thumbnails)
+        assertNull(pick.copy(thumbnail = "").toSongItem().toTrack().toSongEntity().thumbnails)
     }
 
     @Test

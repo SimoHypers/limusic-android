@@ -832,7 +832,7 @@ class PlaylistViewModel(
         }
     }
 
-    /** Walks in every page, then calls [callback] once with the whole list, in the order on screen. */
+    /** Walks in every page (a radio's loaded ones), then calls [callback] once with the whole list, in the order on screen. */
     fun getFullTracks(callback: (List<Track>) -> Unit) {
         viewModelScope.launch {
             if (busy(Res.string.loading_playlist) { walkAll() }) callback(ordered(tracks.value))
@@ -844,13 +844,16 @@ class PlaylistViewModel(
         // A Home shortcut opens the menu before the playlist has loaded: wait for its first page.
         combine(uiState, tracksListState) { ui, list -> ui !is Loading && list != ListState.LOADING }.first { it }
         val id = uiState.value.data?.id ?: return false
-        // Ends at the last page: a callback that queues must not fire again when a re-sort walks
-        // the list a second time.
-        tracksListState.first { state ->
-            if (state != ListState.PAGINATION_EXHAUST && state != ListState.PAGINATING) {
-                getContinuationTrack(id, continuation.value)
+        // A radio or a mix has no last page to wait for: what has loaded is the list.
+        if (!id.removePrefix("VL").isRadioPlaylistId()) {
+            // Ends at the last page: a callback that queues must not fire again when a re-sort walks
+            // the list a second time.
+            tracksListState.first { state ->
+                if (state != ListState.PAGINATION_EXHAUST && state != ListState.PAGINATING) {
+                    getContinuationTrack(id, continuation.value)
+                }
+                state == ListState.PAGINATION_EXHAUST
             }
-            state == ListState.PAGINATION_EXHAUST
         }
         _playlistEntity.value
             ?.takeIf { listFromYouTube }
