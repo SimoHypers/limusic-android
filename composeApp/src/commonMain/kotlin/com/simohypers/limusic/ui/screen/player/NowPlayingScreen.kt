@@ -333,6 +333,7 @@ fun NowPlayingScreenContent(
     // Immersive style's quality line under the progress bar — see NowPlayingContentState.toAudioQualityLabel.
     val formatState by sharedViewModel.format.collectAsStateWithLifecycle(initialValue = null)
 
+    val coverLyric by sharedViewModel.coverLyric.collectAsStateWithLifecycle()
     val videosOn by sharedViewModel.getVideo.collectAsStateWithLifecycle()
     val videoWanted by sharedViewModel.videoWanted.collectAsStateWithLifecycle()
     // A track without a picture shows the cover, not an empty video frame.
@@ -766,6 +767,7 @@ fun NowPlayingScreenContent(
             dismissIcon = dismissIcon,
             audioQualityLabel = formatState.toAudioQualityLabel(),
             lyricsOffsetMs = lyricsOffsetMs.toLong(),
+            coverLyric = coverLyric,
             videoAspectRatio = rememberVideoAspectRatio(MAIN_PLAYER) ?: 16f / 9,
             // Like desktop, only while videos are on: with them off a video plays as its sound. A
             // video with no other version gets it too, to show or hide its picture.

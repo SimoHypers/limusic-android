@@ -199,7 +199,7 @@ internal class StreamRepositoryImpl(
                             loudnessDb =
                                 response.playerConfig
                                     ?.audioConfig
-                                    ?.loudnessDb
+                                    ?.musicLoudnessDb
                                     ?.toFloat(),
                             lengthSeconds = response.videoDetails?.lengthSeconds?.toInt(),
                             playbackTrackingVideostatsPlaybackUrl =

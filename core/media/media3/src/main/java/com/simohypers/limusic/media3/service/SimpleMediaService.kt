@@ -18,6 +18,7 @@ import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.MoreExecutors
+import com.simohypers.limusic.common.AppVisible
 import com.simohypers.limusic.common.MEDIA_NOTIFICATION
 import com.simohypers.limusic.domain.mediaservice.handler.MediaPlayerHandler
 import com.simohypers.limusic.logger.Logger
@@ -149,6 +150,9 @@ internal class SimpleMediaService :
                 )
             }
         }
+
+        // Swiped off the phone, the computer's player is back once the app is opened.
+        serviceScope.launch { AppVisible.state.collect { if (it) linkPlayer.show() } }
 
         val sessionToken = SessionToken(this, ComponentName(this, SimpleMediaService::class.java))
         val controllerFuture = MediaController.Builder(this, sessionToken).buildAsync()

@@ -63,6 +63,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -152,6 +154,7 @@ import dev.chrisbanes.haze.blur.hazeBlur
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import limusic.composeapp.generated.resources.Res
@@ -169,6 +172,9 @@ import limusic.composeapp.generated.resources.retry
 import limusic.composeapp.generated.resources.search_for
 import limusic.composeapp.generated.resources.song
 import limusic.composeapp.generated.resources.videos
+
+// How many items before its end a list asks for more.
+private const val NEAR_END = 8
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -626,6 +632,19 @@ fun SearchScreen(
                                     val columns = searchScreenState.searchType.gridColumns(wide = !isMobilePortrait)
                                     // A card grid keeps Home's 6dp edge (its cards carry 10dp more); rows and sections bring their own 16dp.
                                     val side = if (columns > 1) 6.dp else 0.dp
+                                    val shown = searchScreenState.searchType
+                                    val more = searchScreenState.paging[shown]?.more
+                                    // Each token asks for its page once, as the end of the list comes near.
+                                    LaunchedEffect(shown, more) {
+                                        if (more == null) return@LaunchedEffect
+                                        // Until this frame is laid out the grid still measures the list
+                                        // before it, and its old end would ask for a page nobody scrolled to.
+                                        withFrameNanos {}
+                                        snapshotFlow {
+                                            resultsState.layoutInfo.let { (it.visibleItemsInfo.lastOrNull()?.index ?: 0) >= it.totalItemsCount - NEAR_END }
+                                        }.first { it }
+                                        searchViewModel.loadMore(shown)
+                                    }
                                     LazyVerticalGrid(
                                         columns = GridCells.Fixed(columns),
                                         state = resultsState,

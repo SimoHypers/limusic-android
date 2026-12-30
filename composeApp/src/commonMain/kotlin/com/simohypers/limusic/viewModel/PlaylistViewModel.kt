@@ -719,6 +719,7 @@ class PlaylistViewModel(
                 playlistName = data.title,
                 playlistType = PlaylistType.PLAYLIST,
                 continuation = token,
+                total = data.trackCount,
                 shuffle = true,
                 dynamic = dynamic,
             ),
@@ -767,6 +768,7 @@ class PlaylistViewModel(
                             playlistName = data.title,
                             playlistType = PlaylistType.PLAYLIST,
                             continuation = token,
+                            total = data.trackCount,
                         ),
                     )
                     loadMediaItem(

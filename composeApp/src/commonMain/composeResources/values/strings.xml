@@ -379,6 +379,8 @@
     <string name="nav_bar_tabs">Navigation bar tabs</string>
     <string name="nav_bar_tabs_info">Which tabs the bar shows, and in what order.</string>
     <string name="nav_bar_tabs_hint">Drag a tab to move it. The bar holds up to %1$d, and Home always stays.</string>
+    <string name="cover_lyric">Lyric line under the artwork</string>
+    <string name="cover_lyric_info">Shows the line being sung between the artwork and the song's title, for songs with synced lyrics.</string>
     <string name="cover_lyric_romanized">Romanized lyric line</string>
     <string name="cover_lyric_romanized_info">The lyric line under the artwork shows the romanization instead of the original script, for songs in the languages picked under Lyrics romanization. The lyrics page keeps its own Romanized switch.</string>
     <string name="open_player_on_play_info">On, playing a song, album or playlist brings up the full player. Off, it starts playing and leaves you on the page you were browsing.</string>

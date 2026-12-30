@@ -2,6 +2,7 @@ package com.simohypers.limusic.media3.service.callback
 
 import android.content.ContentResolver
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import androidx.annotation.DrawableRes
@@ -18,6 +19,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaLibraryService.MediaLibrarySession
+import androidx.media3.session.MediaNotification
 import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionError
@@ -44,7 +46,6 @@ import com.simohypers.limusic.domain.utils.Resource
 import com.simohypers.limusic.domain.utils.connectArtists
 import com.simohypers.limusic.domain.utils.toArrayListTrack
 import com.simohypers.limusic.domain.utils.toListName
-import com.simohypers.limusic.domain.utils.toListTrack
 import com.simohypers.limusic.domain.utils.toPlaylistEntity
 import com.simohypers.limusic.domain.utils.toSongEntity
 import com.simohypers.limusic.domain.utils.toTrack
@@ -76,6 +77,8 @@ private val HOST_ONLY_COMMANDS =
         Player.COMMAND_SET_SHUFFLE_MODE,
         Player.COMMAND_SET_REPEAT_MODE,
     )
+
+private const val SYSTEM_UI = "com.android.systemui"
 
 @UnstableApi
 internal class SimpleMediaSessionCallback(
@@ -132,6 +135,8 @@ internal class SimpleMediaSessionCallback(
     ): Int {
         Logger.d(TAG, "Player Command $playerCommand")
         logOutsideCommand(session, controller, playerCommand)
+        // The system's media controls have no stop button: theirs is the player being swiped away.
+        if (playerCommand == Player.COMMAND_STOP && controller.packageName == SYSTEM_UI) session.linkScreen()?.swiped()
         // The computer's remote takes next and previous itself (LinkSessionPlayer); also sending
         // them through the handler skipped two songs on the computer.
         if (session.player is LinkSessionPlayer) return super.onPlayerCommandRequest(session, controller, playerCommand)
@@ -159,6 +164,18 @@ internal class SimpleMediaSessionCallback(
         return super.onPlayerCommandRequest(session, controller, playerCommand)
     }
 
+    /** The notification swiped away arrives as a stop button carrying this extra. */
+    override fun onMediaButtonEvent(
+        session: MediaSession,
+        controllerInfo: MediaSession.ControllerInfo,
+        intent: Intent,
+    ): Boolean {
+        if (intent.getBooleanExtra(MediaNotification.NOTIFICATION_DISMISSED_EVENT_KEY, false)) session.linkScreen()?.swiped()
+        return super.onMediaButtonEvent(session, controllerInfo, intent)
+    }
+
+    private fun MediaSession.linkScreen() = (player as? LinkSessionPlayer)?.screen
+
     /**
      * The App log's playback timeline says who pressed what. The app's own buttons log themselves
      * (SharedViewModel.onUIEvent); this covers the notification, lock screen, headsets, cars, watches.
@@ -182,7 +199,7 @@ internal class SimpleMediaSessionCallback(
             when {
                 session.isMediaNotificationController(controller) -> "the notification"
                 controller.packageName == context.packageName -> return
-                controller.packageName == "com.android.systemui" -> "system media controls"
+                controller.packageName == SYSTEM_UI -> "system media controls"
                 controller.packageName == "com.android.bluetooth" -> "Bluetooth"
                 else -> controller.packageName
             }
@@ -324,11 +341,10 @@ internal class SimpleMediaSessionCallback(
                 searchRepository.getSearchDataSong(query).lastOrNull()?.let { resource ->
                     when (resource) {
                         is Resource.Success -> {
-                            resource.data?.let {
+                            resource.data?.items?.also { songs ->
                                 searchTempList.clear()
-                                searchTempList.addAll(it.toListTrack())
+                                searchTempList.addAll(songs.map { it.toTrack() })
                             }
-                            resource.data
                         }
 
                         else -> {

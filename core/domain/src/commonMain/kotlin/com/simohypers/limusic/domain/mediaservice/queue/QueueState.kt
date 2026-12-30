@@ -71,6 +71,12 @@ class QueueState {
      */
     var played: MutableSet<String> = mutableSetOf()
 
+    /**
+     * The songs a shuffle opened on while the pages they are on are still being walked to
+     * ([startTracks]): those pages leave them out of the queue.
+     */
+    var openedOn: List<String> = emptyList()
+
     val shuffled get() = shuffleOrig != null
 
     val shuffleMode
@@ -317,6 +323,9 @@ fun QueueState.learnTwin(row: Track): Boolean {
  * right after the clicked track, Add to queue behind the new list. [dynamic] is the page shuffle
  * menu's pick, which implies shuffle either way; null leaves it to sticky shuffle. The suggestions
  * themselves come with the handler's first top-up.
+ *
+ * [openers] are the first songs of a shuffle whose place is past [tracks], in a part of the playlist
+ * still to be walked; null where the place is one of [tracks], which hold it already.
  */
 fun QueueState.startTracks(
     tracks: List<Track>,
@@ -328,6 +337,7 @@ fun QueueState.startTracks(
     whole: Boolean,
     positionMs: Long,
     dynamic: Boolean? = null,
+    openers: List<Track?> = emptyList(),
 ) {
     if (tracks.isEmpty()) return
     val keepShuffled = shuffle || dynamic != null || (sticky && shuffled)
@@ -353,9 +363,12 @@ fun QueueState.startTracks(
     if (keepShuffled) {
         shuffleOrig = items.toMutableList()
         current = shuffleNewQueue(items, current)
+        // Not in the snapshot: their own page brings them there ([appendPage]).
+        openers.forEachIndexed { i, opener -> if (opener != null) items.add(i, opener.unmarked()) }
     } else {
         shuffleOrig = null
     }
+    openedOn = if (keepShuffled) openers.mapNotNull { it?.videoId } else emptyList()
     this.dynamic = keepShuffled && keepDynamic && dynamicAllowed()
     val (next, added) = carried.partition { it.queued }
     items.addAll(current + 1, next)
@@ -611,6 +624,14 @@ fun QueueState.appendPage(
                 if (at >= 0) items[i] = rest.removeAt(at)
             }
         }
+        // One copy each: a playlist can hold a song twice. Shuffle turned off meanwhile dropped an
+        // opener still to come, so then the page does bring it.
+        openedOn =
+            openedOn.filter { id ->
+                val at = rest.indexOfFirst { it.videoId == id }
+                if (at >= 0 && (id in played || items.any { it.videoId == id })) rest.removeAt(at)
+                at < 0
+            }
         items.addAll(contextEnd(), rest)
         if (shuffled) shuffleUpcoming(items, pivot, whole)
     } else {

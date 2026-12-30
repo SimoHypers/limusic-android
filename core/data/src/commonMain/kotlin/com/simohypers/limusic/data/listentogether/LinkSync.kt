@@ -131,7 +131,7 @@ internal class LinkSync(
                     appliedTheme = null
                     return@collect
                 }
-                dataStore.putString(KEY_THEME_AT, nowMs().toString())
+                dataStore.putString(KEY_THEME_AT, stampAfter(nowMs(), themeAt()).toString())
                 // To every device that follows this one's look, whatever this one's own switch says.
                 forEachOnline({ it.theme }) { sendTheme(it) }
             }
@@ -288,15 +288,15 @@ internal class LinkSync(
 
     // ---- Theme ----
 
+    private suspend fun themeAt(): Long = dataStore.getString(KEY_THEME_AT).first()?.toLongOrNull() ?: 0L
+
     private suspend fun sendTheme(to: String) {
-        val at = dataStore.getString(KEY_THEME_AT).first()?.toLongOrNull() ?: 0L
-        session.sync(to, parseObject(dataStore.getString(KEY_APPEARANCE).first()).toThemeWire(at))
+        session.sync(to, parseObject(dataStore.getString(KEY_APPEARANCE).first()).toThemeWire(themeAt()))
     }
 
     private suspend fun receiveTheme(a: JsonObject) {
         val at = a.long("at_ms")
-        val mine = dataStore.getString(KEY_THEME_AT).first()?.toLongOrNull() ?: 0L
-        if (at <= mine) return
+        if (at <= themeAt()) return
         val raw = a.withTheme(parseObject(dataStore.getString(KEY_APPEARANCE).first())).toString()
         appliedTheme = raw
         dataStore.putString(KEY_APPEARANCE, raw)

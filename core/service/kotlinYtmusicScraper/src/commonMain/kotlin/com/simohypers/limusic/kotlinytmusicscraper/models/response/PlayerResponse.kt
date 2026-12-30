@@ -33,9 +33,15 @@ data class PlayerResponse(
     ) {
         @Serializable
         data class AudioConfig(
+            /** Counted from the client's own reference: -7 LUFS on WEB_REMIX, -14 on VISIONOS, ANDROID_VR and IOS. */
             val loudnessDb: Double?,
+            /** The song's integrated loudness in LUFS, whichever client answered. */
             val perceptualLoudnessDb: Double?,
-        )
+        ) {
+            /** The song's loudness in dB over WEB_REMIX's -7 LUFS; the raw value only stands in without the absolute one. */
+            val musicLoudnessDb: Double?
+                get() = perceptualLoudnessDb?.plus(7) ?: loudnessDb
+        }
     }
 
     @Serializable
