@@ -120,4 +120,37 @@ class LyricsProvidersTest {
         assertNull(unison("ttml", "")?.toLyrics())
         assertNull(unisonFound(null))
     }
+
+    // A group is told by its type: its id is as often v3 or "group" as v1000.
+    @Test
+    fun ttmlSaysWhoSings() {
+        fun singers(head: String, body: String) = parseTtml("<tt><head>$head</head><body>$body</body></tt>").map { it.agent }
+
+        fun p(at: Int, agent: String? = null) = """<p begin="$at.0" end="$at.9"${agent?.let { " ttm:agent=\"$it\"" }.orEmpty()}>la</p>"""
+
+        val head = """<ttm:agent xml:id="v1" type="person"><ttm:name>A</ttm:name></ttm:agent><ttm:agent type="group" xml:id="v3"/>"""
+        assertEquals(listOf("v1", "v1000"), singers(head, p(1, "v1") + p(3, "v3")))
+        assertEquals(listOf("v1", "v3"), singers("", p(1, "v1") + p(3, "v3")), "undeclared")
+
+        val own = """<ttm:agent xml:id="lead" type="person"/><ttm:agent xml:id="v1" type="person"/><ttm:agent xml:id="group" type="group"/>"""
+        assertEquals(listOf("v2", "v1", "v1000"), singers(own, p(1, "lead") + p(2, "v1") + p(3, "group")))
+
+        // On the section instead of its lines, until the next section.
+        val sections = """<div ttm:agent="v2">${p(1)}${p(2, "v1")}</div><div>${p(4)}</div>"""
+        assertEquals(listOf("v2", "v1", null), singers("", sections))
+        assertEquals(listOf(null), singers("", p(1, "nobody")))
+    }
+
+    @Test
+    fun lyricsPlusSaysWhoSings() {
+        val json =
+            """{"type":"Line","metadata":{"agents":{"v1":{"type":"person","name":""},"v3":{"type":"group"}}},"lyrics":[
+            {"time":1000,"duration":900,"text":"la","element":{"key":"L1","singer":"v1"}},
+            {"time":2000,"duration":900,"text":"la","element":{"key":"L2","singer":"v3"}},
+            {"time":3000,"duration":900,"text":"la","element":[]},
+            {"time":4000,"duration":900,"text":"la"}]}"""
+        val lines = lyricsPlusLines(Json.parseToJsonElement(json))
+        assertEquals(listOf("v1", "v1000", null, null), lines.map { it.agent })
+        assertEquals(1_000L to 1_900L, lines[0].timeMs to lines[0].endMs)
+    }
 }

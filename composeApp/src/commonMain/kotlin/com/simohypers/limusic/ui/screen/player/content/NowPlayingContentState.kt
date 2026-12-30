@@ -128,6 +128,8 @@ class NowPlayingContentState(
      * its video frame from this one value, so a frame and the spacer that measures it cannot drift.
      */
     val videoAspectRatio: Float = 16f / 9,
+    /** Settings > Appearance > Player: the line being sung shows outside the lyrics page. */
+    val coverLyric: Boolean = true,
     /** The playing track has another version (song or video) and videos are on: show Song | Video. */
     val canSwitchVersion: Boolean = false,
     /**

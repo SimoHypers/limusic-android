@@ -60,7 +60,7 @@ internal fun ImmersiveLyricStrip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val synced = state.lyricsSynced()
+    val synced = state.showsLyricLine()
     LyricSlot(
         state = state,
         style = typography.lyricStrip,
@@ -95,9 +95,10 @@ internal fun CoverLyricLine(
     LyricSlot(state, style, color, rows = 2, hidden = hidden, modifier = modifier.fillMaxWidth())
 }
 
-private fun NowPlayingContentState.lyricsSynced(): Boolean {
+// Off in Settings reads like a song without synced lyrics: the slot stays, so nothing around it moves.
+private fun NowPlayingContentState.showsLyricLine(): Boolean {
     val lyrics = screenData.lyricsData?.lyrics
-    return lyrics?.lines != null && lyrics.syncType != null && lyrics.syncType != "UNSYNCED"
+    return coverLyric && lyrics?.lines != null && lyrics.syncType != null && lyrics.syncType != "UNSYNCED"
 }
 
 // What a slot shows: a line being sung, or the note before the first line and in a break.
@@ -125,7 +126,7 @@ private fun LyricSlot(
     hidden: Boolean = false,
 ) {
     val lyrics = state.screenData.lyricsData?.lyrics
-    val synced = state.lyricsSynced() && !hidden
+    val synced = state.showsLyricLine() && !hidden
     val richSynced = synced && lyrics?.syncType == "RICH_SYNCED"
     val playing = state.controllerState.isPlaying
     val playhead =

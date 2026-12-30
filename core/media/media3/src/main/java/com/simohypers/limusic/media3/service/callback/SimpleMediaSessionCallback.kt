@@ -46,7 +46,6 @@ import com.simohypers.limusic.domain.utils.Resource
 import com.simohypers.limusic.domain.utils.connectArtists
 import com.simohypers.limusic.domain.utils.toArrayListTrack
 import com.simohypers.limusic.domain.utils.toListName
-import com.simohypers.limusic.domain.utils.toListTrack
 import com.simohypers.limusic.domain.utils.toPlaylistEntity
 import com.simohypers.limusic.domain.utils.toSongEntity
 import com.simohypers.limusic.domain.utils.toTrack
@@ -342,11 +341,10 @@ internal class SimpleMediaSessionCallback(
                 searchRepository.getSearchDataSong(query).lastOrNull()?.let { resource ->
                     when (resource) {
                         is Resource.Success -> {
-                            resource.data?.let {
+                            resource.data?.items?.also { songs ->
                                 searchTempList.clear()
-                                searchTempList.addAll(it.toListTrack())
+                                searchTempList.addAll(songs.map { it.toTrack() })
                             }
-                            resource.data
                         }
 
                         else -> {

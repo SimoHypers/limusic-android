@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.simohypers.limusic.extension.LyricSide
 import com.simohypers.limusic.extension.ParsedRichSyncLine
 import com.simohypers.limusic.extension.WordTiming
 import java.text.BreakIterator
@@ -586,7 +587,7 @@ internal fun SungWords(
     glow: Boolean,
     unsung: () -> Float,
     modifier: Modifier = Modifier,
-    far: Boolean = false,
+    side: LyricSide = LyricSide.NEAR,
     maxLines: Int = Int.MAX_VALUE,
     singleLine: Boolean = false,
     calm: Boolean = false,
@@ -616,7 +617,14 @@ internal fun SungWords(
         layout(width, heights.values.sum()) {
             for (i in shown) {
                 val y = (0 until rows[i]).sumOf { heights.getValue(it) }
-                placeables[i].placeRelative(xs[i] + if (far) width - widths.getValue(rows[i]) else 0, y)
+                val spare = width - widths.getValue(rows[i])
+                val inset =
+                    when (side) {
+                        LyricSide.NEAR -> 0
+                        LyricSide.FAR -> spare
+                        LyricSide.MIDDLE -> spare / 2
+                    }
+                placeables[i].placeRelative(xs[i] + inset, y)
             }
         }
     }
