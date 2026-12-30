@@ -31,6 +31,7 @@ import com.simohypers.limusic.data.listentogether.LinkSync
 import com.simohypers.limusic.data.listentogether.MAX_SEARCHES
 import com.simohypers.limusic.data.listentogether.SearchMark
 import com.simohypers.limusic.data.listentogether.SearchState
+import com.simohypers.limusic.data.listentogether.stamp
 import com.simohypers.limusic.domain.manager.DataStoreManager
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
@@ -47,26 +48,32 @@ internal class SearchRepositoryImpl(
 
     override fun insertSearchHistory(searchHistory: SearchHistory): Flow<Long> =
         flow {
-            emit(localDataSource.insertSearchHistory(searchHistory))
+            emit(localDataSource.insertSearchHistory(searchHistory.copy(at = known().stamp(searchHistory.at))))
         }.flowOn(Dispatchers.IO)
 
     override suspend fun deleteSearchHistory() =
         withContext(Dispatchers.IO) {
+            val at = known().stamp(nowMs())
             localDataSource.deleteSearchHistory()
             // Kept so a linked device that shares searches clears its list too.
-            noteGone { it.copy(clearedAt = nowMs()) }
+            noteGone { it.copy(clearedAt = at) }
         }
 
     override suspend fun deleteSearchQuery(query: String) =
         withContext(Dispatchers.IO) {
+            val at = known().stamp(nowMs())
             localDataSource.deleteSearchQuery(query)
-            noteGone { it.copy(removed = (listOf(SearchMark(query, nowMs())) + it.removed).take(MAX_SEARCHES)) }
+            noteGone { it.copy(removed = (listOf(SearchMark(query, at)) + it.removed).take(MAX_SEARCHES)) }
         }
 
-    private suspend fun noteGone(change: (SearchState) -> SearchState) {
-        val now = LinkSync.parseTombs(dataStore.getString(LinkSync.KEY_SEARCHES).first())
-        dataStore.putString(LinkSync.KEY_SEARCHES, LinkSync.encodeTombs(change(now)))
-    }
+    private suspend fun gone(): SearchState = LinkSync.parseTombs(dataStore.getString(LinkSync.KEY_SEARCHES).first())
+
+    /** Every search and removal known, for the time of the next one. */
+    private suspend fun known(): SearchState =
+        gone().copy(items = localDataSource.getSearchHistory().map { SearchMark(it.query, it.at) })
+
+    private suspend fun noteGone(change: (SearchState) -> SearchState) =
+        dataStore.putString(LinkSync.KEY_SEARCHES, LinkSync.encodeTombs(change(gone())))
 
     @OptIn(ExperimentalTime::class)
     private fun nowMs() = Clock.System.now().toEpochMilliseconds()

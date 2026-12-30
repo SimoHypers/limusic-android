@@ -33,6 +33,7 @@ import com.simohypers.limusic.kotlinytmusicscraper.models.WatchEndpoint
 import com.simohypers.limusic.kotlinytmusicscraper.models.response.LikeStatus
 import com.simohypers.limusic.kotlinytmusicscraper.pages.NextPage
 import com.simohypers.limusic.kotlinytmusicscraper.parser.getPlaylistContinuation
+import com.simohypers.limusic.kotlinytmusicscraper.parser.playlistTokenAt
 import com.simohypers.limusic.kotlinytmusicscraper.parser.getPlaylistSuggestions
 import com.simohypers.limusic.logger.Logger
 import kotlin.coroutines.cancellation.CancellationException
@@ -40,6 +41,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.lastOrNull
@@ -509,6 +511,15 @@ internal class SongRepositoryImpl(
                 }
             }
         }.flowOn(Dispatchers.IO)
+
+    override suspend fun getPlaylistSongAt(
+        continuation: String,
+        place: Int,
+    ): Track? =
+        playlistTokenAt(continuation, place)
+            ?.let { getContinueTrack("", it, fromPlaylist = true).firstOrNull() }
+            ?.first
+            ?.firstOrNull()
 
     override fun getSongInfo(videoId: String): Flow<SongInfoEntity?> =
         flow {
