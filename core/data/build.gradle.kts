@@ -48,6 +48,7 @@ kotlin {
                 implementation(projects.ktorExt)
                 implementation(projects.discord)
                 implementation(projects.listenTogether)
+                implementation(projects.friends)
 
                 implementation(projects.lastfm)
                 implementation(projects.listenbrainz)

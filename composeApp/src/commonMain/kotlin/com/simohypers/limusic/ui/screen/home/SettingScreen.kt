@@ -1,5 +1,8 @@
 package com.simohypers.limusic.ui.screen.home
 
+import limusic.composeapp.generated.resources.friends_settings_hint
+import limusic.composeapp.generated.resources.friends
+import com.simohypers.limusic.ui.navigation.destination.home.FriendsSettingsDestination
 import limusic.composeapp.generated.resources.remove
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.selectable
@@ -423,6 +426,7 @@ enum class SettingsSection(
     LYRICS(Res.string.lyrics, Res.string.settings_lyrics_hint, LimusicIcons.Lyrics),
     INTEGRATIONS(Res.string.settings_integrations, Res.string.settings_integrations_hint, LimusicIcons.Sync),
     DEVICES(Res.string.devices, Res.string.devices_not_linked, LimusicIcons.Computer),
+    FRIENDS(Res.string.friends, Res.string.friends_settings_hint, LimusicIcons.PeopleAlt),
     DATA(Res.string.settings_data, Res.string.settings_data_hint, LimusicIcons.DownloadForOffline),
     ABOUT(Res.string.about, Res.string.settings_about_hint, LimusicIcons.Info),
 }
@@ -669,11 +673,11 @@ fun SettingScreen(
                                     leading = { Icon(page.icon, contentDescription = null) },
                                     navigates = true,
                                     onClick = {
-                                        // Devices has its own page already, so its row opens that page directly.
-                                        if (page == SettingsSection.DEVICES) {
-                                            navController.navigate(DevicesSettingsDestination)
-                                        } else {
-                                            navController.navigate(SettingsSectionDestination(page.name))
+                                        // Devices and Friends are pages of their own.
+                                        when (page) {
+                                            SettingsSection.DEVICES -> navController.navigate(DevicesSettingsDestination)
+                                            SettingsSection.FRIENDS -> navController.navigate(FriendsSettingsDestination)
+                                            else -> navController.navigate(SettingsSectionDestination(page.name))
                                         }
                                     },
                                 )
@@ -1594,7 +1598,7 @@ fun SettingScreen(
                             )
                         }
                     }
-                    SettingsSection.DEVICES -> Unit
+                    SettingsSection.DEVICES, SettingsSection.FRIENDS -> Unit
                     SettingsSection.DATA -> {
                         SettingGroup(title = stringResource(Res.string.settings_downloads)) {
                             val appStorage = stringResource(Res.string.download_location_app)

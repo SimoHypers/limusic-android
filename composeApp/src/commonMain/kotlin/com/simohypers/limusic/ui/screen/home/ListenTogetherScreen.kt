@@ -1,5 +1,15 @@
 package com.simohypers.limusic.ui.screen.home
 
+import com.simohypers.limusic.ui.icon.Headphones
+import limusic.composeapp.generated.resources.friends_invited
+import limusic.composeapp.generated.resources.friends_invite_friend
+import com.simohypers.limusic.viewModel.FriendsViewModel
+import com.simohypers.limusic.ui.component.friends.Pick
+import com.simohypers.limusic.friends.Status
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyRow
+import com.simohypers.limusic.data.listentogether.serverOf
+import com.simohypers.limusic.data.listentogether.makeInvite
 import com.simohypers.limusic.ui.theme.rounded
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.AnimatedVisibility
@@ -119,7 +129,6 @@ import com.simohypers.limusic.ui.icon.ArrowForwardIos
 import com.simohypers.limusic.ui.icon.Check
 import com.simohypers.limusic.ui.icon.ContentCopy
 import com.simohypers.limusic.ui.icon.Edit
-import com.simohypers.limusic.ui.icon.Groups
 import com.simohypers.limusic.ui.icon.MoreVert
 import com.simohypers.limusic.ui.icon.PersonAdd
 import com.simohypers.limusic.ui.icon.Share
@@ -342,7 +351,7 @@ private fun Start(
     }
 
     Column(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        HeaderIcon(LimusicIcons.Groups)
+        HeaderIcon(LimusicIcons.Headphones)
         Spacer(Modifier.height(14.dp))
         Text(
             stringResource(Res.string.ltd_subtitle),
@@ -459,7 +468,7 @@ private fun Start(
                 onInvite(scanned)
                 // A code on someone's own server waits for Join, with "On host" under the boxes:
                 // joining moves this phone onto that server, and a printed code can point anywhere.
-                if (ListenTogetherViewModel.serverOf(scanned).let { it == "" || it == serverUrl }) go(false, scanned)
+                if (serverOf(scanned).let { it == "" || it == serverUrl }) go(false, scanned)
             },
             onDismiss = { scanning = false },
         )
@@ -572,6 +581,8 @@ private fun Room(
         }
     }
 
+    if (state.isHost) InviteFriends(state)
+
     state.currentTrack?.let { track ->
         SettingLabel(stringResource(Res.string.now_playing))
         SettingCard {
@@ -657,6 +668,32 @@ private fun Room(
     }
 }
 
+/** Friends who are here now, called into the room with one tap. They come in without being asked about. */
+@Composable
+private fun InviteFriends(
+    state: ListenTogetherRoom,
+    viewModel: FriendsViewModel = koinInject(),
+) {
+    val view by viewModel.view.collectAsStateWithLifecycle()
+    val invited by viewModel.invited.collectAsStateWithLifecycle()
+    val room = state.roomCode ?: return
+    // By name, which is all a room has. Not the user's own: a friend can have the same.
+    val inside = state.members.filter { it.userId != state.selfUserId }.map { it.username }
+    // By name, as they come: a face must not move away from under the finger.
+    val friends = view.friends.filter { it.status != Status.Off && it.name !in inside }
+    if (friends.isEmpty()) return
+    SettingLabel(stringResource(Res.string.friends_invite_friend))
+    SettingCard {
+        LazyRow(contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)) {
+            items(friends, key = { it.id }) { friend ->
+                Pick(friend, picked = (room to friend.id) in invited, word = stringResource(Res.string.friends_invited), modifier = Modifier.width(80.dp)) {
+                    viewModel.invite(friend, room)
+                }
+            }
+        }
+    }
+}
+
 /** The room's code, big enough to read out, with Share and Copy under it. */
 @Composable
 private fun CodeCard(
@@ -666,7 +703,7 @@ private fun CodeCard(
 ) {
     val serverUrl by viewModel.serverUrl.collectAsStateWithLifecycle()
     val code = state.roomCode.orEmpty()
-    val invite = ListenTogetherViewModel.makeInvite(serverUrl, code)
+    val invite = makeInvite(serverUrl, code)
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
     var copied by remember { mutableStateOf(false) }
@@ -739,7 +776,8 @@ private fun CodeCard(
             Spacer(Modifier.height(8.dp))
             QrToggle(
                 link = ListenTogetherViewModel.makeLink(serverUrl, code),
-                code = code,
+                description = stringResource(Res.string.ltd_qr_description, code.chunked(4).joinToString(" ")),
+                hint = stringResource(Res.string.ltd_qr_hint),
                 live = state.connection is RoomConnection.Connected,
             )
             if (alone) {
@@ -756,15 +794,16 @@ private fun CodeCard(
 }
 
 /**
- * "Show QR code", which grows in place into the room's QR code on a white tile: the button stretches
+ * "Show QR code", which grows in place into [link]'s QR code on a white tile: the button stretches
  * into a square, then the code builds itself. Tapping the tile or Hide folds it back. While it
  * shows, the screen is at full brightness; while the connection is down the code dims behind a
  * loader, since a scan then finds nobody to let the guest in.
  */
 @Composable
-private fun QrToggle(
+internal fun QrToggle(
     link: String,
-    code: String,
+    description: String,
+    hint: String,
     live: Boolean,
 ) {
     val matrix = remember(link) { encodeQr(link) } ?: return
@@ -827,7 +866,7 @@ private fun QrToggle(
                     reveal = { reveal.value },
                     ink = ink,
                     eyeInk = eyeInk,
-                    description = stringResource(Res.string.ltd_qr_description, code.chunked(4).joinToString(" ")),
+                    description = description,
                     modifier = Modifier.fillMaxSize().graphicsLayer { alpha = dim },
                 )
             }
@@ -841,7 +880,7 @@ private fun QrToggle(
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    stringResource(Res.string.ltd_qr_hint),
+                    hint,
                     style = typo().bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
@@ -930,9 +969,9 @@ internal fun RoundIcon(icon: ImageVector) {
     }
 }
 
-/** A saved host preference: the whole row toggles. */
+/** A saved preference: the whole row toggles. Friends has one too. */
 @Composable
-private fun SwitchRow(
+internal fun SwitchRow(
     title: String,
     line: String,
     checked: Boolean,

@@ -105,6 +105,7 @@ kotlin {
             // BuildKonfig at startup.
             api(projects.lastfm)
             api(projects.listenbrainz)
+            api(projects.friends)
 
             // Navigation Compose
             implementation(libs.navigation.compose)
@@ -172,6 +173,8 @@ buildkonfig {
         buildConfigField(STRING, "updateBase", secrets.getProperty("limusic.updateBase") ?: "")
         // A local Limusic Lyrics server (http://localhost:PORT over adb reverse). Debug builds only.
         buildConfigField(STRING, "lyricsServer", secrets.getProperty("limusic.lyricsServer") ?: "")
+        // A local friends server (http://127.0.0.1:PORT over adb reverse). Debug builds only.
+        buildConfigField(STRING, "friendsServer", secrets.getProperty("limusic.friendsServer") ?: "")
     }
 }
 

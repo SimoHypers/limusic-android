@@ -5,6 +5,7 @@ import android.os.Build
 import android.os.SystemClock
 import android.provider.Settings
 import org.koin.mp.KoinPlatform.getKoin
+import java.io.File
 
 /** The name set in the phone's About screen, else the model. */
 actual fun deviceName(): String {
@@ -13,3 +14,5 @@ actual fun deviceName(): String {
 }
 
 actual fun elapsedRealtime(): Long = SystemClock.elapsedRealtime()
+
+actual fun noBackupDir(): File = getKoin().get<Context>().noBackupFilesDir

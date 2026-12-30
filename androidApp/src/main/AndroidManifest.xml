@@ -283,6 +283,11 @@
                 android:resource="@xml/media_widget_info" />
         </receiver>
 
+        <!-- Play, Join and Let in on a friend's notification. -->
+        <receiver
+            android:name="com.simohypers.limusic.service.friends.FriendsActionReceiver"
+            android:exported="false" />
+
         <receiver
             android:name="androidx.media3.session.MediaButtonReceiver"
             android:exported="true">

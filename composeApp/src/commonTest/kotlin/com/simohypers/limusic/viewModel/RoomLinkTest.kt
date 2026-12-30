@@ -1,8 +1,10 @@
 package com.simohypers.limusic.viewModel
 
+import com.simohypers.limusic.data.listentogether.parseInvite
+import com.simohypers.limusic.data.listentogether.serverOf
+import com.simohypers.limusic.data.listentogether.makeInvite
 import com.simohypers.limusic.viewModel.ListenTogetherViewModel.Companion.inviteOfLink
 import com.simohypers.limusic.viewModel.ListenTogetherViewModel.Companion.makeLink
-import com.simohypers.limusic.viewModel.ListenTogetherViewModel.Companion.parseInvite
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -17,10 +19,10 @@ class RoomLinkTest {
 
     @Test
     fun customServerRoundTripsToTheSameInvite() {
-        for (server in listOf("wss://sync.example.org/ws", "ws://127.0.0.1:8099/ws", "wss://host:8443/custom/path")) {
+        for (server in listOf("wss://sync.example.org/ws", "ws://127.0.0.1:8099/ws", "wss://host:8443/custom/path", "wss://music.example/rooms/ws")) {
             val link = makeLink(server, "QWERTY12")
             val invite = inviteOfLink(link)!!
-            assertEquals(ListenTogetherViewModel.makeInvite(server, "QWERTY12"), invite)
+            assertEquals(makeInvite(server, "QWERTY12"), invite)
             // And the invite still names the server it came from.
             assertEquals(server to "QWERTY12", parseInvite(invite))
         }
@@ -34,10 +36,10 @@ class RoomLinkTest {
 
     @Test
     fun serverOfMatchesHowTheSavedServerIsStored() {
-        assertEquals("", ListenTogetherViewModel.serverOf("AB12CD34"))
-        assertEquals("", ListenTogetherViewModel.serverOf("AB12CD34@" + ListenTogetherViewModel.DEFAULT_SERVER_URL.removePrefix("wss://").removeSuffix("/ws")))
-        assertEquals("wss://sync.example.org/ws", ListenTogetherViewModel.serverOf(inviteOfLink(makeLink("wss://sync.example.org/ws", "AB12CD34"))!!))
-        assertNull(ListenTogetherViewModel.serverOf(" "))
+        assertEquals("", serverOf("AB12CD34"))
+        assertEquals("", serverOf("AB12CD34@" + ListenTogetherViewModel.DEFAULT_SERVER_URL.removePrefix("wss://").removeSuffix("/ws")))
+        assertEquals("wss://sync.example.org/ws", serverOf(inviteOfLink(makeLink("wss://sync.example.org/ws", "AB12CD34"))!!))
+        assertNull(serverOf(" "))
     }
 
     @Test

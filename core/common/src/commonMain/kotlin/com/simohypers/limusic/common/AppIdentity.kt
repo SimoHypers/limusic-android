@@ -9,6 +9,8 @@ data class AppIdentity(
     val isDevBuild: Boolean = false,
     /** A Limusic Lyrics server in place of the live one, for a debug build talking to a local copy. */
     val lyricsServer: String = "",
+    /** The same for the friends server. */
+    val friendsServer: String = "",
 ) {
     val userAgent: String
         get() = "Limusic/$versionName ($applicationId; $platform)"
