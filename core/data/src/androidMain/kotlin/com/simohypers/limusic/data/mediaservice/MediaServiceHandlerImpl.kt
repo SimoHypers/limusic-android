@@ -880,6 +880,7 @@ internal class MediaServiceHandlerImpl(
             PlayerEvent.SkipToPrevious -> previous(always = true)
 
             PlayerEvent.Stop -> {
+                generation++ // a shuffle still fetching what it opens on would start after this
                 stopProgressUpdate()
                 player.stop()
                 _nowPlayingState.value = NowPlayingTrackState.initial()
