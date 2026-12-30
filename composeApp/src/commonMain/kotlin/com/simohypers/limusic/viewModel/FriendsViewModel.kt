@@ -348,9 +348,18 @@ class FriendsViewModel(
             makeToast(getString(Res.string.friends_reported))
         }
 
-    fun block(id: String) = act { session.block(id) }
+    // Either ends the own link on the server: the next look makes a new one.
+    fun block(id: String) =
+        act {
+            session.block(id)
+            _link.value = null
+        }
 
-    fun remove(id: String) = act { session.remove(id) }
+    fun remove(id: String) =
+        act {
+            session.remove(id)
+            _link.value = null
+        }
 
     fun markSeen() = session.markSeen()
 
