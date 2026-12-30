@@ -80,7 +80,8 @@ internal class Presence {
         if (!on && (open || kept && !keep)) {
             said = null
             over = null
-            hid = !keep
+            // One that drops the last song is not taken back by a later one that would keep it.
+            hid = !keep || hid == true
             kept = keep
         }
         open = on

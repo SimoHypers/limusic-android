@@ -141,6 +141,13 @@ class PresenceTest {
         assertEquals(listOf("forget"), d.wait(300))
         d.p.open(false)
         assertEquals(nothing, d.wait(300))
+
+        // Off, on and invisible in one go, before anything was sent: the last song still goes.
+        d.p.open(true)
+        d.p.open(false)
+        d.p.open(true)
+        d.p.open(false, keep = true)
+        assertEquals(listOf("forget"), d.wait(300))
     }
 
     @Test

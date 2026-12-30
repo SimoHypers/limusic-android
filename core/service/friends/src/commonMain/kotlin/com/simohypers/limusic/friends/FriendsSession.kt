@@ -839,6 +839,8 @@ class FriendsSession(
         val key = account.value?.key
         val code = get<Recovery>(HttpMethod.Post, "/v1/me/recovery").recovery
         withContext(NonCancellable) { keepAccount(key ?: throw FriendsError("signed_out"), Account(key, code)) }
+        // The reminder to keep the old one goes with it.
+        change { it }
         return code
     }
 
