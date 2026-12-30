@@ -191,6 +191,7 @@ val viewModelModule =
                 repository = get(),
                 dataStore = get(),
                 bridge = get(),
+                friends = get(),
             )
         }
 

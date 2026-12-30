@@ -3,6 +3,7 @@ package com.simohypers.limusic.ui.screen.home
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -20,7 +21,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -42,7 +42,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.simohypers.limusic.expect.copyToClipboard
-import com.simohypers.limusic.ui.theme.rounded
 import com.simohypers.limusic.friends.Device
 import com.simohypers.limusic.friends.FriendsView
 import com.simohypers.limusic.ui.component.friends.AskSheet
@@ -51,12 +50,17 @@ import com.simohypers.limusic.ui.component.friends.PRIVACY_PAGE
 import com.simohypers.limusic.ui.component.friends.WaysIn
 import com.simohypers.limusic.ui.icon.Block
 import com.simohypers.limusic.ui.icon.Computer
-import com.simohypers.limusic.ui.icon.ContentCopy
 import com.simohypers.limusic.ui.icon.LimusicIcons
 import com.simohypers.limusic.ui.icon.Smartphone
+import com.simohypers.limusic.ui.theme.rounded
 import com.simohypers.limusic.ui.theme.typo
 import com.simohypers.limusic.viewModel.FriendsPage
 import com.simohypers.limusic.viewModel.FriendsViewModel
+import java.time.LocalDate
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.delay
 import limusic.composeapp.generated.resources.Res
 import limusic.composeapp.generated.resources.delete
@@ -76,6 +80,11 @@ import limusic.composeapp.generated.resources.friends_delete_title
 import limusic.composeapp.generated.resources.friends_devices
 import limusic.composeapp.generated.resources.friends_devices_hint
 import limusic.composeapp.generated.resources.friends_edit_title
+import limusic.composeapp.generated.resources.friends_end_desc
+import limusic.composeapp.generated.resources.friends_end_new_code
+import limusic.composeapp.generated.resources.friends_end_new_code_hint
+import limusic.composeapp.generated.resources.friends_end_title
+import limusic.composeapp.generated.resources.friends_forget_hint
 import limusic.composeapp.generated.resources.friends_have_profile
 import limusic.composeapp.generated.resources.friends_hide
 import limusic.composeapp.generated.resources.friends_intro_text
@@ -93,6 +102,7 @@ import limusic.composeapp.generated.resources.friends_shares_hint
 import limusic.composeapp.generated.resources.friends_sign_out
 import limusic.composeapp.generated.resources.friends_sign_out_desc
 import limusic.composeapp.generated.resources.friends_sign_out_hint
+import limusic.composeapp.generated.resources.friends_sign_out_no_code
 import limusic.composeapp.generated.resources.friends_sign_out_title
 import limusic.composeapp.generated.resources.friends_signed_out_note
 import limusic.composeapp.generated.resources.friends_unblock
@@ -102,11 +112,6 @@ import limusic.composeapp.generated.resources.today
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
-import java.time.LocalDate
-import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
-import kotlin.time.Duration.Companion.minutes
 
 /** Settings > Friends. What is about other people is in the Friends sheets. */
 @Composable
@@ -116,6 +121,8 @@ fun FriendsSettingsScreen(
     viewModel: FriendsViewModel = koinInject(),
 ) {
     val view by viewModel.view.collectAsStateWithLifecycle()
+    // Again when the sign-in comes or goes: the way back is shown without one too.
+    LaunchedEffect(view.signedIn) { viewModel.loadAccount() }
     Column(
         Modifier
             .fillMaxSize()
@@ -145,20 +152,27 @@ private fun NoProfile(
     Privacy()
     if (view.canReturn) {
         Spacer(Modifier.height(20.dp))
-        SignOut(viewModel)
+        SignOut(viewModel, stringResource(Res.string.friends_forget_hint))
     }
 }
 
 @Composable
-private fun SignOut(viewModel: FriendsViewModel) {
+private fun SignOut(
+    viewModel: FriendsViewModel,
+    hint: String = stringResource(Res.string.friends_sign_out_hint),
+) {
+    val account by viewModel.account.collectAsStateWithLifecycle()
     var leaving by remember { mutableStateOf(false) }
-    Way(stringResource(Res.string.friends_sign_out), stringResource(Res.string.friends_sign_out_hint), MaterialTheme.colorScheme.onSurface) { leaving = true }
+    Way(stringResource(Res.string.friends_sign_out), hint, MaterialTheme.colorScheme.onSurface) { leaving = true }
     if (leaving) {
         AskSheet(
             stringResource(Res.string.friends_sign_out_title),
             stringResource(Res.string.friends_sign_out_desc),
             stringResource(Res.string.sign_out),
             onDismiss = { leaving = false },
+            danger = false,
+            // The way back goes from this phone as well.
+            more = { account.recovery?.let { CodeBox(it, viewModel) } ?: Line(stringResource(Res.string.friends_sign_out_no_code)) },
             onConfirm = viewModel::signOut,
         )
     }
@@ -171,7 +185,6 @@ private fun Profile(
 ) {
     val account by viewModel.account.collectAsStateWithLifecycle()
     var deleting by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { viewModel.loadAccount() }
 
     val me = view.me
     SettingCard {
@@ -231,9 +244,8 @@ private fun Recovery(
     viewModel: FriendsViewModel,
 ) {
     var shown by remember { mutableStateOf(false) }
-    val title = stringResource(Res.string.friends_recovery_title)
     Column(Modifier.padding(horizontal = 16.dp)) {
-        Title(title)
+        Title(stringResource(Res.string.friends_recovery_title))
         if (code == null) {
             Line(stringResource(Res.string.friends_recovery_none))
             FilledTonalButton(
@@ -246,25 +258,41 @@ private fun Recovery(
             return@Column
         }
         Line(stringResource(Res.string.friends_recovery_desc))
-        Column(
-            Modifier
-                .padding(top = 10.dp)
-                .fillMaxWidth()
-                .clip(rounded(12.dp))
-                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-                .padding(start = 14.dp, end = 4.dp, top = 10.dp, bottom = 2.dp),
-        ) {
-            Text(
-                (if (shown) code else "•".repeat(code.length)).chunked(4).joinToString(" "),
-                style = typo().labelMedium,
-                color = if (shown) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                TextButton({ shown = !shown }) { Text(stringResource(if (shown) Res.string.friends_hide else Res.string.show)) }
-                IconButton({ copyToClipboard(title, code, secret = true) }) {
-                    Icon(LimusicIcons.ContentCopy, contentDescription = stringResource(Res.string.friends_copy_code), modifier = Modifier.size(18.dp))
-                }
-            }
+        CodeBox(code, viewModel, Modifier.padding(top = 10.dp), shown) {
+            shown = !shown
+            viewModel.codeRead()
+        }
+    }
+}
+
+/** The recovery code itself, to be read or copied. */
+@Composable
+private fun CodeBox(
+    code: String,
+    viewModel: FriendsViewModel,
+    modifier: Modifier = Modifier,
+    shown: Boolean = false,
+    onShow: (() -> Unit)? = null,
+) {
+    val title = stringResource(Res.string.friends_recovery_title)
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clip(rounded(12.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+            .padding(start = 14.dp, end = 4.dp, top = 10.dp, bottom = 2.dp),
+    ) {
+        Text(
+            (if (shown) code else "•".repeat(code.length)).chunked(4).joinToString(" "),
+            style = typo().labelMedium,
+            color = if (shown) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+            if (onShow != null) TextButton(onShow) { Text(stringResource(if (shown) Res.string.friends_hide else Res.string.show)) }
+            TextButton({
+                copyToClipboard(title, code, secret = true)
+                viewModel.codeRead()
+            }) { Text(stringResource(Res.string.friends_copy_code)) }
         }
     }
 }
@@ -302,13 +330,32 @@ private fun Devices(
         }
     }
     Spacer(Modifier.height(4.dp))
+    var ending by remember { mutableStateOf<Device?>(null) }
+    var newCode by remember { mutableStateOf(false) }
+    ending?.let { device ->
+        AskSheet(
+            stringResource(Res.string.friends_end_title, device.name),
+            stringResource(Res.string.friends_end_desc),
+            stringResource(Res.string.sign_out),
+            onDismiss = { ending = null },
+            danger = false,
+            more = {
+                Box(Modifier.clip(rounded(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
+                    SwitchRow(stringResource(Res.string.friends_end_new_code), stringResource(Res.string.friends_end_new_code_hint), newCode) { newCode = it }
+                }
+            },
+        ) { viewModel.endDevice(device.id, newCode) }
+    }
     devices.forEach { device ->
         Entry(
             if (device.name in PHONES) LimusicIcons.Smartphone else LimusicIcons.Computer,
             device.name,
             lastHere(device),
             stringResource(Res.string.sign_out).takeIf { !device.here },
-        ) { viewModel.endDevice(device.id) }
+        ) {
+            newCode = false
+            ending = device
+        }
     }
 }
 

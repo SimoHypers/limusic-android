@@ -31,8 +31,11 @@ internal class Presence {
         private set
     private var over: Long? = null
 
-    /** Tell the server to drop the last song too. */
-    private var forget = false
+    /** Hidden just now, which the server is still to hear: true drops the last song too. */
+    private var hid: Boolean? = null
+
+    /** Hidden with the last song kept. */
+    private var kept = false
 
     /** When the app was last used, playing included. */
     private var used: Long? = null
@@ -69,11 +72,16 @@ internal class Presence {
         used = now
     }
 
-    fun open(on: Boolean) {
-        if (open && !on) {
+    /** [keep]: who turns invisible looks like somebody who left, and those keep their last song. */
+    fun open(
+        on: Boolean,
+        keep: Boolean = false,
+    ) {
+        if (!on && (open || kept && !keep)) {
             said = null
             over = null
-            forget = true
+            hid = !keep
+            kept = keep
         }
         open = on
     }
@@ -96,9 +104,9 @@ internal class Presence {
 
     fun step(now: Long): Step {
         clock(now)
-        if (forget) {
-            forget = false
-            return Step(ClientMessage.Stopped(forget = true), 0)
+        hid?.let {
+            hid = null
+            return Step(ClientMessage.Stopped(forget = it), 0)
         }
         val unused = now - (used ?: now.also { used = it })
         if ((unused >= IDLE) != idle) {

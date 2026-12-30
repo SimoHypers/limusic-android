@@ -82,7 +82,7 @@ fun FriendsSheets(
         key(page) {
             val close = { viewModel.close(page) }
             when (page) {
-                FriendsPage.Everyone -> EveryoneSheet(viewModel, close)
+                FriendsPage.Everyone -> EveryoneSheet(viewModel, onSettings, close)
                 is FriendsPage.Person -> PersonSheet(page.id, viewModel, close)
                 FriendsPage.Mine -> OwnSheet(viewModel, onSettings, close)
                 is FriendsPage.Setup -> SetupSheet(page, viewModel, close)
@@ -280,17 +280,20 @@ internal fun WideButton(
     }
 }
 
-/** The question before something that takes a friend away. */
+/** The question before something that is not undone by the same tap. [danger]: it takes something away. */
 @Composable
 internal fun AskSheet(
     title: String,
     text: String,
     confirm: String,
     onDismiss: () -> Unit,
+    danger: Boolean = true,
+    more: (@Composable () -> Unit)? = null,
     onConfirm: () -> Unit,
 ) {
     SettingSheet(title, onDismiss) { colors ->
         Text(text, style = typo().bodyMedium, color = colors.subtitle)
+        more?.invoke()
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
             TextButton(onDismiss) { Text(stringResource(Res.string.cancel)) }
             Button(
@@ -298,7 +301,12 @@ internal fun AskSheet(
                     onDismiss()
                     onConfirm()
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
+                colors =
+                    if (danger) {
+                        ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError)
+                    } else {
+                        ButtonDefaults.buttonColors()
+                    },
             ) { Text(confirm) }
         }
     }

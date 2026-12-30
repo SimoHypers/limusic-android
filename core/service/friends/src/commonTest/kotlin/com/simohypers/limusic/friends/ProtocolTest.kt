@@ -154,6 +154,8 @@ class ProtocolTest {
             "https://ytimg.com/a",
             "https://.ytimg.com/a",
             "https://a.b.googleusercontent.com/a",
+            "https://a.googleusercontent.com/a",
+            "https://s2.googleusercontent.com/a",
         )) {
             assertNull(cover(url), url)
         }

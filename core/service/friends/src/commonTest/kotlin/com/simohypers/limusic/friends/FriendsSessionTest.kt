@@ -283,7 +283,6 @@ class FriendsSessionTest {
                 until("signed out") { s.view.value.signedOut }
                 assertTrue(s.view.value.canReturn && !s.view.value.signedIn)
                 assertEquals("""{"recovery":"K7QM"}""", store.account)
-                assertTrue(isSignedOut(store.account!!))
 
                 // The same after a start of the app, and a no from the server takes nothing away.
                 val again = session(store, server = server.url)
@@ -313,6 +312,44 @@ class FriendsSessionTest {
                 until("signed out") { s.view.value.signedOut }
                 assertFalse(s.view.value.canReturn)
                 assertEquals("", store.account)
+            }
+        }
+
+    /** Signing out is never refused: without the server it happens here, and says so. */
+    @Test
+    fun signingOutNeedsNoServer() =
+        runBlocking {
+            val store = Memory("""{"key":"k","recovery":"K7QM"}""")
+            val s = session(store)
+            until("signed in") { s.view.value.signedIn }
+            assertFalse(s.signOut())
+            assertEquals("" to FriendsView(), store.account to s.view.value)
+        }
+
+    /** The key in a backup is another phone's: this one asks for its own before it goes in, once. */
+    @Test
+    fun aRestoredBackupGetsItsOwnKey() =
+        runBlocking {
+            val backup = """{"key":"old","recovery":"K7QM"}"""
+            assertEquals(backup, restoredAccount(backup, backup))
+            var there = false
+            val state = """{"type":"state","me":{"id":"s","name":"Sam"},"friends":[],"items":[]}"""
+            val server =
+                FakeServer({ listOf(state) }) { if (there) 200 to """{"key":"own","me":{"id":"s","name":"Sam"}}""" else 503 to "" }
+            server.use {
+                val store = Memory(restoredAccount(backup, ""))
+                // Not reached: the copied key works for now.
+                val s = session(store, server = server.url)
+                s.setForeground(true)
+                until("in with the copied key") { s.view.value.phase == Phase.On }
+                assertTrue("copied" in store.account!!)
+
+                there = true
+                val again = session(store, server = server.url)
+                again.setForeground(true)
+                until("a key of its own") { store.account == """{"key":"own","recovery":"K7QM"}""" }
+                until("in with it") { again.view.value.phase == Phase.On }
+                assertEquals(2, server.asked.size)
             }
         }
 

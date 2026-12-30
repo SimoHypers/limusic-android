@@ -440,17 +440,12 @@ internal object GoogleImage : KSerializer<String?> {
 /**
  * Whether [url] is a picture on one of Google's image hosts, the only ones YouTube's covers are on.
  * A friend's cover loads without a tap, so any other address would let them make this app fetch what
- * they like. The host is one name of plain letters, digits and dashes before the domain (`lh3.`, `yt3.`,
- * `i.`), up to the first slash, so that no parser reads it differently.
+ * they like. Not every name under those domains is Google's own: only `lh3.`, `yt3.`, `i.` and the like
+ * are. The host ends at the first slash, so that no parser reads it differently.
  */
-fun googleImage(url: String): Boolean {
-    if (!url.startsWith("https://") || url.length > 512) return false
-    val rest = url.removePrefix("https://")
-    val host = rest.substringBefore('/', missingDelimiterValue = "")
-    val name = host.substringBefore('.')
-    return name.isNotEmpty() && name.all { it.isPlain() || it == '-' } &&
-        host.removePrefix("$name.") in listOf("googleusercontent.com", "ggpht.com", "ytimg.com")
-}
+fun googleImage(url: String) = url.length <= 512 && COVER_HOST.matchesAt(url, 0)
+
+private val COVER_HOST = Regex("https://(?:lh|yt|i)[0-9]*\\.(?:googleusercontent|ggpht|ytimg)\\.com/")
 
 internal fun Char.isPlain() = this in 'a'..'z' || this in 'A'..'Z' || this in '0'..'9'
 

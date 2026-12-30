@@ -85,13 +85,31 @@ private class Account(
     val key: String? = null,
     /** A device signed in with another's code has none until it asks for a new one. */
     val recovery: String? = null,
+    /** Out of a backup, so the key is another device's too ([FriendsSession.ownKey]). */
+    val copied: Boolean = false,
+    /** Made here, and the user has not looked at the recovery code since ([FriendsView.keepCode]). */
+    val unread: Boolean = false,
 )
 
 private inline fun <reified T> read(raw: String?): T? =
     raw?.takeIf { it.isNotBlank() }?.let { runCatching { wire.decodeFromString<T>(it) }.getOrNull() }
 
-/** Whether a stored account is only the way back into a profile, and signs in to nothing. */
-fun isSignedOut(account: String) = read<Account>(account)?.let { it.key == null } == true
+/**
+ * What to keep of the account in a [backup] and the one that is [here]. One that signs in to nothing never
+ * takes the place of ours: its key is the only way in.
+ */
+fun restoredAccount(
+    backup: String,
+    here: String,
+): String {
+    val theirs = read<Account>(backup)
+    return when {
+        here.isNotBlank() && (backup.isBlank() || theirs != null && theirs.key == null) -> here
+        // Without the code there is no other key to be had, and our own needs none.
+        theirs?.key == null || theirs.recovery == null || theirs.key == read<Account>(here)?.key -> backup
+        else -> wire.encodeToString(Account(theirs.key, theirs.recovery, copied = true, unread = theirs.unread))
+    }
+}
 
 /** Where the account is kept: a blank one is none. */
 interface AccountStore {
@@ -294,9 +312,16 @@ class FriendsSession(
             unheard = unheard.filter { switch(it).of(said) != null }.toSet()
             val v = unheard.fold(said) { v, name -> switch(name).turnedOff(v) }
             val items = v.items.filter { it.kind != ItemKind.Unknown && it.id !in gone }.sortedByDescending { it.at }
-            presence.open(v.me.sharing && v.me.status != Status.Off && v.friends.isNotEmpty())
+            val shares = v.me.sharing && v.friends.isNotEmpty()
+            presence.open(shares && v.me.status != Status.Off, keep = shares)
             presence.hold(unheard.isNotEmpty())
-            _view.value = v.copy(items = items, unseen = items.count { it.at > seen }, listening = inOrder(v.listening, v.friends))
+            _view.value =
+                v.copy(
+                    items = items,
+                    unseen = items.count { it.at > seen },
+                    listening = inOrder(v.listening, v.friends),
+                    keepCode = account.value?.unread == true && v.friends.isNotEmpty(),
+                )
         }
         changed.trySend(Unit)
         if (keep) unsaved.trySend(Unit)
@@ -375,6 +400,7 @@ class FriendsSession(
     private suspend fun run(key: String) {
         var fails = 0
         while (true) {
+            ownKey(key)
             val (end, worked) = connection(key)
             fails = if (worked) 0 else fails + 1
             var wait = pauseBefore(fails, Random.nextDouble())
@@ -408,6 +434,34 @@ class FriendsSession(
             }
             coroutineContext.cancelChildren()
         }
+
+    /**
+     * A backup carries the key of the phone it was made on. Two phones on one key are one to the server,
+     * and signing out on the old one would end this one too: ask for a key of our own first. Out of reach,
+     * the copied one works for now and this is asked again at the next connection.
+     */
+    private suspend fun ownKey(key: String) {
+        val code = account.value?.takeIf { it.key == key && it.copied }?.recovery ?: return
+        val own =
+            try {
+                get<SignedIn>(HttpMethod.Post, "/v1/recover", json(Code(code, DEVICE))).key
+            } catch (e: FriendsError) {
+                // The code is an old one: the copied key is what there is.
+                if (e.code == "gone") key else return
+            }
+        // Nothing else of it is new. `run` starts again with the new key.
+        withContext(NonCancellable) { keepAccount(key, Account(own, code, unread = account.value?.unread == true)) }
+    }
+
+    /** Puts [next] in the place of the account [key] signs in to, unless that is gone. */
+    private suspend fun keepAccount(
+        key: String,
+        next: Account,
+    ) = signing.withLock {
+        if (account.value?.key != key) throw FriendsError("signed_out")
+        store.write(json(next))
+        account.value = next
+    }
 
     /** One socket, until it ends. Whether it ever got as far as `state` comes with how it ended. */
     private suspend fun connection(key: String): Pair<End, Boolean> {
@@ -631,7 +685,8 @@ class FriendsSession(
         s: SignedIn,
         recovery: String? = null,
     ) {
-        val fresh = Account(s.key, s.recovery ?: recovery)
+        // The server gives a code out only with a new profile.
+        val fresh = Account(s.key, s.recovery ?: recovery, unread = s.recovery != null)
         // The key is shown once: whoever asked may be gone, the profile is there.
         withContext(NonCancellable) {
             signing.withLock {
@@ -783,32 +838,48 @@ class FriendsSession(
     suspend fun newRecovery(): String {
         val key = account.value?.key
         val code = get<Recovery>(HttpMethod.Post, "/v1/me/recovery").recovery
-        withContext(NonCancellable) {
-            signing.withLock {
-                if (key == null || account.value?.key != key) throw FriendsError("signed_out")
-                val fresh = Account(key, code)
-                store.write(json(fresh))
-                account.value = fresh
-            }
-        }
+        withContext(NonCancellable) { keepAccount(key ?: throw FriendsError("signed_out"), Account(key, code)) }
         return code
+    }
+
+    /** The user looked at the recovery code, or wants no more reminding of it. */
+    suspend fun codeRead() {
+        val a = account.value?.takeIf { it.unread } ?: return
+        // Gone meanwhile: nothing to remind of.
+        runCatching { withContext(NonCancellable) { keepAccount(a.key ?: return@withContext, Account(a.key, a.recovery, a.copied)) } }
+        change { it }
     }
 
     suspend fun devices(): List<Device> = get(HttpMethod.Get, "/v1/me/devices")
 
-    suspend fun endDevice(id: String) {
+    /** Signs another device out. The recovery code on it would still work: with [newCode] it does not. */
+    suspend fun endDevice(
+        id: String,
+        newCode: Boolean = false,
+    ) {
+        if (newCode) newRecovery()
         ask(HttpMethod.Delete, "/v1/me/devices/$id")
     }
 
     /** A code that signs another device in, good for two minutes. */
     suspend fun deviceCode(): String = get<Code>(HttpMethod.Post, "/v1/devices/code").code
 
-    /** Signs this device out. The profile stays, for the others and for the recovery code. */
-    suspend fun signOut() {
+    /**
+     * Signs this device out. The profile stays, for the others and for the recovery code. It happens here
+     * whether the server answers or not: false when it did not, and still lists this device.
+     */
+    suspend fun signOut(): Boolean {
         val key = account.value?.key
-        // Signed out already: only the way back is left to let go of.
-        if (key != null) devices().find { it.here }?.let { endDevice(it.id) }
+        val told =
+            try {
+                // Signed out already: only the way back is left to let go of.
+                if (key != null) devices().find { it.here }?.let { endDevice(it.id) }
+                true
+            } catch (e: FriendsError) {
+                e.code == "signed_out"
+            }
         forget(key, signedOut = false)
+        return told
     }
 
     /** Deletes the profile, for everyone and for good. */

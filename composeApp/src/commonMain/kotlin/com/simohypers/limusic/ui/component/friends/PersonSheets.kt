@@ -95,6 +95,8 @@ import limusic.composeapp.generated.resources.friends_remove
 import limusic.composeapp.generated.resources.friends_remove_desc
 import limusic.composeapp.generated.resources.friends_remove_title
 import limusic.composeapp.generated.resources.friends_report
+import limusic.composeapp.generated.resources.friends_report_desc
+import limusic.composeapp.generated.resources.friends_report_title
 import limusic.composeapp.generated.resources.friends_sees
 import limusic.composeapp.generated.resources.friends_send_playing
 import limusic.composeapp.generated.resources.friends_sent
@@ -128,6 +130,7 @@ internal fun PersonSheet(
     }
     var removing by remember { mutableStateOf(false) }
     var blocking by remember { mutableStateOf(false) }
+    var reporting by remember { mutableStateOf(false) }
     MenuSheet(onDismiss) { run ->
         val colors = rememberSurfaceDarkColors()
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
@@ -160,11 +163,21 @@ internal fun PersonSheet(
                 Res.string.friends_sees,
                 trailing = { Switch(checked = friend.shows, onCheckedChange = null) },
             ) { viewModel.setShows(id, !friend.shows) }
-            ActionButton(LimusicIcons.OutlinedFlag, Res.string.friends_report) { run { viewModel.report(id) } }
+            ActionButton(LimusicIcons.OutlinedFlag, Res.string.friends_report) { reporting = true }
             val danger = MaterialTheme.colorScheme.error
             ActionButton(LimusicIcons.Block, Res.string.friends_block, textColor = danger, iconColor = danger) { blocking = true }
             ActionButton(LimusicIcons.PersonRemove, Res.string.friends_remove, textColor = danger, iconColor = danger) { removing = true }
         }
+    }
+    if (reporting) {
+        AskSheet(
+            stringResource(Res.string.friends_report_title, friend.name),
+            stringResource(Res.string.friends_report_desc),
+            stringResource(Res.string.friends_report),
+            onDismiss = { reporting = false },
+            onConfirm = { viewModel.report(id) },
+            danger = false,
+        )
     }
     if (blocking) {
         AskSheet(

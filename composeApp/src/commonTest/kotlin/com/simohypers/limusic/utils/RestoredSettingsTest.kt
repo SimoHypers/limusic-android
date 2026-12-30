@@ -56,5 +56,9 @@ class RestoredSettingsTest {
         // A backup made while signed out only knows a way back.
         assertEquals("ours", restored(backup = """{"recovery":"CODE"}""", here = "ours"))
         assertEquals("""{"key":"k"}""", restored(backup = """{"key":"k"}""", here = "ours"))
+        // Another phone's sign-in is marked as that, our own is not.
+        val made = """{"key":"k","recovery":"CODE"}"""
+        assertEquals("""{"key":"k","recovery":"CODE","copied":true}""", restored(backup = made, here = null))
+        assertEquals(made, restored(backup = made, here = made))
     }
 }

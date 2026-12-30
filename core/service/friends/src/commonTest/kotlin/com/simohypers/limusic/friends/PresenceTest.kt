@@ -131,6 +131,16 @@ class PresenceTest {
         assertEquals(nothing, d.wait(300))
         d.p.open(true)
         assertEquals(listOf("f"), d.wait(1))
+
+        // Invisible looks like leaving: the last song stays, until sharing goes off too.
+        d.p.open(false, keep = true)
+        assertEquals(listOf("stop"), d.wait(300))
+        d.p.open(false, keep = true)
+        assertEquals(nothing, d.wait(300))
+        d.p.open(false)
+        assertEquals(listOf("forget"), d.wait(300))
+        d.p.open(false)
+        assertEquals(nothing, d.wait(300))
     }
 
     @Test

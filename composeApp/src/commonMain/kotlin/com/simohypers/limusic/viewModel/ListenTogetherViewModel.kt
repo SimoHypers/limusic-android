@@ -14,6 +14,7 @@ import com.simohypers.limusic.domain.data.model.listentogether.ListenTogetherRoo
 import com.simohypers.limusic.domain.data.model.listentogether.RoomConnection
 import com.simohypers.limusic.domain.manager.DataStoreManager
 import com.simohypers.limusic.domain.repository.ListenTogetherRepository
+import com.simohypers.limusic.friends.FriendsSession
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -32,6 +33,7 @@ class ListenTogetherViewModel(
     private val repository: ListenTogetherRepository,
     private val dataStore: DataStoreManager,
     bridge: ListenTogetherPlaybackBridge,
+    friends: FriendsSession,
 ) : ViewModel() {
     // Above init: the collector there runs inside the constructor (Main.immediate, and a StateFlow
     // replays at once), so while in a room it writes this before anything declared below init
@@ -61,11 +63,11 @@ class ListenTogetherViewModel(
             .map { it.orEmpty() }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "")
 
-    /** The name used last time; null until read, so the page doesn't flash the first-time field. */
+    /** The name used last time, or the one friends know; null until read, so the page doesn't flash the first-time field. */
     val savedName: StateFlow<String?> =
         dataStore
             .getString(KEY_NAME)
-            .map { it.orEmpty() }
+            .map { name -> name.orEmpty().ifEmpty { friends.view.value.me.name } }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** Between pressing Start or Join and being in the room. */

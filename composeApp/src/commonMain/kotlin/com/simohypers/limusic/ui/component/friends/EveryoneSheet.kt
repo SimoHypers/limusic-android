@@ -37,7 +37,10 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -64,9 +67,11 @@ import com.simohypers.limusic.friends.Status
 import com.simohypers.limusic.ui.component.LimusicLoader
 import com.simohypers.limusic.ui.component.rememberSurfaceDarkColors
 import com.simohypers.limusic.ui.icon.Check
+import com.simohypers.limusic.ui.icon.Close
 import com.simohypers.limusic.ui.icon.CloudOff
 import com.simohypers.limusic.ui.icon.Headphones
 import com.simohypers.limusic.ui.icon.Info
+import com.simohypers.limusic.ui.icon.Key
 import com.simohypers.limusic.ui.icon.LimusicIcons
 import com.simohypers.limusic.ui.icon.PersonAdd
 import com.simohypers.limusic.ui.icon.Send
@@ -90,8 +95,10 @@ import limusic.composeapp.generated.resources.friends_intro_text
 import limusic.composeapp.generated.resources.friends_intro_title
 import limusic.composeapp.generated.resources.friends_invisible
 import limusic.composeapp.generated.resources.friends_invite_title
+import limusic.composeapp.generated.resources.friends_keep_code
 import limusic.composeapp.generated.resources.friends_listen_along
 import limusic.composeapp.generated.resources.friends_listening_now
+import limusic.composeapp.generated.resources.friends_not_now
 import limusic.composeapp.generated.resources.friends_offline
 import limusic.composeapp.generated.resources.friends_offline_note
 import limusic.composeapp.generated.resources.friends_online
@@ -104,6 +111,8 @@ import limusic.composeapp.generated.resources.friends_start
 import limusic.composeapp.generated.resources.friends_update_note
 import limusic.composeapp.generated.resources.play
 import limusic.composeapp.generated.resources.retry
+import limusic.composeapp.generated.resources.see_all
+import limusic.composeapp.generated.resources.show
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -115,6 +124,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun EveryoneSheet(
     viewModel: FriendsViewModel,
+    onSettings: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val view by viewModel.view.collectAsStateWithLifecycle()
@@ -154,7 +164,7 @@ internal fun EveryoneSheet(
                     else ->
                         Column(Modifier.height(maxHeight - statusBar - 20.dp)) {
                             Header(view.me, viewModel)
-                            Everyone(view, viewModel, play, PaddingValues(start = 12.dp, end = 8.dp, bottom = bottom))
+                            Everyone(view, viewModel, play, onSettings, PaddingValues(start = 12.dp, end = 8.dp, bottom = bottom))
                         }
                 }
             }
@@ -191,17 +201,28 @@ private fun Everyone(
     view: FriendsView,
     viewModel: FriendsViewModel,
     play: (FriendTrack) -> Unit,
+    onSettings: () -> Unit,
     padding: PaddingValues,
 ) {
-    val left = view.waiting.mapNotNull { item -> view.friend(item.from)?.let { item to it } }
+    // A question waits for minutes, a song for days.
+    val left = view.waiting.sortedBy { it.kind == ItemKind.Song }.mapNotNull { item -> view.friend(item.from)?.let { item to it } }
+    var all by remember { mutableStateOf(false) }
+    // One row more is no reason to fold.
+    val fold = !all && left.size > WAITING + 1
     // As on Home: who is listening first. Of who is not here, the latest to stop.
     val (on, idle) = view.faces().filter { it.status != Status.Off }.partition { it.now != null }
     val off = view.friends.filter { it.status == Status.Off }.sortedByDescending { it.last?.at ?: 0 }
     LazyColumn(contentPadding = padding) {
         item(key = "note") { Note(view.phase, viewModel::retry) }
+        if (view.phase == Phase.On && view.keepCode) item(key = "code") { KeepCode(viewModel, onSettings, Modifier.animateItem()) }
         if (left.isNotEmpty()) {
             title(Res.string.friends_for_you)
-            items(left, key = { (item, _) -> "item ${item.id}" }) { (item, from) -> Left(item, from, viewModel, play, Modifier.animateItem()) }
+            items(if (fold) left.take(WAITING) else left, key = { (item, _) -> "item ${item.id}" }) { (item, from) ->
+                Left(item, from, viewModel, play, Modifier.animateItem())
+            }
+            if (fold) {
+                item(key = "all") { TextButton({ all = true }, Modifier.animateItem()) { Text(stringResource(Res.string.see_all)) } }
+            }
         }
         listOf(Res.string.friends_listening_now to on, Res.string.friends_online to idle, Res.string.friends_offline to off).forEach { (title, friends) ->
             if (friends.isEmpty()) return@forEach
@@ -210,6 +231,9 @@ private fun Everyone(
         }
     }
 }
+
+/** What waits before the rest folds away: who listens now is what the sheet is opened for. */
+private const val WAITING = 4
 
 private fun LazyListScope.title(text: StringResource) =
     item(key = text.key) {
@@ -220,6 +244,27 @@ private fun LazyListScope.title(text: StringResource) =
             modifier = Modifier.animateItem().padding(start = 8.dp, top = 18.dp, bottom = 4.dp),
         )
     }
+
+/** The one way back to these people, which the user has not looked at yet. */
+@Composable
+private fun KeepCode(
+    viewModel: FriendsViewModel,
+    onSettings: () -> Unit,
+    modifier: Modifier,
+) = Strip(LimusicIcons.Key, stringResource(Res.string.friends_keep_code), modifier) {
+    TextButton({
+        viewModel.closeAll()
+        onSettings()
+    }) { Text(stringResource(Res.string.show)) }
+    IconButton(viewModel::codeRead, Modifier.size(36.dp)) {
+        Icon(
+            LimusicIcons.Close,
+            contentDescription = stringResource(Res.string.friends_not_now),
+            tint = rememberSurfaceDarkColors().subtitle,
+            modifier = Modifier.size(16.dp),
+        )
+    }
+}
 
 /** Why the list may be behind. */
 @Composable
@@ -234,9 +279,22 @@ private fun Note(
             Phase.Update -> Triple(LimusicIcons.Info, Res.string.friends_update_note, false)
             else -> return
         }
+    Strip(icon as ImageVector, stringResource(text)) {
+        if (again) TextButton(onRetry) { Text(stringResource(Res.string.retry)) }
+    }
+}
+
+/** A word to the user over the list, and at its [end] what can be done about it. */
+@Composable
+private fun Strip(
+    icon: ImageVector,
+    text: String,
+    modifier: Modifier = Modifier,
+    end: @Composable () -> Unit,
+) {
     val colors = rememberSurfaceDarkColors()
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
             .padding(top = 4.dp)
             .clip(rounded(14.dp))
@@ -245,9 +303,9 @@ private fun Note(
             .heightIn(min = 40.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon as ImageVector, contentDescription = null, tint = colors.subtitle, modifier = Modifier.size(18.dp))
-        Text(stringResource(text), style = typo().bodySmall, color = colors.content, modifier = Modifier.weight(1f).padding(horizontal = 10.dp))
-        if (again) TextButton(onRetry) { Text(stringResource(Res.string.retry)) }
+        Icon(icon, contentDescription = null, tint = colors.subtitle, modifier = Modifier.size(18.dp))
+        Text(text, style = typo().bodySmall, color = colors.content, modifier = Modifier.weight(1f).padding(horizontal = 10.dp))
+        end()
     }
 }
 
@@ -298,7 +356,8 @@ private fun Person(
                 asked -> asking
                 !off && friend.note.isNotEmpty() -> friend.note
                 last != null -> withAgo(last.track.title, last.at)
-                else -> status.takeIf { now == null }
+                // Who is off stands under the title that says so already.
+                else -> status.takeIf { now == null && !off }
             },
         lineColour = if (asked) MaterialTheme.colorScheme.primary else Color.Unspecified,
         status = status,

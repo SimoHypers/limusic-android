@@ -1,16 +1,5 @@
 package com.simohypers.limusic.viewModel
 
-import com.simohypers.limusic.friends.Device
-import com.simohypers.limusic.friends.Blocked
-import limusic.composeapp.generated.resources.friends_err_room_gone
-import limusic.composeapp.generated.resources.friends_err_no_room
-import limusic.composeapp.generated.resources.friends_err_in_room
-import limusic.composeapp.generated.resources.friends_asked
-import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.Job
-import com.simohypers.limusic.domain.repository.DeviceLinkRepository
 import androidx.lifecycle.viewModelScope
 import com.simohypers.limusic.common.Config
 import com.simohypers.limusic.data.friends.toFriendTrack
@@ -20,6 +9,9 @@ import com.simohypers.limusic.domain.data.entities.SongEntity
 import com.simohypers.limusic.domain.mediaservice.handler.PlaylistType
 import com.simohypers.limusic.domain.mediaservice.handler.QueueData
 import com.simohypers.limusic.domain.repository.CommonRepository
+import com.simohypers.limusic.domain.repository.DeviceLinkRepository
+import com.simohypers.limusic.friends.Blocked
+import com.simohypers.limusic.friends.Device
 import com.simohypers.limusic.friends.Face
 import com.simohypers.limusic.friends.Friend
 import com.simohypers.limusic.friends.FriendTrack
@@ -34,9 +26,13 @@ import com.simohypers.limusic.friends.cleanCode
 import com.simohypers.limusic.friends.codeInLink
 import com.simohypers.limusic.friends.googleImage
 import com.simohypers.limusic.viewModel.base.BaseViewModel
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
@@ -45,19 +41,24 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import limusic.composeapp.generated.resources.Res
 import limusic.composeapp.generated.resources.added_to_queue
+import limusic.composeapp.generated.resources.friends_asked
 import limusic.composeapp.generated.resources.friends_err_already
 import limusic.composeapp.generated.resources.friends_err_bad_name
 import limusic.composeapp.generated.resources.friends_err_bad_photo
 import limusic.composeapp.generated.resources.friends_err_full
 import limusic.composeapp.generated.resources.friends_err_gone
+import limusic.composeapp.generated.resources.friends_err_in_room
 import limusic.composeapp.generated.resources.friends_err_internal
+import limusic.composeapp.generated.resources.friends_err_no_room
 import limusic.composeapp.generated.resources.friends_err_offline
 import limusic.composeapp.generated.resources.friends_err_own
+import limusic.composeapp.generated.resources.friends_err_room_gone
 import limusic.composeapp.generated.resources.friends_err_slow_down
 import limusic.composeapp.generated.resources.friends_err_unheard
 import limusic.composeapp.generated.resources.friends_err_waiting
 import limusic.composeapp.generated.resources.friends_now
 import limusic.composeapp.generated.resources.friends_reported
+import limusic.composeapp.generated.resources.friends_signed_out_here
 import limusic.composeapp.generated.resources.friends_signed_out_note
 import limusic.composeapp.generated.resources.opening_link
 import limusic.composeapp.generated.resources.play_next
@@ -281,17 +282,25 @@ class FriendsViewModel(
             _account.update { it.copy(recovery = code) }
         }
 
+    /** They looked at the recovery code, or want no more reminding of it. */
+    fun codeRead() {
+        viewModelScope.launch { session.codeRead() }
+    }
+
     fun addDevice() =
         once {
             val code = session.deviceCode()
             _account.update { it.copy(adding = code) }
         }
 
-    fun endDevice(id: String) =
-        act {
-            session.endDevice(id)
-            loadAccount()
-        }
+    /** [newCode] also makes a new recovery code: the one on a lost device would still work. */
+    fun endDevice(
+        id: String,
+        newCode: Boolean,
+    ) = act {
+        session.endDevice(id, newCode)
+        loadAccount()
+    }
 
     fun unblock(id: String) =
         act {
@@ -299,7 +308,7 @@ class FriendsViewModel(
             loadAccount()
         }
 
-    fun signOut() = leave { session.signOut() }
+    fun signOut() = leave { if (!session.signOut()) makeToast(getString(Res.string.friends_signed_out_here)) }
 
     fun deleteProfile() = leave { session.delete() }
 

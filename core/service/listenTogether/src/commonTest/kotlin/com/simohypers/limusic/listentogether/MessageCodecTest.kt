@@ -295,6 +295,11 @@ class MessageCodecTest {
             "https://i.ytimg.com:8080/a",
             "https://evil.com/.ytimg.com/a",
             "https://i.ytimg.com",
+            "https://ytimg.com/a",
+            "https://a.lh3.googleusercontent.com/a",
+            "https://1.2.3.4.bc.googleusercontent.com/a",
+            "https://s2.googleusercontent.com/a",
+            "https://LH3.googleusercontent.com/a",
         ).forEach { assertFalse(isGoogleImage(it), it) }
 
         // Every track that arrives, wherever it sits in a message.

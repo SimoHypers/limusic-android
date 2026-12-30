@@ -32,6 +32,8 @@ data class FriendsView(
     val signedOut: Boolean = false,
     /** And this phone knows the way back in ([FriendsSession.signInAgain]). */
     val canReturn: Boolean = false,
+    /** There are friends to lose, and the user has not looked at the one way back to them. */
+    val keepCode: Boolean = false,
     /** Who is listening, newest arrival first. A new song keeps their place. */
     val listening: List<String> = emptyList(),
     /** The pictures that are on this phone, by [Face.photo]. */
