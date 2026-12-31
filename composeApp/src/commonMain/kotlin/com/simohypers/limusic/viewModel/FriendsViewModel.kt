@@ -6,10 +6,12 @@ import com.simohypers.limusic.data.friends.toFriendTrack
 import com.simohypers.limusic.data.friends.toTrack
 import com.simohypers.limusic.domain.data.entities.AlbumEntity
 import com.simohypers.limusic.domain.data.entities.SongEntity
+import com.simohypers.limusic.domain.data.model.listentogether.ListenTogetherRoom
 import com.simohypers.limusic.domain.mediaservice.handler.PlaylistType
 import com.simohypers.limusic.domain.mediaservice.handler.QueueData
 import com.simohypers.limusic.domain.repository.CommonRepository
 import com.simohypers.limusic.domain.repository.DeviceLinkRepository
+import com.simohypers.limusic.domain.repository.ListenTogetherRepository
 import com.simohypers.limusic.friends.Blocked
 import com.simohypers.limusic.friends.Device
 import com.simohypers.limusic.friends.Face
@@ -27,6 +29,7 @@ import com.simohypers.limusic.friends.codeInLink
 import com.simohypers.limusic.friends.googleImage
 import com.simohypers.limusic.viewModel.base.BaseViewModel
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -34,6 +37,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -56,6 +61,7 @@ import limusic.composeapp.generated.resources.friends_err_room_gone
 import limusic.composeapp.generated.resources.friends_err_slow_down
 import limusic.composeapp.generated.resources.friends_err_unheard
 import limusic.composeapp.generated.resources.friends_err_waiting
+import limusic.composeapp.generated.resources.friends_invited_them
 import limusic.composeapp.generated.resources.friends_now
 import limusic.composeapp.generated.resources.friends_reported
 import limusic.composeapp.generated.resources.friends_signed_out_here
@@ -63,6 +69,7 @@ import limusic.composeapp.generated.resources.friends_signed_out_note
 import limusic.composeapp.generated.resources.opening_link
 import limusic.composeapp.generated.resources.play_next
 import org.jetbrains.compose.resources.getString
+import kotlin.time.Duration.Companion.minutes
 
 /** A sheet of Friends. */
 sealed interface FriendsPage {
@@ -125,8 +132,10 @@ class FriendsViewModel(
     private val session: FriendsSession,
     private val commonRepository: CommonRepository,
     private val deviceLink: DeviceLinkRepository,
+    listenTogether: ListenTogetherRepository,
 ) : BaseViewModel() {
     val view: StateFlow<FriendsView> = session.view
+    private val room = listenTogether.room
 
     private val _pages = MutableStateFlow(emptyList<FriendsPage>())
 
@@ -468,7 +477,7 @@ class FriendsViewModel(
         }
     }
 
-    fun letIn(knock: Item) = once { session.letIn(knock) }
+    fun letIn(knock: Item) = once { calling(knock.from) { session.letIn(knock) } }
 
     fun join(room: Item) =
         once {
@@ -478,26 +487,52 @@ class FriendsViewModel(
             _rooms.emit(ask)
         }
 
-    private val _invited = MutableStateFlow(emptySet<Pair<String, String>>())
+    /** In a room there is nobody to ask to listen along, only friends to call in. */
+    val inRoom: StateFlow<Boolean> = room.map { it.inRoom }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), room.value.inRoom)
 
-    /** Room and friend, for those called into it. */
-    val invited: StateFlow<Set<Pair<String, String>>> = _invited.asStateFlow()
+    /** Who was called into the room this phone hosts. */
+    private val invited = MutableStateFlow(emptySet<String>())
 
-    /** Calls a friend into [room], the one this phone hosts. */
-    fun invite(
-        friend: Friend,
-        room: String,
-    ) {
-        val key = room to friend.id
-        if (key in _invited.value) return
-        _invited.update { it + key }
-        act {
-            try {
-                session.invite(listOf(friend.id))
-            } catch (e: FriendsError) {
-                _invited.update { it - key }
-                throw e
+    /** Whether each friend can be called into a room from here. */
+    val calls: StateFlow<Map<String, Call>> =
+        combine(session.view, room, invited, deviceLink.link) { view, room, invited, link ->
+            view.friends.associate { it.id to callOf(it, room, it.id in invited, link.controlling) }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    init {
+        viewModelScope.launch {
+            // Whoever was called into a room can be called into the next, and back once they left again.
+            room.map { it.roomCode to it.others() }.distinctUntilChanged().collect { (code, others) ->
+                val here = view.value.friends.filter { it.name in others }.map { it.id }.toSet()
+                invited.update { if (code == null) emptySet() else it - here }
             }
+        }
+    }
+
+    /** Calls a friend into the room this phone hosts, which opens for it when there is none. */
+    fun invite(friend: Friend) {
+        if (friend.id in invited.value) return
+        act {
+            calling(friend.id) { session.invite(listOf(friend.id)) }
+            makeToast(getString(Res.string.friends_invited_them, friend.name))
+        }
+    }
+
+    /** Runs [call], which calls [id] in. They count as invited from the tap on, for as long as it stands. */
+    private suspend fun calling(
+        id: String,
+        call: suspend () -> Unit,
+    ) {
+        invited.update { it + id }
+        try {
+            call()
+        } catch (e: FriendsError) {
+            invited.update { it - id }
+            throw e
+        }
+        viewModelScope.launch {
+            delay(INVITE_LASTS)
+            invited.update { it - id }
         }
     }
 
@@ -505,7 +540,38 @@ class FriendsViewModel(
         /** Letters of a recovery code; one for another device is shorter. */
         const val RECOVERY_CODE_LENGTH = 24
         const val COVERS = 7
+
+        /** The server drops one after this. */
+        val INVITE_LASTS = 10.minutes
     }
+}
+
+/** Whether a friend can be called into a room from this phone. */
+enum class Call {
+    /** Not into a room somebody else holds, or from a phone that is only a remote. */
+    No,
+    Can,
+    Called,
+
+    /** They are in it. */
+    Here,
+}
+
+/** Who else is in the room, by name, which is all a room has. A friend can have the user's own. */
+private fun ListenTogetherRoom.others() = members.filter { it.userId != selfUserId && it.isConnected }.map { it.username }
+
+internal fun callOf(
+    friend: Friend,
+    room: ListenTogetherRoom,
+    invited: Boolean,
+    controlling: Boolean,
+) = when {
+    friend.name in room.others() -> Call.Here
+    controlling || room.inRoom && !room.isHost -> Call.No
+    invited -> Call.Called
+    // Waiting at somebody's door: a room of our own would end that.
+    room.pendingJoinCode != null -> Call.No
+    else -> Call.Can
 }
 
 /** What an error of the friends server means. */

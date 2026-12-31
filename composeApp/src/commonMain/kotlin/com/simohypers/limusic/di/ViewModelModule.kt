@@ -35,7 +35,7 @@ val viewModelModule =
         single { YouTubeAccounts(get(), get(), get()) }
         // One for the app, like the store desktop keeps: reopening the sheet on the same track sends nothing.
         single { CommentsViewModel(get()) }
-        single { FriendsViewModel(get(), get(), get()) }
+        single { FriendsViewModel(get(), get(), get(), get()) }
         single {
             SharedViewModel(
                 get(),

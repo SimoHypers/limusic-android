@@ -3,6 +3,7 @@ package com.simohypers.limusic.ui.screen.home
 import com.simohypers.limusic.ui.icon.Headphones
 import limusic.composeapp.generated.resources.friends_invited
 import limusic.composeapp.generated.resources.friends_invite_friend
+import com.simohypers.limusic.viewModel.Call
 import com.simohypers.limusic.viewModel.FriendsViewModel
 import com.simohypers.limusic.ui.component.friends.Pick
 import com.simohypers.limusic.friends.Status
@@ -591,7 +592,7 @@ private fun Room(
         }
     }
 
-    if (state.isHost) InviteFriends(state)
+    if (state.isHost) InviteFriends()
 
     state.currentTrack?.let { track ->
         SettingLabel(stringResource(Res.string.now_playing))
@@ -690,24 +691,18 @@ private fun Room(
 
 /** Friends who are here now, called into the room with one tap. They come in without being asked about. */
 @Composable
-private fun InviteFriends(
-    state: ListenTogetherRoom,
-    viewModel: FriendsViewModel = koinInject(),
-) {
+private fun InviteFriends(viewModel: FriendsViewModel = koinInject()) {
     val view by viewModel.view.collectAsStateWithLifecycle()
-    val invited by viewModel.invited.collectAsStateWithLifecycle()
-    val room = state.roomCode ?: return
-    // By name, which is all a room has. Not the user's own: a friend can have the same.
-    val inside = state.members.filter { it.userId != state.selfUserId && it.isConnected }.map { it.username }
+    val calls by viewModel.calls.collectAsStateWithLifecycle()
     // By name, as they come: a face must not move away from under the finger.
-    val friends = view.friends.filter { it.status != Status.Off && it.name !in inside }
+    val friends = view.friends.filter { it.status != Status.Off && (calls[it.id] == Call.Can || calls[it.id] == Call.Called) }
     if (friends.isEmpty()) return
     SettingLabel(stringResource(Res.string.friends_invite_friend))
     SettingCard {
         LazyRow(contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)) {
             items(friends, key = { it.id }) { friend ->
-                Pick(friend, picked = (room to friend.id) in invited, word = stringResource(Res.string.friends_invited), modifier = Modifier.width(80.dp)) {
-                    viewModel.invite(friend, room)
+                Pick(friend, picked = calls[friend.id] == Call.Called, word = stringResource(Res.string.friends_invited), modifier = Modifier.width(80.dp)) {
+                    viewModel.invite(friend)
                 }
             }
         }

@@ -62,6 +62,7 @@ import com.simohypers.limusic.ui.icon.Block
 import com.simohypers.limusic.ui.icon.Check
 import com.simohypers.limusic.ui.icon.Close
 import com.simohypers.limusic.ui.icon.Edit
+import com.simohypers.limusic.ui.icon.Groups
 import com.simohypers.limusic.ui.icon.Headphones
 import com.simohypers.limusic.ui.icon.LimusicIcons
 import com.simohypers.limusic.ui.icon.MusicNote
@@ -71,6 +72,7 @@ import com.simohypers.limusic.ui.icon.Send
 import com.simohypers.limusic.ui.icon.Settings
 import com.simohypers.limusic.ui.icon.Visibility
 import com.simohypers.limusic.ui.theme.typo
+import com.simohypers.limusic.viewModel.Call
 import com.simohypers.limusic.viewModel.FriendsPage
 import com.simohypers.limusic.viewModel.FriendsViewModel
 import limusic.composeapp.generated.resources.Res
@@ -80,6 +82,8 @@ import limusic.composeapp.generated.resources.friends_block_desc
 import limusic.composeapp.generated.resources.friends_block_title
 import limusic.composeapp.generated.resources.friends_edit_title
 import limusic.composeapp.generated.resources.friends_invisible
+import limusic.composeapp.generated.resources.friends_invite_along
+import limusic.composeapp.generated.resources.friends_invited
 import limusic.composeapp.generated.resources.friends_invites
 import limusic.composeapp.generated.resources.friends_invites_hint
 import limusic.composeapp.generated.resources.friends_join
@@ -123,6 +127,8 @@ internal fun PersonSheet(
     }
     val playing by viewModel.playing.collectAsStateWithLifecycle()
     val sent by viewModel.sent.collectAsStateWithLifecycle()
+    val calls by viewModel.calls.collectAsStateWithLifecycle()
+    val inRoom by viewModel.inRoom.collectAsStateWithLifecycle()
     // The player is under both sheets.
     val play: (FriendTrack) -> Unit = {
         viewModel.close(FriendsPage.Everyone)
@@ -145,7 +151,18 @@ internal fun PersonSheet(
                     Text(pluralStringResource(Res.plurals.friends_more_waiting, left.size - 1, left.size - 1))
                 }
             }
-            Song(friend, asked = id in view.asked, first = left.isEmpty(), viewModel, play, run)
+            Song(friend, asked = id in view.asked, first = left.isEmpty(), inRoom, viewModel, play, run)
+            val call = calls[id]
+            if (call == Call.Can || call == Call.Called) {
+                val done = call == Call.Called
+                val accent = MaterialTheme.colorScheme.primary.takeIf { done }
+                ActionButton(
+                    if (done) LimusicIcons.Check else LimusicIcons.Groups,
+                    if (done) Res.string.friends_invited else Res.string.friends_invite_along,
+                    textColor = accent,
+                    iconColor = accent ?: Color.Unspecified,
+                ) { viewModel.invite(friend) }
+            }
             playing?.let { song ->
                 val done = (id to song.id) in sent
                 val accent = MaterialTheme.colorScheme.primary.takeIf { done }
@@ -203,6 +220,7 @@ private fun Song(
     friend: Friend,
     asked: Boolean,
     first: Boolean,
+    inRoom: Boolean,
     viewModel: FriendsViewModel,
     play: (FriendTrack) -> Unit,
     run: (() -> Unit) -> Unit,
@@ -212,7 +230,7 @@ private fun Song(
     if (now == null && song != null) SongRow(song.track, withAgo(stringResource(Res.string.friends_last_played), song.at)) { run { play(song.track) } }
     Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (first && song != null) LineUp { next -> run { viewModel.queue(song.track, next) } }
-        if (now == null && !asked) return@Column
+        if (!asked && (now == null || inRoom)) return@Column
         Button(
             { viewModel.knock(friend) },
             colors = if (asked || !first) ButtonDefaults.filledTonalButtonColors() else ButtonDefaults.buttonColors(),

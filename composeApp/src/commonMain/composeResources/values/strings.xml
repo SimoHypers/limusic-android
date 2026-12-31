@@ -1455,6 +1455,8 @@
     <string name="friends_no_answer">%1$s did not answer</string>
     <string name="friends_invite_friend">Invite a friend</string>
     <string name="friends_invited">Invited</string>
+    <string name="friends_invite_along">Invite to listen with you</string>
+    <string name="friends_invited_them">Invited %1$s. You listen together as soon as they join.</string>
     <string name="friends_sent_song">%1$s sent you %2$s</string>
     <string name="friends_last_played">Last played</string>
     <string name="friends_send_playing">Send what you're playing</string>
