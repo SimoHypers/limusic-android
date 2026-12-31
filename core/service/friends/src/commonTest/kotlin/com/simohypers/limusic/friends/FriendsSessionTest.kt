@@ -342,6 +342,8 @@ class FriendsSessionTest {
         runBlocking {
             val backup = """{"key":"old","recovery":"K7QM"}"""
             assertEquals(backup, restoredAccount(backup, backup))
+            val newer = backup.replace("K7QM", "NEWR")
+            assertEquals(newer, restoredAccount(backup, newer), "our own, with the code it has by now")
             var there = false
             val state = """{"type":"state","me":{"id":"s","name":"Sam"},"friends":[],"items":[]}"""
             val server =
