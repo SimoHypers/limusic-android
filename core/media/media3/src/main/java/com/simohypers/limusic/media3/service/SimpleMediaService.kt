@@ -28,6 +28,7 @@ import com.simohypers.limusic.media3.utils.CoilBitmapLoader
 import com.simohypers.limusic.media3.utils.sizeLimitedForSession
 import com.simohypers.limusic.domain.data.player.GenericCommandButton
 import com.simohypers.limusic.domain.repository.DeviceLinkRepository
+import com.simohypers.limusic.domain.repository.ListenTogetherRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -35,6 +36,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import org.koin.core.qualifier.named
@@ -56,6 +58,7 @@ internal class SimpleMediaService :
     private val simpleMediaServiceHandler: MediaPlayerHandler by inject<MediaPlayerHandler>()
 
     private val deviceLink: DeviceLinkRepository by inject<DeviceLinkRepository>()
+    private val rooms: ListenTogetherRepository by inject<ListenTogetherRepository>()
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     // The phone's own player's buttons, kept for when the session is its again.
@@ -229,6 +232,8 @@ internal class SimpleMediaService :
     override fun onTaskRemoved(rootIntent: Intent?) {
         Logger.d("Service", "Simple Media Service Task Removed")
         if (simpleMediaServiceHandler.shouldReleaseOnTaskRemoved()) {
+            // Said first, or the others see a dropped connection for two minutes.
+            if (rooms.room.value.inRoom) runBlocking { withTimeoutOrNull(1_000) { rooms.leaveForGood() } }
             release()
             super.onTaskRemoved(rootIntent)
             exitProcess(0)

@@ -65,6 +65,7 @@ import com.simohypers.limusic.ui.component.detectLockedLongPress
 import com.simohypers.limusic.ui.component.ReorderHandle
 import com.simohypers.limusic.ui.component.SongFullWidthItems
 import com.simohypers.limusic.ui.component.SwipeToRemoveQueueRow
+import com.simohypers.limusic.ui.component.rememberAdders
 import com.simohypers.limusic.ui.component.rememberDragDropState
 import com.simohypers.limusic.ui.component.translucentLift
 import com.simohypers.limusic.ui.icon.Info
@@ -123,6 +124,7 @@ internal fun ImmersiveQueueView(
     // shuffle/display order", i.e. exactly artworkQueue's own order. `offset` converts a position
     // within this UPCOMING-ONLY sublist back to that absolute space.
     val offset = state.currentOrderIndex + 1
+    val adderOf = rememberAdders()
     // withIndex() BEFORE drop(), so every row carries the index it had in the full queue.
     //
     // This used to be a plain drop() with `offset + localIndex` added back at click time, and that
@@ -287,6 +289,7 @@ internal fun ImmersiveQueueView(
                                         track = track,
                                         isPlaying = false,
                                         suggested = track.suggested,
+                                        addedBy = adderOf(track.queuedBy),
                                         modifier = Modifier.fillMaxWidth(),
                                         onClickListener = { videoId ->
                                             if (videoId == track.videoId) actions.onSeekToQueueIndex(queueIndex)

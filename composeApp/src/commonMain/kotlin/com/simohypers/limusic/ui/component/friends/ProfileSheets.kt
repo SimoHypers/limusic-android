@@ -266,9 +266,9 @@ private fun ProfileSheet(
     }
 }
 
-/** One of eight in a row. The picked one wears a ring. */
+/** One of a row of pictures. The picked one wears a ring. */
 @Composable
-private fun RowScope.Choice(
+internal fun RowScope.Choice(
     selected: Boolean,
     description: String,
     colors: SurfaceDarkColors,

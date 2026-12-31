@@ -38,11 +38,13 @@ data class RoomMember(
     val username: String,
     val isHost: Boolean,
     val isConnected: Boolean,
+    val face: RoomFace = RoomFace(),
 )
 
 data class PendingJoin(
     val userId: String,
     val username: String,
+    val face: RoomFace = RoomFace(),
 )
 
 data class PendingSuggestion(
@@ -144,6 +146,9 @@ class ListenTogetherSession(
 
     private val letsGuests get() = if (_state.value.forFriends) allowFriends else allowGuests
 
+    @Volatile
+    private var face = RoomFace()
+
     private val guestGate = GuestControlGate()
     private val clock = TimeSource.Monotonic.markNow()
 
@@ -186,7 +191,7 @@ class ListenTogetherSession(
         pendingUsername = username.trim()
         val code = roomCode.trim().uppercase()
         _state.update { it.copy(pendingJoinCode = code, error = null, forFriends = false) }
-        val sent = client.send(MessageTypes.JOIN_ROOM, JoinRoomPayload(roomCode = code, username = pendingUsername))
+        val sent = client.send(MessageTypes.JOIN_ROOM, JoinRoomPayload(roomCode = code, username = pendingUsername, face = face))
         if (!sent) {
             _state.update { it.copy(pendingJoinCode = null, error = "Not connected") }
         }
@@ -201,6 +206,30 @@ class ListenTogetherSession(
             client.send(MessageTypes.LEAVE_ROOM, LeaveRoomPayload())
             disconnect()
         }
+
+    /** Leaves with the process about to end: returns once the server has heard it. */
+    suspend fun leaveForGood() = client.leaveForGood()
+
+    /** What stands for this user in this and every later room. The one they are in sees it at once. */
+    fun setFace(face: RoomFace) {
+        this.face = face
+        wearFace()
+    }
+
+    /** Brings our own row to [face], and the server when it has another: from before a drop, or none yet. */
+    private fun wearFace() {
+        val worn = face
+        val s = _state.value
+        val own = s.members.find { it.userId == s.selfUserId } ?: return
+        if (own.face == worn) return
+        changeMember(s.selfUserId) { it.copy(face = worn) }
+        launch { client.send(MessageTypes.SET_FACE, FacePayload(worn)) }
+    }
+
+    private fun changeMember(
+        userId: String,
+        change: (RoomMember) -> RoomMember,
+    ) = _state.update { s -> s.copy(members = s.members.map { if (it.userId == userId) change(it) else it }) }
 
     fun approveJoin(userId: String) =
         launch {
@@ -421,6 +450,7 @@ class ListenTogetherSession(
                         members = listOf(RoomMember(p.userId, pendingUsername, isHost = true, isConnected = true)),
                     )
                 }
+                wearFace()
                 announceGuestControl()
             }
 
@@ -445,13 +475,32 @@ class ListenTogetherSession(
                         repeat = p.state?.repeat.orEmpty(),
                     )
                 }
+                wearFace()
             }
 
-            // The server's flag is the truth after a drop; as host, ours may need sending again.
+            // The server's word is the truth after a drop: people came and went, and the host may be
+            // another one by now. What we changed meanwhile may need sending again.
             MessageTypes.RECONNECTED -> {
-                val st = (payload as? ReconnectedPayload)?.state ?: return
-                _state.update { it.copy(guestControl = st.guestControl, shuffle = st.shuffle, repeat = st.repeat.ifEmpty { it.repeat }) }
+                val p = payload as? ReconnectedPayload ?: return
+                val st = p.state ?: return
+                _state.update {
+                    it.copy(
+                        isHost = p.isHost,
+                        members = st.users.map { u -> u.toMember() },
+                        guestControl = st.guestControl,
+                        shuffle = st.shuffle,
+                        repeat = st.repeat.ifEmpty { it.repeat },
+                    )
+                }
+                // A guest missed whatever the host did.
+                if (!p.isHost) requestSync()
+                wearFace()
                 announceGuestControl()
+            }
+
+            MessageTypes.USER_FACE -> {
+                val p = payload as? FacePayload ?: return
+                changeMember(p.userId) { it.copy(face = p.face) }
             }
 
             MessageTypes.GUEST_CONTROL -> {
@@ -488,7 +537,7 @@ class ListenTogetherSession(
                     if (joinAnswer(s, p.userId, autoAdmit) == JoinAnswer.KNOWN) {
                         s
                     } else {
-                        s.copy(joinRequests = s.joinRequests + PendingJoin(p.userId, p.username))
+                        s.copy(joinRequests = s.joinRequests + PendingJoin(p.userId, p.username, p.face))
                     }
                 }
             }
@@ -500,7 +549,7 @@ class ListenTogetherSession(
                     val rest = s.joinRequests.filterNot { it.userId == p.userId }
                     new = s.members.none { it.userId == p.userId }
                     if (new) {
-                        s.copy(joinRequests = rest, members = s.members + RoomMember(p.userId, p.username, isHost = false, isConnected = true))
+                        s.copy(joinRequests = rest, members = s.members + RoomMember(p.userId, p.username, isHost = false, isConnected = true, p.face))
                     } else {
                         s.copy(joinRequests = rest)
                     }
@@ -516,12 +565,12 @@ class ListenTogetherSession(
 
             MessageTypes.USER_DISCONNECTED -> {
                 val p = payload as? UserDisconnectedPayload ?: return
-                _state.update { s -> s.copy(members = s.members.map { if (it.userId == p.userId) it.copy(isConnected = false) else it }) }
+                changeMember(p.userId) { it.copy(isConnected = false) }
             }
 
             MessageTypes.USER_RECONNECTED -> {
                 val p = payload as? UserReconnectedPayload ?: return
-                _state.update { s -> s.copy(members = s.members.map { if (it.userId == p.userId) it.copy(isConnected = true) else it }) }
+                changeMember(p.userId) { it.copy(isConnected = true) }
             }
 
             MessageTypes.HOST_CHANGED -> {
@@ -743,4 +792,5 @@ private fun UserInfo.toMember() =
         username = username,
         isHost = isHost,
         isConnected = isConnected,
+        face = face,
     )

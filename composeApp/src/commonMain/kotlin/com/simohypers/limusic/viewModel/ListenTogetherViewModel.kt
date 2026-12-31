@@ -12,6 +12,7 @@ import com.simohypers.limusic.data.listentogether.roomServer
 import com.simohypers.limusic.data.listentogether.storedServer
 import com.simohypers.limusic.domain.data.model.listentogether.ListenTogetherRoom
 import com.simohypers.limusic.domain.data.model.listentogether.RoomConnection
+import com.simohypers.limusic.domain.data.model.listentogether.RoomFace
 import com.simohypers.limusic.domain.manager.DataStoreManager
 import com.simohypers.limusic.domain.repository.ListenTogetherRepository
 import com.simohypers.limusic.friends.FriendsSession
@@ -108,6 +109,11 @@ class ListenTogetherViewModel(
 
     /** On the server picked in the ⋮ sheet. */
     fun host(name: String) = start(name, server = null) { repository.createRoom(name) }
+
+    /** What stands for the user in rooms: the picture picked here, else the one friends know. */
+    val face: StateFlow<RoomFace> = repository.face
+
+    fun wear(face: RoomFace) = viewModelScope.launch { repository.setFace(face) }
 
     fun saveName(name: String) = viewModelScope.launch { dataStore.putString(KEY_NAME, name) }
 

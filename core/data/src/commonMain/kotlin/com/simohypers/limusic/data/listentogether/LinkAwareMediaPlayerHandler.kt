@@ -424,7 +424,7 @@ class LinkAwareMediaPlayerHandler(
         from: String?,
     ) {
         if (suggestToHost(tracks)) return
-        if (remote.value == null) return local.playNext(tracks, from)
+        if (remote.value == null) return local.playNext(tracks.signed(), from)
         val sent = tracks.sendable().ifEmpty { return }
         deviceLink.remote(LinkRemote.PlayNext(sent.map { it.toRoomTrack() }, from))
     }
@@ -434,7 +434,7 @@ class LinkAwareMediaPlayerHandler(
         from: String?,
     ) {
         if (suggestToHost(tracks)) return
-        if (remote.value == null) return local.addToQueue(tracks, from)
+        if (remote.value == null) return local.addToQueue(tracks.signed(), from)
         val sent = tracks.sendable().ifEmpty { return }
         deviceLink.remote(LinkRemote.AddToQueue(sent.map { it.toRoomTrack() }, from))
     }
@@ -463,6 +463,12 @@ class LinkAwareMediaPlayerHandler(
         if (!isGuest()) return false
         listenTogether.suggestTracks(tracks.sendable().ifEmpty { return true }.map { it.toRoomTrack() })
         return true
+    }
+
+    /** Hosting a room: what the host adds says so, as the guests' songs say theirs. */
+    private fun List<Track>.signed(): List<Track> {
+        val me = listenTogether.room.value.takeIf { it.isHost }?.me ?: return this
+        return map { it.copy(queuedBy = me.username) }
     }
 
     /** What another device can play: a file on this phone stays here, which a toast says when nothing else is left. */

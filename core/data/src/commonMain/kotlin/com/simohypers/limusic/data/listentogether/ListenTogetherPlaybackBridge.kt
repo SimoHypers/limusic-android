@@ -432,6 +432,7 @@ class ListenTogetherPlaybackBridge(
             category = null,
             feedbackTokens = null,
             resultType = null,
+            queuedBy = queuedBy.ifBlank { null },
         )
 
     // ─────────────────────────── host: publish what we do ───────────────────────────
@@ -678,7 +679,7 @@ class ListenTogetherPlaybackBridge(
                     continue
                 }
                 repository.approveSuggestion(s.suggestionId)
-                handler.playNext(listOf(s.track.toRoomTrack()), null)
+                handler.playNext(listOf(s.track.toRoomTrack().copy(queuedBy = s.fromUsername)), null)
                 handler.showToast(ToastType.GuestAdded(s.fromUsername, s.track.title))
                 Logger.i(TAG, "Added ${s.track.id} from ${s.fromUsername}")
             }
@@ -761,6 +762,7 @@ class ListenTogetherPlaybackBridge(
             album = album?.name.orEmpty(),
             duration = (durationSeconds?.toLong() ?: 0L) * 1000L,
             thumbnail = thumbnails?.lastOrNull()?.url.orEmpty(),
+            suggestedBy = queuedBy.orEmpty(),
         )
 
     /** The room carries a videoId plus display metadata; the guest resolves its own stream. */
@@ -772,6 +774,7 @@ class ListenTogetherPlaybackBridge(
             album = metadata.albumTitle.orEmpty(),
             duration = handler.player.duration.coerceAtLeast(0L),
             thumbnail = metadata.artworkUri.orEmpty(),
+            suggestedBy = handler.queueData.value?.data?.listTracks?.getOrNull(handler.currentOrderIndex())?.takeIf { it.videoId == mediaId }?.queuedBy.orEmpty(),
         )
 
     private companion object {

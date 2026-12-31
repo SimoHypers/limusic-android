@@ -198,6 +198,15 @@ class ListenTogetherClient(
         }
     }
 
+    /**
+     * Leaves the room and waits for the server's next word, so that the message is out before the
+     * process ends. Callers bound it: a dead socket never answers.
+     */
+    suspend fun leaveForGood() {
+        val asked = TimeSource.Monotonic.markNow()
+        if (send(MessageTypes.LEAVE_ROOM) && send(MessageTypes.PING)) while (lastHeard < asked) delay(20)
+    }
+
     /** Leaves for good: stops retrying, forgets the session token, closes the socket. */
     fun disconnect() {
         Logger.i(TAG, "Disconnecting by request")
