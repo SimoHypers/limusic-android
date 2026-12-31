@@ -43,7 +43,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -407,9 +406,8 @@ internal fun BoxScope.HoverPlayButton(
             .clickable(enabled = visible, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
+        NamedIcon(
             imageVector = LimusicIcons.PlayArrow,
-            contentDescription = null,
             tint = MaterialTheme.colorScheme.onPrimary,
             modifier = Modifier.size(24.dp),
         )

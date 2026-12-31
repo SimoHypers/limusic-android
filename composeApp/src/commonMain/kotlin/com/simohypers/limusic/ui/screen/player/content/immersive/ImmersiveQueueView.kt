@@ -30,7 +30,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -55,6 +54,7 @@ import com.simohypers.limusic.domain.mediaservice.handler.MediaPlayerHandler
 import com.simohypers.limusic.domain.mediaservice.handler.RepeatState
 import com.simohypers.limusic.expect.ui.DeviceVolumeController
 import com.simohypers.limusic.ui.component.DraggableItem
+import com.simohypers.limusic.ui.component.NamedIcon
 import com.simohypers.limusic.ui.component.QueueBackTo
 import com.simohypers.limusic.ui.component.QueueMenu
 import com.simohypers.limusic.ui.component.selection.TrackSelection
@@ -441,9 +441,8 @@ private fun ImmersiveQueuePill(
         if (iconContent != null) {
             iconContent(tint)
         } else {
-            Icon(
+            NamedIcon(
                 imageVector = icon,
-                contentDescription = "",
                 tint = tint,
                 modifier = Modifier.size(20.dp),
             )

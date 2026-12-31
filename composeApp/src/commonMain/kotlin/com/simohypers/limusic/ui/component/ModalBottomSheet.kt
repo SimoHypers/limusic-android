@@ -1741,9 +1741,8 @@ fun AddToPlaylistModalBottomSheet(
                                         Spacer(modifier = Modifier.width(12.dp))
                                     } else {
                                         IconButton(onClick = { query = "" }) {
-                                            Icon(
+                                            NamedIcon(
                                                 imageVector = LimusicIcons.Close,
-                                                contentDescription = null,
                                                 tint = rememberSurfaceDarkColors().subtitle,
                                                 modifier = Modifier.size(20.dp),
                                             )
@@ -1791,7 +1790,7 @@ fun AddToPlaylistModalBottomSheet(
                                         .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Icon(LimusicIcons.Add, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                NamedIcon(LimusicIcons.Add, tint = MaterialTheme.colorScheme.primary)
                             }
                         }
 

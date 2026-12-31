@@ -100,6 +100,7 @@ import com.simohypers.limusic.extension.smoothScrimBrush
 import com.simohypers.limusic.getPlatform
 import com.simohypers.limusic.ui.component.LyricText
 import com.simohypers.limusic.ui.component.ExplicitBadge
+import com.simohypers.limusic.ui.component.NamedIcon
 import com.simohypers.limusic.ui.component.heartBurst
 import com.simohypers.limusic.ui.component.rememberHeartBurstState
 import com.simohypers.limusic.ui.component.rememberHolderPainter
@@ -359,9 +360,8 @@ private fun NowPlayingM3ExpressiveLayout(
                             ),
                         modifier = Modifier.size(44.dp),
                     ) {
-                        Icon(
+                        NamedIcon(
                             imageVector = state.dismissIcon,
-                            contentDescription = "",
                         )
                     }
                     // Song | Video takes the middle on a video, or a song with another version, as on Classic.
@@ -412,9 +412,8 @@ private fun NowPlayingM3ExpressiveLayout(
                             ),
                         modifier = Modifier.size(44.dp),
                     ) {
-                        Icon(
+                        NamedIcon(
                             imageVector = LimusicIcons.MoreVert,
-                            contentDescription = "",
                         )
                     }
                 }
@@ -942,9 +941,8 @@ private fun ExpressiveConnectedGroup(
             shape = startCap,
             onClick = { actions.onShowInfo() },
         ) {
-            Icon(
+            NamedIcon(
                 imageVector = LimusicIcons.Info,
-                contentDescription = "",
                 tint = colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(22.dp),
             )
@@ -969,9 +967,8 @@ private fun ExpressiveConnectedGroup(
             onClick = { actions.onUIEvent(UIEvent.Shuffle) },
         ) {
             Crossfade(targetState = state.controllerState.isShuffle, label = "expressiveShuffle") { isShuffle ->
-                Icon(
+                NamedIcon(
                     imageVector = state.controllerState.shuffleIcon,
-                    contentDescription = "",
                     tint = if (isShuffle) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(22.dp),
                 )
@@ -985,27 +982,24 @@ private fun ExpressiveConnectedGroup(
             Crossfade(targetState = state.controllerState.repeatState, label = "expressiveRepeat") { rs ->
                 when (rs) {
                     is RepeatState.None -> {
-                        Icon(
+                        NamedIcon(
                             imageVector = LimusicIcons.Repeat,
-                            contentDescription = "",
                             tint = colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(22.dp),
                         )
                     }
 
                     RepeatState.All -> {
-                        Icon(
+                        NamedIcon(
                             imageVector = LimusicIcons.Repeat,
-                            contentDescription = "",
                             tint = colorScheme.onPrimaryContainer,
                             modifier = Modifier.size(22.dp),
                         )
                     }
 
                     RepeatState.One -> {
-                        Icon(
+                        NamedIcon(
                             imageVector = LimusicIcons.RepeatOne,
-                            contentDescription = "",
                             tint = colorScheme.onPrimaryContainer,
                             modifier = Modifier.size(22.dp),
                         )
@@ -1028,9 +1022,8 @@ private fun ExpressiveConnectedGroup(
             shape = endCap,
             onClick = { actions.onShowQueue() },
         ) {
-            Icon(
+            NamedIcon(
                 imageVector = LimusicIcons.QueueMusic,
-                contentDescription = "",
                 tint = colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(22.dp),
             )

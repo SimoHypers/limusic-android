@@ -110,6 +110,7 @@ import com.simohypers.limusic.expect.ui.isLyricsBlurSupported
 import com.simohypers.limusic.expect.ui.toImageBitmap
 import com.simohypers.limusic.extension.elapsedLabel
 import com.simohypers.limusic.extension.lengthLabel
+import com.simohypers.limusic.ui.component.NamedIcon
 import com.simohypers.limusic.ui.component.rememberHolderPainter
 import com.simohypers.limusic.ui.icon.Favorite
 import com.simohypers.limusic.ui.icon.FavoriteBorder
@@ -477,7 +478,7 @@ private fun LyricsView(
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onClose) {
-                Icon(state.dismissIcon, contentDescription = null, tint = MaterialTheme.colorScheme.onBackground)
+                NamedIcon(state.dismissIcon, tint = MaterialTheme.colorScheme.onBackground)
             }
             Text(stringResource(Res.string.lyrics), style = typo().titleMedium, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f))
             if (lyricsData != null) {
@@ -646,7 +647,7 @@ private fun TopRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = actions.onDismiss) {
-            Icon(state.dismissIcon, contentDescription = null, tint = MaterialTheme.colorScheme.onBackground)
+            NamedIcon(state.dismissIcon, tint = MaterialTheme.colorScheme.onBackground)
         }
         val remoteDevice = rememberRemoteDevice()
         // Song | Video takes the middle on a video, or a song with another version, as in YouTube Music.
@@ -680,9 +681,8 @@ private fun OutputButton(state: NowPlayingContentState) {
     val away = state.castState.isRemote || rememberRemoteDevice() != null || (active != null && active.kind != AudioOutputKind.DEVICE_SPEAKER)
     var choosing by remember { mutableStateOf(false) }
     IconButton(onClick = { choosing = true }) {
-        Icon(
+        NamedIcon(
             LimusicIcons.Headphones,
-            contentDescription = null,
             tint = if (away) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground,
         )
     }
@@ -759,7 +759,7 @@ private fun CurrentArtwork(
                     translatedTextStyle = typo().bodyMedium,
                 )
                 IconButton(onClick = actions.onEnterFullscreenVideo, modifier = Modifier.align(Alignment.TopEnd)) {
-                    Icon(LimusicIcons.Fullscreen, contentDescription = null, tint = Color.White)
+                    NamedIcon(LimusicIcons.Fullscreen, tint = Color.White)
                 }
             }
         }
@@ -822,9 +822,8 @@ private fun TitleRow(
                         )
                     }
                     IconButton(onClick = { actions.onUIEvent(UIEvent.ToggleLike) }, modifier = Modifier.size(40.dp)) {
-                        Icon(
+                        NamedIcon(
                             if (liked) LimusicIcons.Favorite else LimusicIcons.FavoriteBorder,
-                            contentDescription = null,
                             tint = if (liked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground,
                             modifier = Modifier.size(28.dp),
                         )
@@ -961,7 +960,7 @@ private fun FilledButton(
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(iconSize))
+        NamedIcon(icon, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(iconSize))
     }
 }
 
@@ -981,6 +980,6 @@ private fun OutlinedButton(
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(22.dp))
+        NamedIcon(icon, tint = color, modifier = Modifier.size(22.dp))
     }
 }

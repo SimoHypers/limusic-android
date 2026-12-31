@@ -127,6 +127,7 @@ import com.simohypers.limusic.ui.component.ExplicitBadge
 import com.simohypers.limusic.ui.component.HeartCheckBox
 import com.simohypers.limusic.ui.component.LyricsOffsetBar
 import com.simohypers.limusic.ui.component.LyricsView
+import com.simohypers.limusic.ui.component.NamedIcon
 import com.simohypers.limusic.ui.component.PlayPauseButton
 import com.simohypers.limusic.ui.component.PlayerControlLayout
 import com.simohypers.limusic.ui.component.hasTiming
@@ -661,9 +662,8 @@ fun NowPlayingContentSpotify(
                                                                 },
                                                                 Modifier.align(Alignment.TopEnd),
                                                             ) {
-                                                                Icon(
+                                                                NamedIcon(
                                                                     imageVector = LimusicIcons.Fullscreen,
-                                                                    contentDescription = "",
                                                                     tint = Color.White,
                                                                 )
                                                             }
@@ -687,10 +687,9 @@ fun NowPlayingContentSpotify(
                                                                         actions.onUIEvent(UIEvent.Backward)
                                                                     },
                                                                 ) {
-                                                                    Icon(
+                                                                    NamedIcon(
                                                                         imageVector = LimusicIcons.Replay5,
                                                                         tint = Color.White,
-                                                                        contentDescription = "",
                                                                         modifier =
                                                                             Modifier
                                                                                 .size(36.dp)
@@ -711,10 +710,9 @@ fun NowPlayingContentSpotify(
                                                                         actions.onUIEvent(UIEvent.Forward)
                                                                     },
                                                                 ) {
-                                                                    Icon(
+                                                                    NamedIcon(
                                                                         imageVector = LimusicIcons.Forward5,
                                                                         tint = Color.White,
-                                                                        contentDescription = "",
                                                                         modifier =
                                                                             Modifier
                                                                                 .size(36.dp)
@@ -729,14 +727,13 @@ fun NowPlayingContentSpotify(
                                                                     },
                                                                     Modifier.align(Alignment.BottomEnd),
                                                                 ) {
-                                                                    Icon(
+                                                                    NamedIcon(
                                                                         imageVector =
                                                                             if (internalShowSubtitle) {
                                                                                 LimusicIcons.SubtitlesOff
                                                                             } else {
                                                                                 LimusicIcons.Subtitles
                                                                             },
-                                                                        contentDescription = "",
                                                                         tint = Color.White,
                                                                     )
                                                                 }
@@ -873,9 +870,8 @@ fun NowPlayingContentSpotify(
                         IconButton(onClick = {
                             actions.onDismiss()
                         }) {
-                            Icon(
+                            NamedIcon(
                                 imageVector = state.dismissIcon,
-                                contentDescription = "",
                                 tint = Color.White,
                             )
                         }
@@ -884,9 +880,8 @@ fun NowPlayingContentSpotify(
                         IconButton(onClick = {
                             actions.onShowMoreSheet()
                         }) {
-                            Icon(
+                            NamedIcon(
                                 imageVector = LimusicIcons.MoreVert,
-                                contentDescription = "",
                                 tint = Color.White,
                             )
                         }
@@ -1048,7 +1043,7 @@ fun NowPlayingContentSpotify(
                                                     actions.onShowInfo()
                                                 },
                                             ) {
-                                                Icon(imageVector = LimusicIcons.Info, tint = Color.White, contentDescription = "")
+                                                NamedIcon(imageVector = LimusicIcons.Info, tint = Color.White)
                                             }
                                             // Where the sound goes: the phone's own outputs and the Cast
                                             // receivers in one sheet, the same one the Immersive style opens.
@@ -1117,10 +1112,9 @@ fun NowPlayingContentSpotify(
                                                     actions.onShowQueue()
                                                 },
                                             ) {
-                                                Icon(
+                                                NamedIcon(
                                                     imageVector = LimusicIcons.QueueMusic,
                                                     tint = Color.White,
-                                                    contentDescription = "",
                                                 )
                                             }
                                         }

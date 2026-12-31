@@ -94,6 +94,7 @@ import com.simohypers.limusic.ui.component.DraggableItem
 import com.simohypers.limusic.ui.component.EndOfPage
 import com.simohypers.limusic.ui.component.LoadingDialog
 import com.simohypers.limusic.ui.component.LocalPlaylistMenu
+import com.simohypers.limusic.ui.component.NamedIcon
 import com.simohypers.limusic.ui.component.NowPlayingBottomSheet
 import com.simohypers.limusic.ui.component.PlaylistSortSheet
 import com.simohypers.limusic.ui.component.RippleIconButton
@@ -657,7 +658,7 @@ fun LocalPlaylistScreen(
                             viewModel.setSearchQuery("")
                         },
                     ) {
-                        Icon(LimusicIcons.Close, null, tint = MaterialTheme.colorScheme.onSurface)
+                        NamedIcon(LimusicIcons.Close, tint = MaterialTheme.colorScheme.onSurface)
                     }
                 }
             }

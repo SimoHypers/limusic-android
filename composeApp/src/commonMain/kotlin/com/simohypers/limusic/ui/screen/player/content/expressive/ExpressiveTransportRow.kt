@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -31,6 +30,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.simohypers.limusic.domain.mediaservice.handler.ControlState
 import com.simohypers.limusic.domain.mediaservice.handler.RepeatState
+import com.simohypers.limusic.ui.component.NamedIcon
 import com.simohypers.limusic.ui.icon.Pause
 import com.simohypers.limusic.ui.icon.PlayArrow
 import com.simohypers.limusic.ui.icon.Repeat
@@ -145,9 +145,8 @@ fun ExpressiveTransportRow(
                     .fillMaxHeight(),
         ) {
             Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                Icon(
+                NamedIcon(
                     imageVector = LimusicIcons.SkipPrevious,
-                    contentDescription = "",
                     tint =
                         colorScheme.onSecondaryContainer.copy(
                             alpha = if (controllerState.isPreviousAvailable) 1f else 0.4f,
@@ -193,9 +192,8 @@ fun ExpressiveTransportRow(
                             modifier = Modifier.fillMaxSize(),
                         ) { isPlaying ->
                             Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                                Icon(
+                                NamedIcon(
                                     imageVector = if (isPlaying) LimusicIcons.Pause else LimusicIcons.PlayArrow,
-                                    contentDescription = "",
                                     tint = colorScheme.onPrimary,
                                     modifier = Modifier.size(36.dp),
                                 )
@@ -221,9 +219,8 @@ fun ExpressiveTransportRow(
                     .fillMaxHeight(),
         ) {
             Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                Icon(
+                NamedIcon(
                     imageVector = LimusicIcons.SkipNext,
-                    contentDescription = "",
                     tint =
                         colorScheme.onSecondaryContainer.copy(
                             alpha = if (controllerState.isNextAvailable) 1f else 0.4f,
@@ -265,9 +262,8 @@ private fun RowScope.ExpressiveToggleButton(
                 .fillMaxHeight(),
     ) {
         Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-            Icon(
+            NamedIcon(
                 imageVector = icon,
-                contentDescription = "",
                 tint = if (active) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(22.dp),
             )

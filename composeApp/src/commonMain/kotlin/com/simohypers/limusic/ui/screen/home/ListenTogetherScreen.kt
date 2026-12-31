@@ -124,6 +124,7 @@ import com.simohypers.limusic.domain.data.model.listentogether.RoomMember
 import com.simohypers.limusic.expect.shareUrl
 import com.simohypers.limusic.ui.component.CodeInput
 import com.simohypers.limusic.ui.component.LimusicLoader
+import com.simohypers.limusic.ui.component.NamedIcon
 import com.simohypers.limusic.ui.component.PictureSheet
 import com.simohypers.limusic.ui.component.RoomFaceCircle
 import com.simohypers.limusic.ui.component.SettingSheet
@@ -250,7 +251,7 @@ fun ListenTogetherScreen(
             actions = {
                 if (!waiting && !state.isHost) {
                     IconButton(onClick = { menu = true }) {
-                        Icon(LimusicIcons.MoreVert, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        NamedIcon(LimusicIcons.MoreVert, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             },
@@ -404,7 +405,7 @@ private fun Start(
                             Text(name, style = typo().bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         IconButton(onClick = { editName = true }) {
-                            Icon(LimusicIcons.Edit, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                            NamedIcon(LimusicIcons.Edit, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
                         }
                     }
                 }
@@ -543,7 +544,7 @@ private fun ScanButton(
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(LimusicIcons.QrCodeScanner, contentDescription = null, tint = content, modifier = Modifier.size(22.dp))
+        NamedIcon(LimusicIcons.QrCodeScanner, tint = content, modifier = Modifier.size(22.dp))
     }
 }
 
@@ -951,7 +952,7 @@ private fun Person(
         }
         if (onManage != null) {
             IconButton(onClick = onManage) {
-                Icon(LimusicIcons.MoreVert, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                NamedIcon(LimusicIcons.MoreVert, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -976,7 +977,7 @@ private fun OwnPicture(
             size = 36.dp,
             mark = { side ->
                 Box(Modifier.size(side).background(MaterialTheme.colorScheme.onSurface, CircleShape), contentAlignment = Alignment.Center) {
-                    Icon(LimusicIcons.Edit, contentDescription = null, tint = MaterialTheme.colorScheme.surface, modifier = Modifier.size(side * .6f))
+                    NamedIcon(LimusicIcons.Edit, tint = MaterialTheme.colorScheme.surface, modifier = Modifier.size(side * .6f))
                 }
             },
             bell = false,

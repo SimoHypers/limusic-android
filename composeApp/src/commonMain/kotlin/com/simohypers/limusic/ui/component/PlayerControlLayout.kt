@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -83,17 +82,15 @@ fun PlayerControlLayout(
             ) {
                 Crossfade(targetState = controllerState.isShuffle, label = "Shuffle Button") { isShuffle ->
                     if (!isShuffle) {
-                        Icon(
+                        NamedIcon(
                             imageVector = LimusicIcons.Shuffle,
                             tint = contentColor,
-                            contentDescription = "",
                             modifier = Modifier.size(smallIcon.first),
                         )
                     } else {
-                        Icon(
+                        NamedIcon(
                             imageVector = controllerState.shuffleIcon,
                             tint = activeColor,
-                            contentDescription = "",
                             modifier = Modifier.size(smallIcon.first),
                         )
                     }
@@ -117,10 +114,9 @@ fun PlayerControlLayout(
                         },
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
+                NamedIcon(
                     imageVector = LimusicIcons.SkipPrevious,
                     tint = if (controllerState.isPreviousAvailable) contentColor else contentColor.copy(alpha = 0.4f),
-                    contentDescription = "",
                     modifier = Modifier.size(mediumIcon.first),
                 )
             }
@@ -142,17 +138,15 @@ fun PlayerControlLayout(
             ) {
                 Crossfade(targetState = controllerState.isPlaying) { isPlaying ->
                     if (!isPlaying) {
-                        Icon(
+                        NamedIcon(
                             imageVector = if (plainPlayPause) LimusicIcons.PlayArrow else LimusicIcons.PlayCircle,
                             tint = contentColor,
-                            contentDescription = "",
                             modifier = Modifier.size(bigIcon.first),
                         )
                     } else {
-                        Icon(
+                        NamedIcon(
                             imageVector = if (plainPlayPause) LimusicIcons.Pause else LimusicIcons.PauseCircle,
                             tint = contentColor,
-                            contentDescription = "",
                             modifier = Modifier.size(bigIcon.first),
                         )
                     }
@@ -176,10 +170,9 @@ fun PlayerControlLayout(
                         },
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
+                NamedIcon(
                     imageVector = LimusicIcons.SkipNext,
                     tint = if (controllerState.isNextAvailable) contentColor else contentColor.copy(alpha = 0.4f),
-                    contentDescription = "",
                     modifier = Modifier.size(mediumIcon.first),
                 )
             }
@@ -201,28 +194,25 @@ fun PlayerControlLayout(
                 Crossfade(targetState = controllerState.repeatState) { rs ->
                     when (rs) {
                         is RepeatState.None -> {
-                            Icon(
+                            NamedIcon(
                                 imageVector = LimusicIcons.Repeat,
                                 tint = contentColor,
-                                contentDescription = "",
                                 modifier = Modifier.size(smallIcon.first),
                             )
                         }
 
                         RepeatState.All -> {
-                            Icon(
+                            NamedIcon(
                                 imageVector = LimusicIcons.Repeat,
                                 tint = activeColor,
-                                contentDescription = "",
                                 modifier = Modifier.size(smallIcon.first),
                             )
                         }
 
                         RepeatState.One -> {
-                            Icon(
+                            NamedIcon(
                                 imageVector = LimusicIcons.RepeatOne,
                                 tint = activeColor,
-                                contentDescription = "",
                                 modifier = Modifier.size(smallIcon.first),
                             )
                         }

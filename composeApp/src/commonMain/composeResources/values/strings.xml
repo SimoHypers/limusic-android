@@ -1571,4 +1571,15 @@
     <string name="translate_failed_key">The translation service refused your key.</string>
     <string name="translate_failed_setup">The AI service needs a working address and model name.</string>
     <string name="translate_failed_refused">The translation service sent nothing usable.</string>
+    <string name="previous_song">Previous song</string>
+    <string name="next_song">Next song</string>
+    <string name="seek">Position in the song</string>
+    <string name="seek_back_5">Back 5 seconds</string>
+    <string name="seek_forward_5">Forward 5 seconds</string>
+    <string name="repeat">Repeat</string>
+    <string name="repeat_one_song">Repeat this song</string>
+    <string name="full_screen">Full screen</string>
+    <string name="full_screen_exit">Leave full screen</string>
+    <string name="subtitles">Subtitles</string>
+    <string name="go_back">Back</string>
 </resources>

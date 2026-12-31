@@ -24,7 +24,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -55,6 +54,7 @@ import com.simohypers.limusic.ui.component.CollectionTitle
 import com.simohypers.limusic.ui.component.DescriptionView
 import com.simohypers.limusic.ui.component.EndOfPage
 import com.simohypers.limusic.ui.component.HeartCheckBox
+import com.simohypers.limusic.ui.component.NamedIcon
 import com.simohypers.limusic.ui.component.NowPlayingBottomSheet
 import com.simohypers.limusic.ui.component.PodcastEpisodeFullWidthItem
 import com.simohypers.limusic.ui.component.RippleIconButton
@@ -142,7 +142,7 @@ fun PodcastScreen(
                                             ) { viewModel.onUIEvent(PodcastUIEvent.ToggleFavorite(id, !isFavorite)) }
                                         }
                                         IconButton(onClick = { viewModel.onUIEvent(PodcastUIEvent.Share(id)) }, modifier = Modifier.size(40.dp)) {
-                                            Icon(LimusicIcons.Share, null, tint = MaterialTheme.colorScheme.onSurface)
+                                            NamedIcon(LimusicIcons.Share, tint = MaterialTheme.colorScheme.onSurface)
                                         }
                                     }
                                 },
