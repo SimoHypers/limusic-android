@@ -105,8 +105,10 @@ fun restoredAccount(
     val theirs = read<Account>(backup)
     return when {
         here.isNotBlank() && (backup.isBlank() || theirs != null && theirs.key == null) -> here
-        // Without the code there is no other key to be had, and our own needs none.
-        theirs?.key == null || theirs.recovery == null || theirs.key == read<Account>(here)?.key -> backup
+        // Ours as it was then: its recovery code may have been replaced since.
+        theirs?.key != null && theirs.key == read<Account>(here)?.key -> here
+        // Without the code there is no other key to be had.
+        theirs?.key == null || theirs.recovery == null -> backup
         else -> wire.encodeToString(Account(theirs.key, theirs.recovery, copied = true, unread = theirs.unread))
     }
 }
