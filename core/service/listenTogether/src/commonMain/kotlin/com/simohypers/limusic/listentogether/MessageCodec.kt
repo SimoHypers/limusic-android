@@ -166,7 +166,7 @@ internal class MessageCodec {
             "kicked" -> MessageTypes.KICKED to KickedPayload(reason = o.str("reason"))
             "guest_control" -> MessageTypes.GUEST_CONTROL to GuestControlPayload(on = o.bool("on"))
             "error" -> MessageTypes.ERROR to ErrorPayload(code = o.str("code"), message = o.str("message"))
-            "pong" -> MessageTypes.PONG to null
+            "pong" -> MessageTypes.PONG to PongPayload(serverTime = o.long("server_time_ms"))
             "link_joined" ->
                 MessageTypes.LINK_JOINED to
                     LinkJoinedPayload(state = o.obj("state")?.toRoomState() ?: RoomState(), status = o.obj("status")?.toLinkStatus())
@@ -196,7 +196,7 @@ internal class MessageCodec {
         return msg("playback") {
             put("kind", kind)
             put("position_ms", p.position)
-            put("server_time_ms", 0)
+            put("server_time_ms", p.capturedAtServerTime)
             p.trackInfo?.let { put("track", it.toJson()) }
             if (kind == PlaybackActions.CHANGE_TRACK || kind == PlaybackActions.SYNC_QUEUE) {
                 put("queue", buildJsonArray { p.queue.forEach { add(it.toJson()) } })

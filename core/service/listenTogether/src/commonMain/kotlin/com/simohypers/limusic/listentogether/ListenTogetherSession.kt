@@ -2,6 +2,7 @@ package com.simohypers.limusic.listentogether
 
 import com.simohypers.limusic.logger.Logger
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -292,6 +293,8 @@ class ListenTogetherSession(
     fun guestControl(action: RemoteAction): Boolean {
         val s = _state.value
         if (!s.inRoom || s.isHost || !s.guestControl || !s.isConnected) return false
+        // The room is about to be there; until the host says so, this phone goes by its own word.
+        if (action is RemoteAction.Seek) client.said(action.positionMs, client.place()?.playing == true)
         launch { client.send(MessageTypes.REMOTE, RemotePayload(action)) }
         return true
     }
@@ -330,10 +333,8 @@ class ListenTogetherSession(
     /**
      * Publishes one transport command to the room. Host only — the server ignores it from a guest.
      *
-     * `capturedAtServerTime` is what lets a late-arriving PLAY still land on the right position:
-     * the receiver advances [position] by however long the frame spent in flight, measured on the
-     * SERVER's clock rather than its own. Sending 0 (an uncalibrated clock) is safe — the receiver
-     * treats it as "unknown" and uses the raw position.
+     * [position] is where this player is now. It goes out as where it will be when the server gets
+     * it, with the server's time for that, so nobody has to guess how long the frame took.
      */
     fun sendPlaybackAction(
         action: String,
@@ -347,14 +348,25 @@ class ListenTogetherSession(
         /** change_track: the host's shuffle and repeat, for the guests' buttons. */
         shuffle: Boolean? = null,
         repeat: String? = null,
-    ) = launch {
+        // Undispatched: two of these in a row leave in that order, and at the time they say.
+    ) = launch(start = CoroutineStart.UNDISPATCHED) {
+        val runs =
+            when (action) {
+                PlaybackActions.PLAY -> true
+                PlaybackActions.PAUSE -> false
+                // A file only this phone has: the room waits for the next song.
+                PlaybackActions.CHANGE_TRACK -> playing == true && trackInfo != null
+                else -> client.place()?.playing == true
+            }
+        client.said(position, runs)
+        val (arrival, oneWay) = client.arrival()
         client.send(
             MessageTypes.PLAYBACK_ACTION,
             PlaybackActionPayload(
                 playing = playing,
                 action = action,
                 trackId = trackId,
-                position = position,
+                position = position + if (runs) oneWay else 0L,
                 trackInfo = trackInfo,
                 // Carried on the SAME message as the track deliberately. Sent separately they are
                 // two independent sends with no ordering guarantee, and a queue arriving after the
@@ -362,7 +374,7 @@ class ListenTogetherSession(
                 // its own next song and the room splits one track later.
                 queue = queue,
                 queueTitle = queueTitle,
-                capturedAtServerTime = client.serverNow() ?: 0L,
+                capturedAtServerTime = arrival,
                 shuffle = shuffle,
                 repeat = repeat,
             ),
@@ -382,18 +394,14 @@ class ListenTogetherSession(
                 action = PlaybackActions.SYNC_QUEUE,
                 queue = tracks,
                 queueTitle = queueTitle,
-                capturedAtServerTime = client.serverNow() ?: 0L,
                 shuffle = shuffle,
                 repeat = repeat,
             ),
         )
     }
 
-    /** See `ServerClock.positionAt` — corrects a room position for time spent in flight. */
-    fun positionAt(
-        position: Long,
-        isPlaying: Boolean,
-    ): Long = client.positionAt(position, _state.value.lastActionServerTime, isPlaying)
+    /** Where the room is right now, null before it said anything. For a host, by what it said last. */
+    fun place(): RoomPlace? = client.place()
 
     /**
      * Asks the server for the room's current state.
@@ -445,6 +453,7 @@ class ListenTogetherSession(
         when (type) {
             MessageTypes.ROOM_CREATED -> {
                 val p = payload as? RoomCreatedPayload ?: return
+                client.newRoom()
                 _state.update {
                     it.copy(
                         roomCode = p.roomCode,
@@ -464,6 +473,8 @@ class ListenTogetherSession(
                 // Ask for the current state explicitly: JoinApproved carries whatever the server
                 // last heard, which is nothing at all if the host has not issued a command yet.
                 launch { client.send(MessageTypes.REQUEST_SYNC, null) }
+                client.newRoom()
+                p.state?.let { client.heard(it.position, it.lastUpdate, it.isPlaying) }
                 _state.update {
                     it.copy(
                         roomCode = p.roomCode,
@@ -475,6 +486,7 @@ class ListenTogetherSession(
                         currentTrack = p.state?.currentTrack,
                         isPlaying = p.state?.isPlaying ?: false,
                         position = p.state?.position ?: 0L,
+                        lastActionServerTime = p.state?.lastUpdate ?: 0L,
                         guestControl = p.state?.guestControl ?: false,
                         shuffle = p.state?.shuffle ?: false,
                         repeat = p.state?.repeat.orEmpty(),
@@ -606,6 +618,7 @@ class ListenTogetherSession(
 
             MessageTypes.SYNC_STATE -> {
                 val p = payload as? SyncStatePayload ?: return
+                client.heard(p.position, p.lastUpdate, p.isPlaying)
                 _state.update {
                     it.copy(
                         currentTrack = p.currentTrack,
@@ -614,9 +627,7 @@ class ListenTogetherSession(
                         // Only replace the queue when the server actually sent one — sync_state
                         // with an empty queue means "nothing to say", not "the queue is empty".
                         queue = p.queue.ifEmpty { it.queue },
-                        // The server worked the position out at lastUpdate. Left at the last
-                        // command's time, positionAt added the time since then a second time and a
-                        // guest resuming from a pause landed that far ahead of the room.
+                        // The server worked the position out at lastUpdate, not at the last command.
                         lastActionServerTime = p.lastUpdate,
                         guestControl = p.guestControl,
                         shuffle = p.shuffle,
@@ -627,22 +638,28 @@ class ListenTogetherSession(
 
             MessageTypes.SYNC_PLAYBACK, MessageTypes.PLAYBACK_ACTION -> {
                 val p = payload as? PlaybackActionPayload ?: return
+                val playing =
+                    when (p.action) {
+                        // A Limusic host's track change says itself whether to play.
+                        PlaybackActions.CHANGE_TRACK -> p.playing ?: _state.value.isPlaying
+                        PlaybackActions.PAUSE -> false
+                        PlaybackActions.PLAY -> true
+                        else -> _state.value.isPlaying
+                    }
+                // The other two say nothing about where the song is.
+                val placed = p.action != PlaybackActions.SYNC_QUEUE && p.action != PlaybackActions.SET_VOLUME
+                if (placed) {
+                    client.heard(p.position, p.serverTime, playing)
+                    // Nothing says how long this one took to get here. The answer to this does.
+                    if (playing && p.serverTime == 0L) requestSync()
+                }
                 _state.update {
                     it.copy(
                         currentTrack = p.trackInfo ?: it.currentTrack,
-                        isPlaying =
-                            when (p.action) {
-                                // A Limusic host's track change says itself whether to play.
-                                PlaybackActions.CHANGE_TRACK -> p.playing ?: it.isPlaying
-                                PlaybackActions.PAUSE -> false
-                                PlaybackActions.PLAY -> true
-                                else -> it.isPlaying
-                            },
-                        position = if (p.action == PlaybackActions.SYNC_QUEUE) it.position else p.position,
+                        isPlaying = playing,
+                        position = if (placed) p.position else it.position,
                         queue = p.queue.ifEmpty { it.queue },
-                        // sync_queue carries no time either, so the position above keeps its own.
-                        lastActionServerTime =
-                            if (p.action == PlaybackActions.SYNC_QUEUE) it.lastActionServerTime else p.capturedAtServerTime,
+                        lastActionServerTime = if (placed) p.capturedAtServerTime else it.lastActionServerTime,
                         shuffle = p.shuffle ?: it.shuffle,
                         repeat = p.repeat ?: it.repeat,
                     )

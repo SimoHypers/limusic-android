@@ -192,12 +192,18 @@ data class RejectJoinPayload(
     val reason: String = "",
 )
 
+@Serializable
+data class PongPayload(
+    /** When the server answered; 0 from one that doesn't say. */
+    val serverTime: Long = 0L,
+)
+
 /**
  * Every transport command, and the only message whose timing fields matter.
  *
  * [serverTime] and [capturedAtServerTime] are what let a late-arriving PLAY still land on the right
  * position: the receiver advances [position] by however long the frame spent in flight, measured on
- * the SERVER's clock rather than its own. See [ServerClock.positionAt].
+ * the SERVER's clock rather than its own. See [ServerClock.heard].
  */
 @Serializable
 data class PlaybackActionPayload(

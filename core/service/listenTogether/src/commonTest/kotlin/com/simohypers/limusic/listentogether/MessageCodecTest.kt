@@ -15,6 +15,12 @@ class MessageCodecTest {
     private val codec = MessageCodec()
 
     @Test
+    fun aPongSaysTheServersTimeOrNot() {
+        assertEquals(PongPayload(1_234), codec.decode("""{"type":"pong","server_time_ms":1234}""")!!.second)
+        assertEquals(PongPayload(0), codec.decode("""{"type":"pong"}""")!!.second)
+    }
+
+    @Test
     fun changeTrackCarriesTrackQueueAndPlaying() {
         val json =
             codec.encode(
