@@ -754,7 +754,6 @@
     <string name="ltd_leave_hint_host">房間中的其他人將接手成為主持人</string>
     <string name="ltd_leave_room">離開房間</string>
     <string name="ltd_make_host_hint">從現在起由 %1$s 控制音樂</string>
-    <string name="ltd_offline">離線</string>
     <string name="ltd_people">成員 · %1$d</string>
     <string name="ltd_remove_from_room">從房間中移除</string>
     <string name="ltd_remove_hint">%1$s 將離開房間</string>

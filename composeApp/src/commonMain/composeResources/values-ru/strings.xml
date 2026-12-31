@@ -92,4 +92,16 @@
     <string name="create">Создать</string>
     <string name="delete_playlist">Удалить плейлист</string>
     <string name="edit_playlist">Изменить плейлист</string>
+    <plurals name="library_followed_count">
+        <item quantity="one">подписчик</item>
+        <item quantity="few">подписчика</item>
+        <item quantity="many">подписчиков</item>
+        <item quantity="other">%1$d followed</item>
+    </plurals>
+    <string name="na_na">НД:НД</string>
+    <string name="download_progress_text">%1$d из %2$d песен хранится на устройстве</string>
+    <string name="downloading_progress">Загружено %1$d из %2$d</string>
+    <string name="download_progress_short">%1$d из %2$d</string>
+    <string name="downloads_paused_at">Загрузка приостановлена на %1$d из %2$d</string>
+    <string name="downloads_blocked_at">Приостановлено со стороны YouTube на %1$d из %2$d</string>
 </resources>
