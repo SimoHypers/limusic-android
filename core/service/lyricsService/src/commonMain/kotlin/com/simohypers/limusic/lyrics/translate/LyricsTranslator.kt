@@ -156,12 +156,14 @@ object LyricsTranslator {
     internal suspend fun <T> eachGoogle(ask: suspend (Pair<String, String>) -> T): T {
         val from = first
         var why = TranslationError.REFUSED
+        val unreachable = mutableSetOf<String>()
         for (i in GOOGLE.indices.map { (from + it) % GOOGLE.size }) {
+            if (GOOGLE[i].first in unreachable) continue
             try {
                 return ask(GOOGLE[i]).also { first = i }
             } catch (e: TranslationException) {
-                // No network: no other client gets through either.
-                if (e.error == TranslationError.OFFLINE) throw e
+                // Some networks block one address and not the other.
+                if (e.error == TranslationError.OFFLINE) unreachable += GOOGLE[i].first
                 Logger.i("LyricsTranslator", "Google client ${GOOGLE[i].second} failed: ${e.error}")
                 // "Too many" from any of them is what the listener hears. No key to refuse here: a 403
                 // is Google turning this address away.

@@ -41,10 +41,12 @@ class ServerClockTest {
         elapsedRealtime += 2_000L
         assertEquals(2_500L, clock.positionAt(500L, 100_000L, isPlaying = true), "and it runs on from there")
 
-        // One that came five seconds late sets the clock back until the next one.
+        // A first one five seconds late sets the clock back until the next one; a later one doesn't.
         clock.assumeServerTime(100_000L)
         clock.heard(95_000L)
         clock.heard(100_000L)
         assertEquals(100_000L, clock.now())
+        clock.heard(97_000L)
+        assertEquals(100_000L, clock.now(), "slow messages leave it alone")
     }
 }

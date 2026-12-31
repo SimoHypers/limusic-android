@@ -207,8 +207,13 @@ class ListenTogetherSession(
             disconnect()
         }
 
-    /** Leaves with the process about to end: returns once the server has heard it. */
-    suspend fun leaveForGood() = client.leaveForGood()
+    /** Leaves with the process about to end: returns once the server has heard it. One Android keeps after all is out of the room. */
+    suspend fun leaveForGood() =
+        try {
+            client.leaveForGood()
+        } finally {
+            disconnect()
+        }
 
     /** What stands for this user in this and every later room. The one they are in sees it at once. */
     fun setFace(face: RoomFace) {

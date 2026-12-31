@@ -119,7 +119,9 @@ class LyricsTranslatorTest {
             val all = ask("gtx" to TranslationError.REFUSED, "at" to TranslationError.KEY, "dict-chrome-ex" to TranslationError.REFUSED)
             assertEquals(TranslationError.LIMITED, (all.exceptionOrNull() as TranslationException).error)
             assertEquals(3, asked.size)
-            ask("dict-chrome-ex" to TranslationError.OFFLINE)
-            assertEquals(1, asked.size, "no network: the others would not get through either")
+            assertEquals("gtx", ask("dict-chrome-ex" to TranslationError.OFFLINE, "at" to TranslationError.LIMITED).getOrThrow())
+            val offline = ask("gtx" to TranslationError.OFFLINE, "at" to TranslationError.OFFLINE, "dict-chrome-ex" to TranslationError.OFFLINE)
+            assertEquals(TranslationError.OFFLINE, (offline.exceptionOrNull() as TranslationException).error)
+            assertEquals(listOf("gtx", "dict-chrome-ex"), asked, "one try an address")
         }
 }

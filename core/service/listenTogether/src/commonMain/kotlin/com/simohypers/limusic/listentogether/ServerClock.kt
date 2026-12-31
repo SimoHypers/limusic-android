@@ -21,17 +21,27 @@ internal class ServerClock(
     private val lock = SynchronizedObject()
     private var serverOffsetMs: Long? = null
 
+    /** The server's own time has been read, so the offset is no longer this device's guess. */
+    private var stamped = false
+
     /** Sets the offset from a server time read just now. */
-    fun assumeServerTime(serverNowMs: Long) = synchronized(lock) { serverOffsetMs = serverNowMs - elapsedRealtime() }
+    fun assumeServerTime(serverNowMs: Long) =
+        synchronized(lock) {
+            serverOffsetMs = serverNowMs - elapsedRealtime()
+            stamped = false
+        }
 
     /**
-     * The server stamped a message [stampMs] as it sent it. The clock stands while that reads as a
-     * message a moment old; one further ahead, or behind, was set wrong and the stamp takes its place.
+     * The server stamped a message [stampMs] as it sent it, and it is that much later by now. So a
+     * clock behind the stamp is always wrong. One far ahead of it is this device's own, set wrong, on
+     * the first stamp; after that the message was slow, and the clock stands.
      */
     fun heard(stampMs: Long) =
         synchronized(lock) {
             val heard = stampMs - elapsedRealtime()
-            if (serverOffsetMs?.let { it - heard in 0..MAX_TRANSIT_MS } != true) serverOffsetMs = heard
+            val ahead = serverOffsetMs?.let { it - heard }
+            if (ahead == null || ahead < 0 || !stamped && ahead > MAX_TRANSIT_MS) serverOffsetMs = heard
+            stamped = true
         }
 
     /** Server wall time now, or null until the clock has been set. */
