@@ -752,7 +752,6 @@
     <string name="ltd_leave_hint_host">Người khác trong phòng sẽ tiếp quản làm chủ phòng</string>
     <string name="ltd_leave_room">Rời phòng</string>
     <string name="ltd_make_host_hint">%1$s sẽ điều khiển nhạc từ bây giờ</string>
-    <string name="ltd_offline">Ngoại tuyến</string>
     <string name="ltd_people">Thành viên · %1$d</string>
     <string name="ltd_remove_from_room">Mời ra khỏi phòng</string>
     <string name="ltd_remove_hint">%1$s sẽ rời khỏi phòng</string>

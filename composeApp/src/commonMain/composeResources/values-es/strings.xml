@@ -755,7 +755,6 @@
     <string name="ltd_leave_hint_host">Alguien más en la sala pasa a ser el anfitrión</string>
     <string name="ltd_leave_room">Salir de la sala</string>
     <string name="ltd_make_host_hint">%1$s controla la música a partir de ahora</string>
-    <string name="ltd_offline">Sin conexión</string>
     <string name="ltd_people">Gente · %1$d</string>
     <string name="ltd_remove_from_room">Eliminar de la sala</string>
     <string name="ltd_remove_hint">%1$s salió de la sala</string>

@@ -779,7 +779,6 @@
     <string name="ltd_leave_hint_host">방에 있는 다른 사람이 호스트 역할을 이어받습니다</string>
     <string name="ltd_leave_room">방 나가기</string>
     <string name="ltd_make_host_hint">이제부터 %1$s님이 음악을 제어합니다</string>
-    <string name="ltd_offline">오프라인</string>
     <string name="ltd_people">참여자 · %1$d명</string>
     <string name="ltd_remove_from_room">방에서 내보내기</string>
     <string name="ltd_remove_hint">%1$s님이 방을 나갑니다</string>
