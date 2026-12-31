@@ -18,7 +18,10 @@ interface ListenTogetherRepository {
 
     fun disconnect()
 
-    fun createRoom(username: String)
+    fun createRoom(
+        username: String,
+        forFriends: Boolean = false,
+    )
 
     fun joinRoom(
         roomCode: String,

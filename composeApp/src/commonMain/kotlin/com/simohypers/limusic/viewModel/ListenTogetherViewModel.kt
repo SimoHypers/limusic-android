@@ -19,6 +19,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -86,16 +88,22 @@ class ListenTogetherViewModel(
             dataStore.putString(ListenTogetherPrefs.AUTO_ADMIT, if (on) DataStoreManager.TRUE else DataStoreManager.FALSE)
         }
 
-    /** Hosting: guests may play, pause, skip, seek and edit the queue. Saved, so it holds for every room. */
+    /**
+     * Hosting: guests may play, pause, skip, seek and edit the queue. Saved, so it holds for every room;
+     * the ones opened for a friend have their own, on until the user says no.
+     */
     val allowGuests: StateFlow<Boolean> =
-        dataStore
-            .getString(ListenTogetherPrefs.GUEST_CONTROL)
-            .map { it == DataStoreManager.TRUE }
+        combine(
+            repository.room.map { it.forFriends }.distinctUntilChanged(),
+            dataStore.getString(ListenTogetherPrefs.FRIENDS_CONTROL),
+            dataStore.getString(ListenTogetherPrefs.GUEST_CONTROL),
+        ) { forFriends, friends, guests -> if (forFriends) friends != DataStoreManager.FALSE else guests == DataStoreManager.TRUE }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     fun setAllowGuests(on: Boolean) =
         viewModelScope.launch {
-            dataStore.putString(ListenTogetherPrefs.GUEST_CONTROL, if (on) DataStoreManager.TRUE else DataStoreManager.FALSE)
+            val key = if (repository.room.value.forFriends) ListenTogetherPrefs.FRIENDS_CONTROL else ListenTogetherPrefs.GUEST_CONTROL
+            dataStore.putString(key, if (on) DataStoreManager.TRUE else DataStoreManager.FALSE)
         }
 
     /** On the server picked in the ⋮ sheet. */

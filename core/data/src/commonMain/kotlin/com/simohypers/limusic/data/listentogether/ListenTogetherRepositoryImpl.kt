@@ -56,6 +56,13 @@ class ListenTogetherRepositoryImpl(
                 .distinctUntilChanged()
                 .collect { session.setAllowGuests(it) }
         }
+        scope.launch {
+            dataStore
+                .getString(ListenTogetherPrefs.FRIENDS_CONTROL)
+                .map { it != DataStoreManager.FALSE }
+                .distinctUntilChanged()
+                .collect { session.setAllowGuests(it, forFriends = true) }
+        }
     }
 
     // Both show at once: whoever asks next must not read the connection as it was before.
@@ -69,8 +76,11 @@ class ListenTogetherRepositoryImpl(
         _room.value = session.state.value.toDomain()
     }
 
-    override fun createRoom(username: String) {
-        session.createRoom(username)
+    override fun createRoom(
+        username: String,
+        forFriends: Boolean,
+    ) {
+        session.createRoom(username, forFriends)
     }
 
     override fun joinRoom(
@@ -140,6 +150,7 @@ private fun ListenTogetherState.toDomain() =
         pendingJoinCode = pendingJoinCode,
         error = error,
         guestControl = guestControl,
+        forFriends = forFriends,
         shuffle = shuffle,
         repeat = repeat,
     )
