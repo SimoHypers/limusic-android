@@ -1,6 +1,7 @@
 package com.simohypers.limusic.listentogether
 
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
@@ -22,17 +23,25 @@ class InvitedByNameTest {
                     it.until { s -> s.connection is ConnectionState.Connected }
                 }
             val leo = phone()
-            leo.createRoom("Leo")
+            leo.createRoom("Leo", forFriends = true)
             val room = leo.until { it.roomCode != null }.roomCode!!
             leo.expect(listOf("Maya"))
 
             val maya = phone()
             maya.joinRoom(room, "Maya")
             assertEquals(room, maya.until { it.roomCode != null || it.error != null }.roomCode)
+            // Opened for her, so she may control it until he says no. His rooms for anybody are not asked.
+            maya.until { it.guestControl }
+            leo.setAllowGuests(false)
+            delay(200)
+            assertEquals(true, maya.state.value.guestControl)
+            leo.setAllowGuests(false, forFriends = true)
+            maya.until { !it.guestControl }
 
             val other = phone()
             other.joinRoom(room, "Maya")
-            assertEquals(listOf("Maya"), leo.until { it.joinRequests.isNotEmpty() }.joinRequests.map { it.username })
+            // The server tells two of one name apart, and the second one asks like anybody.
+            assertEquals(listOf("Maya 2"), leo.until { it.joinRequests.isNotEmpty() }.joinRequests.map { it.username })
             assertEquals(null, other.state.value.roomCode)
             listOf(maya, other, leo).forEach { it.disconnect() }
         }

@@ -17,5 +17,9 @@ object ListenTogetherPrefs {
 
     /** Hosting: guests may play, pause, skip, seek and edit the queue. TRUE or FALSE, off when unset. */
     const val GUEST_CONTROL = "lt_guest_control"
+
+    /** The same for a room opened for a friend, on when unset: the host picked who comes in. */
+    const val FRIENDS_CONTROL = "lt_friends_control"
+
     const val DEFAULT_SERVER_URL = ListenTogetherClient.DEFAULT_SERVER_URL
 }

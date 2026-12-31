@@ -86,6 +86,8 @@ data class ListenTogetherState(
     val error: String? = null,
     /** The host lets guests control playback: a guest's controls and queue edits go to the host. */
     val guestControl: Boolean = false,
+    /** Hosting a room opened for a friend: whether guests may control it is a choice of its own there. */
+    val forFriends: Boolean = false,
     /** The host's shuffle and repeat ("off" | "all" | "one"; empty until the host says), for a guest's buttons. */
     val shuffle: Boolean = false,
     val repeat: String = "",
@@ -136,6 +138,12 @@ class ListenTogetherSession(
     @Volatile
     private var allowGuests = false
 
+    /** The same in a room opened for a friend: the host picked who comes in. */
+    @Volatile
+    private var allowFriends = true
+
+    private val letsGuests get() = if (_state.value.forFriends) allowFriends else allowGuests
+
     private val guestGate = GuestControlGate()
     private val clock = TimeSource.Monotonic.markNow()
 
@@ -160,11 +168,16 @@ class ListenTogetherSession(
         _state.value = ListenTogetherState()
     }
 
-    fun createRoom(username: String) =
-        launch {
+    fun createRoom(
+        username: String,
+        forFriends: Boolean = false,
+    ): Job {
+        _state.update { it.copy(forFriends = forFriends) }
+        return launch {
             pendingUsername = username.trim()
             client.send(MessageTypes.CREATE_ROOM, CreateRoomPayload(username = pendingUsername))
         }
+    }
 
     fun joinRoom(
         roomCode: String,
@@ -172,7 +185,7 @@ class ListenTogetherSession(
     ) = launch {
         pendingUsername = username.trim()
         val code = roomCode.trim().uppercase()
-        _state.update { it.copy(pendingJoinCode = code, error = null) }
+        _state.update { it.copy(pendingJoinCode = code, error = null, forFriends = false) }
         val sent = client.send(MessageTypes.JOIN_ROOM, JoinRoomPayload(roomCode = code, username = pendingUsername))
         if (!sent) {
             _state.update { it.copy(pendingJoinCode = null, error = "Not connected") }
@@ -216,8 +229,11 @@ class ListenTogetherSession(
     }
 
     /** Host: let guests control playback, or stop. Sent at once when hosting, on taking the role otherwise. */
-    fun setAllowGuests(on: Boolean) {
-        allowGuests = on
+    fun setAllowGuests(
+        on: Boolean,
+        forFriends: Boolean = false,
+    ) {
+        if (forFriends) allowFriends = on else allowGuests = on
         announceGuestControl()
     }
 
@@ -228,8 +244,8 @@ class ListenTogetherSession(
      */
     private fun announceGuestControl() {
         val s = _state.value
-        if (!s.inRoom || !s.isHost || s.guestControl == allowGuests) return
-        val on = allowGuests
+        val on = letsGuests
+        if (!s.inRoom || !s.isHost || s.guestControl == on) return
         _state.update { it.copy(guestControl = on) }
         launch { client.send(MessageTypes.SET_GUEST_CONTROL, GuestControlPayload(on)) }
     }
@@ -446,7 +462,7 @@ class ListenTogetherSession(
             MessageTypes.REMOTE -> {
                 val action = (payload as? RemotePayload)?.action ?: return
                 val now = clock.elapsedNow().inWholeMilliseconds
-                if (guestGate.admit(_state.value.isHost, allowGuests, action, now)) _guestControls.tryEmit(action)
+                if (guestGate.admit(_state.value.isHost, letsGuests, action, now)) _guestControls.tryEmit(action)
             }
 
             MessageTypes.JOIN_REJECTED ->

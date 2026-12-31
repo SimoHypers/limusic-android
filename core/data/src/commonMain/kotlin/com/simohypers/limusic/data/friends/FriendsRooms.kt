@@ -40,7 +40,7 @@ internal class FriendsRooms(
                 if (!inRoom) {
                     bridge().start()
                     if (!repository.reach(server = null, dataStore)) throw FriendsError("no_room")
-                    repository.createRoom(name)
+                    repository.createRoom(name, forFriends = true)
                 }
                 val code = withTimeoutOrNull(ANSWER) { repository.room.mapNotNull { it.roomCode }.first() } ?: throw FriendsError("no_room")
                 makeInvite(dataStore.roomServer(), code)

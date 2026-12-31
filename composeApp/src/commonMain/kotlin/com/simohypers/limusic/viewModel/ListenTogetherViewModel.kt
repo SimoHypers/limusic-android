@@ -19,6 +19,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -65,9 +67,7 @@ class ListenTogetherViewModel(
 
     /** The name used last time, or the one friends know; null until read, so the page doesn't flash the first-time field. */
     val savedName: StateFlow<String?> =
-        dataStore
-            .getString(KEY_NAME)
-            .map { name -> name.orEmpty().ifEmpty { friends.view.value.me.name } }
+        combine(dataStore.getString(KEY_NAME), friends.view) { name, known -> name.orEmpty().ifEmpty { known.me.name } }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** Between pressing Start or Join and being in the room. */
@@ -86,16 +86,22 @@ class ListenTogetherViewModel(
             dataStore.putString(ListenTogetherPrefs.AUTO_ADMIT, if (on) DataStoreManager.TRUE else DataStoreManager.FALSE)
         }
 
-    /** Hosting: guests may play, pause, skip, seek and edit the queue. Saved, so it holds for every room. */
+    /**
+     * Hosting: guests may play, pause, skip, seek and edit the queue. Saved, so it holds for every room;
+     * the ones opened for a friend have their own, on until the user says no.
+     */
     val allowGuests: StateFlow<Boolean> =
-        dataStore
-            .getString(ListenTogetherPrefs.GUEST_CONTROL)
-            .map { it == DataStoreManager.TRUE }
+        combine(
+            repository.room.map { it.forFriends }.distinctUntilChanged(),
+            dataStore.getString(ListenTogetherPrefs.FRIENDS_CONTROL),
+            dataStore.getString(ListenTogetherPrefs.GUEST_CONTROL),
+        ) { forFriends, friends, guests -> if (forFriends) friends != DataStoreManager.FALSE else guests == DataStoreManager.TRUE }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     fun setAllowGuests(on: Boolean) =
         viewModelScope.launch {
-            dataStore.putString(ListenTogetherPrefs.GUEST_CONTROL, if (on) DataStoreManager.TRUE else DataStoreManager.FALSE)
+            val key = if (repository.room.value.forFriends) ListenTogetherPrefs.FRIENDS_CONTROL else ListenTogetherPrefs.GUEST_CONTROL
+            dataStore.putString(key, if (on) DataStoreManager.TRUE else DataStoreManager.FALSE)
         }
 
     /** On the server picked in the ⋮ sheet. */

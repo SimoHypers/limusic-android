@@ -67,6 +67,8 @@ data class ListenTogetherRoom(
     val error: String? = null,
     /** The host lets guests control playback: a guest's controls and queue edits go to the host. */
     val guestControl: Boolean = false,
+    /** Hosting a room opened for a friend: whether guests may control it is a choice of its own there. */
+    val forFriends: Boolean = false,
     /** The host's shuffle and repeat ("off" | "all" | "one"; empty until the host says). */
     val shuffle: Boolean = false,
     val repeat: String = "",
