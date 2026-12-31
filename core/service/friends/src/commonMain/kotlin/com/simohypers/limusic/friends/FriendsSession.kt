@@ -450,18 +450,22 @@ class FriendsSession(
                 if (e.code == "gone") key else return
             }
         // Nothing else of it is new. `run` starts again with the new key.
-        withContext(NonCancellable) { keepAccount(key, Account(own, code, unread = account.value?.unread == true)) }
+        changeAccount(key) { Account(own, it.recovery, unread = it.unread) }
     }
 
-    /** Puts [next] in the place of the account [key] signs in to, unless that is gone. */
-    private suspend fun keepAccount(
+    /** Changes the account [key] signs in to. False when it is gone by the time its turn comes. */
+    private suspend fun changeAccount(
         key: String,
-        next: Account,
-    ) = signing.withLock {
-        if (account.value?.key != key) throw FriendsError("signed_out")
-        store.write(json(next))
-        account.value = next
-    }
+        change: (Account) -> Account,
+    ): Boolean =
+        withContext(NonCancellable) {
+            signing.withLock {
+                val next = account.value?.takeIf { it.key == key }?.let(change) ?: return@withLock false
+                store.write(json(next))
+                account.value = next
+                true
+            }
+        }
 
     /** One socket, until it ends. Whether it ever got as far as `state` comes with how it ended. */
     private suspend fun connection(key: String): Pair<End, Boolean> {
@@ -838,7 +842,7 @@ class FriendsSession(
     suspend fun newRecovery(): String {
         val key = account.value?.key
         val code = get<Recovery>(HttpMethod.Post, "/v1/me/recovery").recovery
-        withContext(NonCancellable) { keepAccount(key ?: throw FriendsError("signed_out"), Account(key, code)) }
+        if (key == null || !changeAccount(key) { Account(key, code, it.copied) }) throw FriendsError("signed_out")
         // The reminder to keep the old one goes with it.
         change { it }
         return code
@@ -846,9 +850,8 @@ class FriendsSession(
 
     /** The user looked at the recovery code, or wants no more reminding of it. */
     suspend fun codeRead() {
-        val a = account.value?.takeIf { it.unread } ?: return
-        // Gone meanwhile: nothing to remind of.
-        runCatching { withContext(NonCancellable) { keepAccount(a.key ?: return@withContext, Account(a.key, a.recovery, a.copied)) } }
+        val key = account.value?.takeIf { it.unread }?.key ?: return
+        changeAccount(key) { Account(key, it.recovery, it.copied) }
         change { it }
     }
 
