@@ -772,10 +772,12 @@ private fun CodeCard(
             }
             Spacer(Modifier.height(18.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { shareUrl(shareTitle, shareText) }, modifier = Modifier.weight(1f).height(48.dp)) {
+                // Narrower sides than a button's own: the words fit at 360 dp with large text.
+                val sides = PaddingValues(horizontal = 16.dp)
+                Button(onClick = { shareUrl(shareTitle, shareText) }, modifier = Modifier.weight(1f).height(48.dp), contentPadding = sides) {
                     Icon(LimusicIcons.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(stringResource(Res.string.ltd_share_invite), color = LocalContentColor.current)
+                    Text(stringResource(Res.string.ltd_share_invite), color = LocalContentColor.current, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 FilledTonalButton(
                     onClick = {
@@ -787,10 +789,11 @@ private fun CodeCard(
                         }
                     },
                     modifier = Modifier.height(48.dp),
+                    contentPadding = sides,
                 ) {
                     Icon(if (copied) LimusicIcons.Check else LimusicIcons.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(stringResource(if (copied) Res.string.ltd_copied else Res.string.ltd_copy), color = LocalContentColor.current)
+                    Text(stringResource(if (copied) Res.string.ltd_copied else Res.string.ltd_copy), color = LocalContentColor.current, maxLines = 1)
                 }
             }
             Spacer(Modifier.height(8.dp))
@@ -1016,7 +1019,7 @@ internal fun SwitchRow(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        TitleAndLine(title, line, Modifier.weight(1f))
+        TitleAndLine(title, line, Modifier.weight(1f), titleLines = 2)
         Spacer(Modifier.width(12.dp))
         Switch(checked = checked, onCheckedChange = null)
     }
@@ -1027,9 +1030,10 @@ private fun TitleAndLine(
     title: String,
     line: String,
     modifier: Modifier = Modifier,
+    titleLines: Int = 1,
 ) {
     Column(modifier) {
-        Text(title, style = typo().labelMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(title, style = typo().labelMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = titleLines, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(2.dp))
         Text(line, style = typo().bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }

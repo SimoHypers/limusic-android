@@ -8,7 +8,9 @@ import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.os.Binder
+import android.os.Build
 import android.os.IBinder
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -231,14 +233,19 @@ internal class SimpleMediaService :
     @UnstableApi
     override fun onTaskRemoved(rootIntent: Intent?) {
         Logger.d("Service", "Simple Media Service Task Removed")
-        if (simpleMediaServiceHandler.shouldReleaseOnTaskRemoved()) {
-            // Said first, or the others see a dropped connection for two minutes.
-            if (rooms.room.value.inRoom) runBlocking { withTimeoutOrNull(1_000) { rooms.leaveForGood() } }
+        val closing = simpleMediaServiceHandler.shouldReleaseOnTaskRemoved()
+        // Said first, or the others see a dropped connection for two minutes.
+        if ((closing || endsWithItsTask()) && rooms.room.value.inRoom) runBlocking { withTimeoutOrNull(1_000) { rooms.leaveForGood() } }
+        if (closing) {
             release()
             super.onTaskRemoved(rootIntent)
             exitProcess(0)
         }
     }
+
+    /** Android ends the app together with its task when no service of it is in the foreground: nothing has played for a while. */
+    private fun endsWithItsTask() =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && foregroundServiceType == ServiceInfo.FOREGROUND_SERVICE_TYPE_NONE
 
     // Can't inject by Koin because it depend on service
     @UnstableApi
