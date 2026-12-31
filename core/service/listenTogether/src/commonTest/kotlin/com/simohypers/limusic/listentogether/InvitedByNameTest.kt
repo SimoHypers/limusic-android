@@ -49,10 +49,13 @@ class InvitedByNameTest {
             // The server tells two of one name apart, and the second one asks like anybody.
             assertEquals(listOf("Maya 2"), leo.until { it.joinRequests.isNotEmpty() }.joinRequests.map { it.username })
             assertEquals(null, other.state.value.roomCode)
+            // One who gives up is no longer at the door.
+            other.disconnect()
+            leo.until { it.joinRequests.isEmpty() }
 
             // Closing the app is a goodbye, not a dropped connection.
             maya.leaveForGood()
             leo.until { it.members.size == 1 }
-            listOf(maya, other, leo).forEach { it.disconnect() }
+            listOf(maya, leo).forEach { it.disconnect() }
         }
 }

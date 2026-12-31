@@ -208,7 +208,13 @@ internal fun PictureSheet(
                     Row {
                         covers.forEach { url ->
                             Choice(face.cover == url, cover, colors, { onPick(RoomFace(tint = face.tint, cover = url)) }) {
-                                AsyncImage(url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                // Something to see and tap before it has loaded, and without a connection.
+                                AsyncImage(
+                                    url,
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize().background(colors.content.copy(alpha = .06f)),
+                                )
                             }
                         }
                         // As wide as the colours below, however few covers there are.

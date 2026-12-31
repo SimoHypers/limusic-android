@@ -560,7 +560,13 @@ class ListenTogetherSession(
 
             MessageTypes.USER_LEFT -> {
                 val p = payload as? UserLeftPayload ?: return
-                _state.update { s -> s.copy(members = s.members.filterNot { it.userId == p.userId }) }
+                // Somebody who gave up asking to come in is said the same way.
+                _state.update { s ->
+                    s.copy(
+                        members = s.members.filterNot { it.userId == p.userId },
+                        joinRequests = s.joinRequests.filterNot { it.userId == p.userId },
+                    )
+                }
             }
 
             MessageTypes.USER_DISCONNECTED -> {
