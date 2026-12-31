@@ -1,6 +1,7 @@
 package com.simohypers.limusic.listentogether
 
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
@@ -32,7 +33,8 @@ class InvitedByNameTest {
             // Opened for her, so she may control it until he says no. His rooms for anybody are not asked.
             maya.until { it.guestControl }
             leo.setAllowGuests(false)
-            assertEquals(true, leo.state.value.guestControl)
+            delay(200)
+            assertEquals(true, maya.state.value.guestControl)
             leo.setAllowGuests(false, forFriends = true)
             maya.until { !it.guestControl }
 

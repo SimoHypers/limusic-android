@@ -67,9 +67,7 @@ class ListenTogetherViewModel(
 
     /** The name used last time, or the one friends know; null until read, so the page doesn't flash the first-time field. */
     val savedName: StateFlow<String?> =
-        dataStore
-            .getString(KEY_NAME)
-            .map { name -> name.orEmpty().ifEmpty { friends.view.value.me.name } }
+        combine(dataStore.getString(KEY_NAME), friends.view) { name, known -> name.orEmpty().ifEmpty { known.me.name } }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** Between pressing Start or Join and being in the room. */

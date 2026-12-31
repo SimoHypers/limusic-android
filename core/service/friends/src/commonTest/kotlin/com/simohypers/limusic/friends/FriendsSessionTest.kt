@@ -2,6 +2,7 @@ package com.simohypers.limusic.friends
 
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -28,9 +29,18 @@ import kotlin.test.assertTrue
 private class Memory(
     var account: String? = null,
 ) : AccountStore {
+    /** While there is one, a write waits for it. */
+    var slow: CompletableDeferred<Unit>? = null
+
+    @Volatile
+    var writing = false
+
     override suspend fun read() = account
 
     override suspend fun write(account: String) {
+        writing = true
+        slow?.await()
+        writing = false
         this.account = account
     }
 }
@@ -350,6 +360,61 @@ class FriendsSessionTest {
                 until("a key of its own") { store.account == """{"key":"own","recovery":"K7QM"}""" }
                 until("in with it") { again.view.value.phase == Phase.On }
                 assertEquals(2, server.asked.size)
+            }
+        }
+
+    /** Looking at the old recovery code while the new one is still being written down does not bring the old one back. */
+    @Test
+    fun aNewCodeStaysTheNewOne() =
+        runBlocking {
+            FakeServer { 200 to """{"recovery":"NEW"}""" }.use { server ->
+                val store = Memory("""{"key":"k","recovery":"OLD","unread":true}""")
+                val s = session(store, server = server.url)
+                until("signed in") { s.view.value.signedIn }
+                val slow = CompletableDeferred<Unit>().also { store.slow = it }
+                val asked = async(Dispatchers.IO) { s.newRecovery() }
+                until("being written") { store.writing }
+                val read = async(Dispatchers.IO) { s.codeRead() }
+                delay(50)
+                slow.complete(Unit)
+                asked.await()
+                read.await()
+                assertEquals("NEW" to """{"key":"k","recovery":"NEW"}""", s.recovery() to store.account)
+            }
+        }
+
+    /** Signed out while a restored profile gets its own key: that ends the try, and the next profile still goes in. */
+    @Test
+    fun aKeyForAProfileThatLeftIsNoHarm() =
+        runBlocking {
+            val state = """{"type":"state","me":{"id":"s","name":"Sam"},"friends":[],"items":[]}"""
+            val given = CompletableDeferred<Unit>()
+            val server =
+                FakeServer({ listOf(state) }) {
+                    when {
+                        !given.isCompleted && "K7QM" in it -> {
+                            runBlocking { given.await() }
+                            200 to """{"key":"own","me":{"id":"s","name":"Sam"}}"""
+                        }
+                        "K7QM" in it -> 200 to """{"key":"next","me":{"id":"s","name":"Sam"}}"""
+                        else -> 500 to ""
+                    }
+                }
+            server.use {
+                val store = Memory("""{"key":"old","recovery":"K7QM","copied":true}""")
+                val s = session(store, server = server.url)
+                s.setForeground(true)
+                until("asked for a key") { server.asked.isNotEmpty() }
+                val slow = CompletableDeferred<Unit>().also { store.slow = it }
+                val out = async(Dispatchers.IO) { s.signOut() }
+                until("signing out") { store.writing }
+                given.complete(Unit)
+                delay(200)
+                slow.complete(Unit)
+                out.await()
+                assertFalse(s.view.value.signedIn)
+                s.recover("K7QM")
+                until("in with the next one") { s.view.value.phase == Phase.On }
             }
         }
 
