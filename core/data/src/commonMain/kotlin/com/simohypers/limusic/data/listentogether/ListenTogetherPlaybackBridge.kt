@@ -750,12 +750,7 @@ class ListenTogetherPlaybackBridge(
                         isHost -> own = null
                         repeat.isNotEmpty() -> {
                             if (own == null) own = handler.player.repeatMode
-                            handler.player.repeatMode =
-                                when (repeat) {
-                                    "one" -> PlayerConstants.REPEAT_MODE_ONE
-                                    "all" -> PlayerConstants.REPEAT_MODE_ALL
-                                    else -> PlayerConstants.REPEAT_MODE_OFF
-                                }
+                            handler.player.repeatMode = playerRepeat(repeat)
                         }
                     }
                 }
