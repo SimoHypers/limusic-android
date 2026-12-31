@@ -239,7 +239,12 @@ private fun ProfileSheet(
                     val cover = stringResource(Res.string.friends_picture_cover)
                     covers.forEach { url ->
                         Choice(!own && worn.cover == url, cover, colors, { wear(Face(tint = worn.tint, cover = url)) }) {
-                            AsyncImage(url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                            AsyncImage(
+                                url,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize().background(colors.content.copy(alpha = .06f)),
+                            )
                         }
                     }
                     // As wide as the colours below, however few covers there are.
@@ -266,9 +271,9 @@ private fun ProfileSheet(
     }
 }
 
-/** One of eight in a row. The picked one wears a ring. */
+/** One of a row of pictures. The picked one wears a ring. */
 @Composable
-private fun RowScope.Choice(
+internal fun RowScope.Choice(
     selected: Boolean,
     description: String,
     colors: SurfaceDarkColors,

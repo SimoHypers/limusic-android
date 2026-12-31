@@ -107,19 +107,32 @@ internal fun FaceCircle(
     val session = koinInject<FriendsSession>()
     val view by session.view.collectAsStateWithLifecycle()
     val image = picture ?: remember(face, view.photos) { session.photo(face) ?: face.cover }
-    // The letter is part of the picture, not something to read out next to the name.
-    Box(modifier.size(size).clip(CircleShape).background(tint(face.tint)).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
-        Text(
-            name.trim().firstOrNull()?.uppercase() ?: "?",
-            // By the circle, not by the text size of the phone.
-            style = TextStyle(fontSize = with(LocalDensity.current) { (size * .42f).toSp() }, fontWeight = FontWeight.Bold),
-            color = tintInk(face.tint),
-        )
-        if (image != null) {
-            AsyncImage(image, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(size).scale(zoomOf(image as? String)))
-        }
-    }
+    LetterCircle(face.tint, name, size, modifier) { if (image != null) FaceImage(image, size) }
 }
+
+/** The first letter of [name] on a colour, with [over] on top. Part of a picture, so not read out next to the name. */
+@Composable
+internal fun LetterCircle(
+    tint: Int,
+    name: String,
+    size: Dp,
+    modifier: Modifier = Modifier,
+    over: @Composable () -> Unit = {},
+) = Box(modifier.size(size).clip(CircleShape).background(tint(tint)).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
+    Text(
+        name.trim().firstOrNull()?.uppercase() ?: "?",
+        // By the circle, not by the text size of the phone.
+        style = TextStyle(fontSize = with(LocalDensity.current) { (size * .42f).toSp() }, fontWeight = FontWeight.Bold),
+        color = tintInk(tint),
+    )
+    over()
+}
+
+@Composable
+internal fun FaceImage(
+    image: Any,
+    size: Dp,
+) = AsyncImage(image, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(size).scale(zoomOf(image as? String)))
 
 /** A video's plain still is 4:3 with black bands above and below, which anything square would show. */
 internal fun zoomOf(url: String?) = if (url.orEmpty().endsWith("hqdefault.jpg")) 1.36f else 1f
@@ -191,11 +204,11 @@ internal val COVER = 72.dp
  * them with. [over]: how far the [mark] hangs over the corner.
  */
 @Composable
-private fun Marked(
+internal fun Marked(
     size: Dp,
     mark: (@Composable (Dp) -> Unit)?,
     bell: Boolean,
-    modifier: Modifier,
+    modifier: Modifier = Modifier,
     side: Dp = markOf(size),
     edge: Dp = 2.dp,
     over: Dp = 1.dp,

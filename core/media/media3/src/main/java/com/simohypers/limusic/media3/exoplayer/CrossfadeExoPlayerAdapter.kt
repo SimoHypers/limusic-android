@@ -77,7 +77,9 @@ import kotlinx.coroutines.withContext
 import java.nio.ByteBuffer
 import java.util.Collections
 import java.util.IdentityHashMap
+import java.util.WeakHashMap
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.random.Random
 
@@ -155,6 +157,33 @@ private class NextStreamAudioSink(
             offsetUs = outputStreamOffsetUs
         }
         super.setOutputStreamOffsetUs(outputStreamOffsetUs)
+    }
+}
+
+/**
+ * Notes when the player last read where the sound is. It reads only when it has work to do, a few
+ * times a second (dynamic scheduling, on since Media3 1.11), and its currentPosition stands still in
+ * between.
+ */
+@UnstableApi
+private class ReadTimeAudioSink(
+    sink: AudioSink,
+    private val readAt: AtomicLong,
+) : ForwardingAudioSink(sink) {
+    override fun getCurrentPositionUs(sourceEnded: Boolean): Long =
+        super.getCurrentPositionUs(sourceEnded).also {
+            if (it != AudioSink.CURRENT_POSITION_NOT_SET) readAt.set(SystemClock.elapsedRealtime())
+        }
+
+    // Not since these: the sound was not running all the time from a read before one.
+    override fun play() {
+        readAt.set(0L)
+        super.play()
+    }
+
+    override fun flush() {
+        readAt.set(0L)
+        super.flush()
     }
 }
 
@@ -534,6 +563,22 @@ internal class CrossfadeExoPlayerAdapter(
         get() = internalCrossfadeSuppressed
         set(value) = placeAgainOnChange(::joinsNextGaplessly, { internalCrossfadeSuppressed = value }, ::placeNextAgain)
 
+    /** See MediaPlayerInterface.roomRate. */
+    @Volatile
+    override var roomRate: Float? = null
+        set(value) {
+            if (field == value) return
+            field = value
+            applyParameters()
+            skipSilenceEnabled = internalSkipSilence
+        }
+
+    /** What the players run at: the room's pace in one, the user's own speed and pitch outside. */
+    private val parametersNow: PlaybackParameters
+        get() = roomRate?.let { PlaybackParameters(it, it) } ?: PlaybackParameters(internalPlaybackSpeed, internalPlaybackPitch)
+
+    private val skipsSilenceNow get() = internalSkipSilence && roomRate == null
+
     @Volatile
     private var crossfadeDurationMs = 5000
 
@@ -602,6 +647,9 @@ internal class CrossfadeExoPlayerAdapter(
     // ========== ForwardingPlayer for MediaSession ==========
 
     // Create an initial idle ExoPlayer for MediaSession to hold
+    /** Per player: when it last read its position, or 0 ([ReadTimeAudioSink]). */
+    private val readAt = Collections.synchronizedMap(WeakHashMap<ExoPlayer, AtomicLong>())
+
     private val initialPlayer = createExoPlayerInstance()
 
     /**
@@ -736,6 +784,7 @@ internal class CrossfadeExoPlayerAdapter(
         // one appended after it, whose gain takes over where the output reaches it.
         val playingId = AtomicReference<String?>()
         val nextId = AtomicReference<String?>()
+        val read = AtomicLong()
         val loudness = LoudnessAudioProcessor(playingId::get) { id -> if (normalizeEnabled) id?.let(loudnessGains::get) ?: 1f else 1f }
 
         val perPlayerRenderers =
@@ -747,27 +796,30 @@ internal class CrossfadeExoPlayerAdapter(
                 ): AudioSink =
                     HoldUntilPlayAudioSink(
                         NextStreamAudioSink(
-                            DefaultAudioSink
-                                .Builder(context)
-                                .setEnableFloatOutput(enableFloatOutput)
-                                .setEnableAudioOutputPlaybackParameters(enableAudioTrackPlaybackParams)
-                                .setAudioProcessorChain(
-                                    DefaultAudioSink.DefaultAudioProcessorChain(
-                                        // Stabilization first: it turns most songs down, so the equalizer's
-                                        // boosts get that headroom instead of clipping at full scale, and
-                                        // its preamp keeps meaning headroom relative to a stabilized song. The sleep fade stays last, because it is
-                                        // the master attenuation and has to survive everything above.
-                                        arrayOf(loudness, equalizer, sleepFade),
-                                        SilenceSkippingAudioProcessor(
-                                            2_000_000,
-                                            (20_000 / 2_000_000).toFloat(),
-                                            2_000_000,
-                                            0,
-                                            256,
+                            ReadTimeAudioSink(
+                                DefaultAudioSink
+                                    .Builder(context)
+                                    .setEnableFloatOutput(enableFloatOutput)
+                                    .setEnableAudioOutputPlaybackParameters(enableAudioTrackPlaybackParams)
+                                    .setAudioProcessorChain(
+                                        DefaultAudioSink.DefaultAudioProcessorChain(
+                                            // Stabilization first: it turns most songs down, so the equalizer's
+                                            // boosts get that headroom instead of clipping at full scale, and
+                                            // its preamp keeps meaning headroom relative to a stabilized song. The sleep fade stays last, because it is
+                                            // the master attenuation and has to survive everything above.
+                                            arrayOf(loudness, equalizer, sleepFade),
+                                            SilenceSkippingAudioProcessor(
+                                                2_000_000,
+                                                (20_000 / 2_000_000).toFloat(),
+                                                2_000_000,
+                                                0,
+                                                256,
+                                            ),
+                                            SonicAudioProcessor(),
                                         ),
-                                        SonicAudioProcessor(),
-                                    ),
-                                ).build(),
+                                    ).build(),
+                                read,
+                            ),
                         ) { nextId.get()?.let(playingId::set) },
                     )
             }
@@ -792,6 +844,7 @@ internal class CrossfadeExoPlayerAdapter(
                 .setMediaSourceFactory(mediaSourceFactory)
                 .setRenderersFactory(perPlayerRenderers)
                 .build()
+        readAt[player] = read
         // A track appended for a gapless join (appendNext) starts loading now, not only once this one
         // is fully buffered, so Next onto it is as quick as onto a precached player.
         player.preloadConfiguration = ExoPlayer.PreloadConfiguration(30_000_000L)
@@ -1474,6 +1527,21 @@ internal class CrossfadeExoPlayerAdapter(
     override val currentPosition: Long
         get() = castRemotePlayer?.currentPosition ?: cachedPosition
 
+    override val livePosition: Long?
+        get() {
+            val player = currentPlayer?.takeIf { castRemotePlayer == null && it.mediaItemCount > 0 } ?: return null
+            val read = readAt[player]
+            var at: Long
+            var position: Long
+            // The two belong together only if no read came in between.
+            do {
+                at = read?.get() ?: 0L
+                position = player.currentPosition
+            } while (at != (read?.get() ?: 0L))
+            if (at == 0L || !player.isPlaying) return position
+            return position + ((SystemClock.elapsedRealtime() - at) * player.playbackParameters.speed).toLong()
+        }
+
     override val duration: Long
         get() {
             castRemotePlayer?.let { remote ->
@@ -1678,14 +1746,18 @@ internal class CrossfadeExoPlayerAdapter(
         set(value) {
             internalPlaybackSpeed = value.speed
             internalPlaybackPitch = value.pitch
-            val params = PlaybackParameters(value.speed, value.pitch)
-            currentPlayer?.playbackParameters = params
-            fadingOutPlayer?.playbackParameters = params
-            // Receiver support varies (speed only, no pitch) — best-effort while casting.
-            castRemotePlayer?.let { remote ->
-                runCatching { remote.playbackParameters = params }
-            }
+            applyParameters()
         }
+
+    private fun applyParameters() {
+        val params = parametersNow
+        currentPlayer?.playbackParameters = params
+        fadingOutPlayer?.playbackParameters = params
+        // Receiver support varies (speed only, no pitch) — best-effort while casting.
+        castRemotePlayer?.let { remote ->
+            runCatching { remote.playbackParameters = params }
+        }
+    }
 
     // ========== Audio Settings ==========
 
@@ -1748,8 +1820,8 @@ internal class CrossfadeExoPlayerAdapter(
         get() = internalSkipSilence
         set(value) {
             internalSkipSilence = value
-            currentPlayer?.skipSilenceEnabled = value
-            fadingOutPlayer?.skipSilenceEnabled = value
+            currentPlayer?.skipSilenceEnabled = skipsSilenceNow
+            fadingOutPlayer?.skipSilenceEnabled = skipsSilenceNow
         }
 
     // ========== Listener Management ==========
@@ -2013,8 +2085,8 @@ internal class CrossfadeExoPlayerAdapter(
 
                     // Apply settings
                     player.volume = internalVolume
-                    player.playbackParameters = PlaybackParameters(internalPlaybackSpeed, internalPlaybackPitch)
-                    player.skipSilenceEnabled = internalSkipSilence
+                    player.playbackParameters = parametersNow
+                    player.skipSilenceEnabled = skipsSilenceNow
 
                     // Seek if needed
                     if (startPositionMs > 0) {
@@ -2593,8 +2665,8 @@ internal class CrossfadeExoPlayerAdapter(
         setupPlayerListenerInternal(incoming)
         forwardingPlayer.swapDelegate(incoming)
         incoming.volume = 0f
-        incoming.playbackParameters = PlaybackParameters(internalPlaybackSpeed, internalPlaybackPitch)
-        incoming.skipSilenceEnabled = internalSkipSilence
+        incoming.playbackParameters = parametersNow
+        incoming.skipSilenceEnabled = skipsSilenceNow
         requestAudioFocusInternal()
         incoming.play()
         forwardingPlayer.suppressPlaybackEnded = false

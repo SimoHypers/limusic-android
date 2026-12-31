@@ -8,7 +8,9 @@ import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.os.Binder
+import android.os.Build
 import android.os.IBinder
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -28,6 +30,7 @@ import com.simohypers.limusic.media3.utils.CoilBitmapLoader
 import com.simohypers.limusic.media3.utils.sizeLimitedForSession
 import com.simohypers.limusic.domain.data.player.GenericCommandButton
 import com.simohypers.limusic.domain.repository.DeviceLinkRepository
+import com.simohypers.limusic.domain.repository.ListenTogetherRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -35,6 +38,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import org.koin.core.qualifier.named
@@ -56,6 +60,7 @@ internal class SimpleMediaService :
     private val simpleMediaServiceHandler: MediaPlayerHandler by inject<MediaPlayerHandler>()
 
     private val deviceLink: DeviceLinkRepository by inject<DeviceLinkRepository>()
+    private val rooms: ListenTogetherRepository by inject<ListenTogetherRepository>()
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     // The phone's own player's buttons, kept for when the session is its again.
@@ -228,12 +233,19 @@ internal class SimpleMediaService :
     @UnstableApi
     override fun onTaskRemoved(rootIntent: Intent?) {
         Logger.d("Service", "Simple Media Service Task Removed")
-        if (simpleMediaServiceHandler.shouldReleaseOnTaskRemoved()) {
+        val closing = simpleMediaServiceHandler.shouldReleaseOnTaskRemoved()
+        // Said first, or the others see a dropped connection for two minutes.
+        if ((closing || endsWithItsTask()) && rooms.room.value.inRoom) runBlocking { withTimeoutOrNull(1_000) { rooms.leaveForGood() } }
+        if (closing) {
             release()
             super.onTaskRemoved(rootIntent)
             exitProcess(0)
         }
     }
+
+    /** Android ends the app together with its task when no service of it is in the foreground: nothing has played for a while. */
+    private fun endsWithItsTask() =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && foregroundServiceType == ServiceInfo.FOREGROUND_SERVICE_TYPE_NONE
 
     // Can't inject by Koin because it depend on service
     @UnstableApi

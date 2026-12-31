@@ -2,6 +2,8 @@ package com.simohypers.limusic.lyrics.translate
 
 import com.simohypers.limusic.domain.data.model.lyrics.AiAccess
 import com.simohypers.limusic.domain.data.model.lyrics.TranslateService
+import com.simohypers.limusic.domain.data.model.lyrics.TranslationError
+import com.simohypers.limusic.domain.data.model.lyrics.TranslationException
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
@@ -96,4 +98,30 @@ class LyricsTranslatorTest {
     fun googleTakesItsOwnLanguageCodes() {
         assertEquals(listOf("pt", "zh-TW", "no", "hi"), listOf("pt-BR", "zh-TW", "nb", "hi").map(LyricsTranslator::googleLanguage))
     }
+
+    @Test
+    fun aGoogleClientThatRefusesHandsOverToTheNext() =
+        runBlocking {
+            val asked = mutableListOf<String>()
+            suspend fun ask(vararg refuses: Pair<String, TranslationError>): Result<String> {
+                asked.clear()
+                return runCatching {
+                    LyricsTranslator.eachGoogle { (_, client) ->
+                        asked += client
+                        refuses.toMap()[client]?.let { throw TranslationException(it) } ?: client
+                    }
+                }
+            }
+            assertEquals("dict-chrome-ex", ask("gtx" to TranslationError.LIMITED).getOrThrow())
+            assertEquals(listOf("gtx", "dict-chrome-ex"), asked)
+            ask()
+            assertEquals(listOf("dict-chrome-ex"), asked, "the one that answered goes first")
+            val all = ask("gtx" to TranslationError.REFUSED, "at" to TranslationError.KEY, "dict-chrome-ex" to TranslationError.REFUSED)
+            assertEquals(TranslationError.LIMITED, (all.exceptionOrNull() as TranslationException).error)
+            assertEquals(3, asked.size)
+            assertEquals("gtx", ask("dict-chrome-ex" to TranslationError.OFFLINE, "at" to TranslationError.LIMITED).getOrThrow())
+            val offline = ask("gtx" to TranslationError.OFFLINE, "at" to TranslationError.OFFLINE, "dict-chrome-ex" to TranslationError.OFFLINE)
+            assertEquals(TranslationError.OFFLINE, (offline.exceptionOrNull() as TranslationException).error)
+            assertEquals(listOf("gtx", "dict-chrome-ex"), asked, "one try an address")
+        }
 }

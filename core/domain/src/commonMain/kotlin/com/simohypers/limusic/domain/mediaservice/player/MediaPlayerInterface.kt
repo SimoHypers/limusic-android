@@ -181,6 +181,22 @@ interface MediaPlayerInterface {
     var crossfadeSuppressed: Boolean
 
     /**
+     * The speed a Listen Together room is followed at, 1 or a hair off it; null outside a room.
+     *
+     * While it is set the user's own speed, pitch and skipped silence are out of force: everyone in
+     * a room hears the song at the same moment. Their settings are left alone, as above.
+     */
+    var roomRate: Float?
+        get() = null
+        set(_) {}
+
+    /**
+     * The position being heard now, asked of the player itself. Null when it cannot say (casting,
+     * nothing loaded). Main thread only. [currentPosition] is as old as its last poll.
+     */
+    val livePosition: Long? get() = null
+
+    /**
      * `mediaId`s of the tracks that came from the album currently loaded in the queue, or empty
      * when the queue is not an album.
      *

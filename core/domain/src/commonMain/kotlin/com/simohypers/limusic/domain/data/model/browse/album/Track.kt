@@ -56,6 +56,8 @@ data class Track(
     val addedBy: String? = null,
     val addedByAvatars: List<String> = emptyList(),
     val removableFromPlaylist: Boolean = false,
+    /** Who added it to a Listen Together room's queue, by name. Queue rows only. */
+    val queuedBy: String? = null,
 )
 
 /** [startMs] into one version of a recording is [twinStartMs] into the other, for [durationMs]. */

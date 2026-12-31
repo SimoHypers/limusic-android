@@ -332,6 +332,7 @@ internal fun QueueList(
     val current by musicServiceHandler.currentSongIndex.collectAsStateWithLifecycle()
     val repeat by musicServiceHandler.controlState.map { it.repeatState }.collectAsStateWithLifecycle(RepeatState.None)
     val autoplay by dataStoreManager.endlessQueue.map { it == DataStoreManager.TRUE }.collectAsStateWithLifecycle(true)
+    val adderOf = rememberAdders()
     val items = queueData?.data?.listTracks.orEmpty()
     val view = remember(items, current) { queueView(items, current) }
     val canEdit = !musicServiceHandler.followingRoom
@@ -505,6 +506,7 @@ internal fun QueueList(
                     QueueRow(
                         index = i,
                         track = track,
+                        addedBy = adderOf(track.queuedBy),
                         playing = i == current,
                         dragDropState = dragDropState,
                         key = entry.key,
@@ -783,6 +785,7 @@ private fun QueueMenuRow(
 private fun LazyItemScope.QueueRow(
     index: Int,
     track: Track,
+    addedBy: Adder?,
     playing: Boolean,
     dragDropState: DragDropState,
     key: String,
@@ -831,6 +834,7 @@ private fun LazyItemScope.QueueRow(
                     track = track,
                     isPlaying = playing,
                     suggested = track.suggested,
+                    addedBy = addedBy,
                     onClickListener = { onPlay() },
                     onMoreClickListener = { onMore() },
                     selectionMode = selecting,

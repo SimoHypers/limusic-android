@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
@@ -67,8 +68,10 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -157,6 +160,8 @@ fun SongFullWidthItems(
     leadingView: @Composable (() -> Unit)? = null,
     // A queue row dynamic shuffle lined up: a sparkle in front of the artist. Queue rows only.
     suggested: Boolean = false,
+    // Who put a queue row there, in a Listen Together room: in front of the artist too.
+    addedBy: Adder? = null,
 ) {
     val contentColor = if (forceDark) Color.White else MaterialTheme.colorScheme.onSurface
     val subtitleColor = if (forceDark) Color(0xC4FFFFFF) else MaterialTheme.colorScheme.onSurfaceVariant
@@ -365,6 +370,19 @@ fun SongFullWidthItems(
                             tint = if (forceDark) contentColor else MaterialTheme.colorScheme.primary,
                             modifier = Modifier.padding(end = 4.dp).size(12.dp),
                         )
+                    }
+                    if (addedBy != null) {
+                        val said = addedBy.said
+                        RoomFaceCircle(addedBy.face, addedBy.name, 14.dp, Modifier.padding(end = 4.dp))
+                        Text(
+                            addedBy.shown,
+                            style = typo().bodySmall,
+                            color = contentColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.widthIn(max = 96.dp).semantics { contentDescription = said },
+                        )
+                        Text(" · ", style = typo().bodySmall, color = subtitleColor)
                     }
                     Text(
                         text =

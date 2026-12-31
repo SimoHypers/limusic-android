@@ -5,6 +5,7 @@ import com.simohypers.limusic.domain.data.model.lyrics.TranslateService
 import com.simohypers.limusic.domain.data.model.lyrics.TranslationError
 import com.simohypers.limusic.domain.data.model.lyrics.TranslationException
 import com.simohypers.limusic.ktorext.getEngine
+import com.simohypers.limusic.logger.Logger
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.timeout
@@ -53,6 +54,21 @@ data class Translator(
  * request a song, and no lyric line, address or key ever goes into an error or a log.
  */
 object LyricsTranslator {
+    /**
+     * Google's free translator under three client names, each limited on its own: Google answers one with
+     * "too many" for minutes at a time, however little this phone sent, while the others still work.
+     */
+    private val GOOGLE =
+        listOf(
+            "https://translate.googleapis.com/translate_a/single" to "gtx",
+            "https://clients5.google.com/translate_a/single" to "dict-chrome-ex",
+            "https://translate.googleapis.com/translate_a/single" to "at",
+        )
+
+    /** The client that answered last: it goes first. */
+    @kotlin.concurrent.Volatile
+    private var first = 0
+
     /** Google takes about 5,000 characters at once. */
     private const val GOOGLE_CHARS = 4500
 
@@ -62,7 +78,7 @@ object LyricsTranslator {
     private const val WEB_USER_AGENT =
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
-    /** After Google says "too many", songs wait this long before they ask by themselves again. */
+    /** After every Google client says "too many", songs wait this long before they ask by themselves again. */
     private val REST = 15.minutes
     @kotlin.concurrent.Volatile
     private var restingUntil: TimeMark? = null
@@ -126,21 +142,47 @@ object LyricsTranslator {
         return try {
             parts(texts).flatMap { google(it, target) }.also { restingUntil = null }
         } catch (e: TranslationException) {
-            // No key to refuse here: a 403 is Google turning this address away.
-            if (e.error != TranslationError.LIMITED && e.error != TranslationError.KEY) throw e
-            restingUntil = TimeSource.Monotonic.markNow() + REST
-            throw TranslationException(TranslationError.LIMITED)
+            if (e.error == TranslationError.LIMITED) restingUntil = TimeSource.Monotonic.markNow() + REST
+            throw e
         }
     }
 
     private suspend fun google(
         texts: List<String>,
         target: String,
+    ): List<String> = eachGoogle { (url, client) -> google(url, client, texts, target) }
+
+    /** The first answer [ask] gets from Google's clients, one refusal moving on to the next at once. */
+    internal suspend fun <T> eachGoogle(ask: suspend (Pair<String, String>) -> T): T {
+        val from = first
+        var why = TranslationError.REFUSED
+        val unreachable = mutableSetOf<String>()
+        for (i in GOOGLE.indices.map { (from + it) % GOOGLE.size }) {
+            if (GOOGLE[i].first in unreachable) continue
+            try {
+                return ask(GOOGLE[i]).also { first = i }
+            } catch (e: TranslationException) {
+                // Some networks block one address and not the other.
+                if (e.error == TranslationError.OFFLINE) unreachable += GOOGLE[i].first
+                Logger.i("LyricsTranslator", "Google client ${GOOGLE[i].second} failed: ${e.error}")
+                // "Too many" from any of them is what the listener hears. No key to refuse here: a 403
+                // is Google turning this address away.
+                if (e.error == TranslationError.KEY) why = TranslationError.LIMITED else if (why != TranslationError.LIMITED) why = e.error
+            }
+        }
+        throw TranslationException(why)
+    }
+
+    private suspend fun google(
+        url: String,
+        client: String,
+        texts: List<String>,
+        target: String,
     ): List<String> {
         val json =
             send {
-                http.post("https://translate.googleapis.com/translate_a/single") {
-                    parameter("client", "gtx")
+                http.post(url) {
+                    parameter("client", client)
                     parameter("sl", "auto")
                     parameter("tl", googleLanguage(target))
                     parameter("dt", "t")

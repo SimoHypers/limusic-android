@@ -69,6 +69,7 @@ import com.simohypers.limusic.ui.component.rememberSurfaceDarkColors
 import com.simohypers.limusic.ui.icon.Check
 import com.simohypers.limusic.ui.icon.Close
 import com.simohypers.limusic.ui.icon.CloudOff
+import com.simohypers.limusic.ui.icon.Groups
 import com.simohypers.limusic.ui.icon.Headphones
 import com.simohypers.limusic.ui.icon.Info
 import com.simohypers.limusic.ui.icon.Key
@@ -78,6 +79,7 @@ import com.simohypers.limusic.ui.icon.Send
 import com.simohypers.limusic.ui.theme.AppThemeContent
 import com.simohypers.limusic.ui.theme.rounded
 import com.simohypers.limusic.ui.theme.typo
+import com.simohypers.limusic.viewModel.Call
 import com.simohypers.limusic.viewModel.FriendsPage
 import com.simohypers.limusic.viewModel.FriendsViewModel
 import kotlinx.coroutines.launch
@@ -94,7 +96,9 @@ import limusic.composeapp.generated.resources.friends_intro_private
 import limusic.composeapp.generated.resources.friends_intro_text
 import limusic.composeapp.generated.resources.friends_intro_title
 import limusic.composeapp.generated.resources.friends_invisible
+import limusic.composeapp.generated.resources.friends_invite_along
 import limusic.composeapp.generated.resources.friends_invite_title
+import limusic.composeapp.generated.resources.friends_invited
 import limusic.composeapp.generated.resources.friends_keep_code
 import limusic.composeapp.generated.resources.friends_listen_along
 import limusic.composeapp.generated.resources.friends_listening_now
@@ -329,7 +333,8 @@ private fun Act(
 
 /**
  * A friend: over the cover of their song while they listen, which a tap plays, else their face and what they
- * played last. The row opens their sheet; asking to listen along and sending them the user's own song take one tap.
+ * played last. The row opens their sheet; asking to listen along, or calling them into a room, and sending them the
+ * user's own song take one tap.
  */
 @Composable
 private fun Person(
@@ -341,11 +346,17 @@ private fun Person(
 ) {
     val mine by viewModel.playing.collectAsStateWithLifecycle()
     val sent by viewModel.sent.collectAsStateWithLifecycle()
+    val calls by viewModel.calls.collectAsStateWithLifecycle()
+    val inRoom by viewModel.inRoom.collectAsStateWithLifecycle()
+    val call = calls[friend.id]
     val off = friend.status == Status.Off
     val now = friend.now?.track
     val last = friend.last?.takeIf { now == null }
     val status = stringResource(statusWord(friend.status))
     val asking = stringResource(Res.string.friends_asking)
+    val invited = stringResource(Res.string.friends_invited)
+    // An invite stands for minutes: for who is gone it is in their sheet only.
+    val callable = !off && (now == null || inRoom) && (call == Call.Can || call == Call.Called)
     Entry(
         friend.name,
         onClick = { viewModel.open(FriendsPage.Person(friend.id)) },
@@ -354,18 +365,25 @@ private fun Person(
         line =
             when {
                 asked -> asking
+                call == Call.Called -> invited
                 !off && friend.note.isNotEmpty() -> friend.note
                 last != null -> withAgo(last.track.title, last.at)
                 // Who is off stands under the title that says so already.
                 else -> status.takeIf { now == null && !off }
             },
-        lineColour = if (asked) MaterialTheme.colorScheme.primary else Color.Unspecified,
+        lineColour = if (asked || call == Call.Called) MaterialTheme.colorScheme.primary else Color.Unspecified,
         status = status,
         faint = off,
         end = {
-            if (last != null) LastCover(last.track, Modifier.alpha(if (off) .6f else 1f)) { play(last.track) }
-            if (now != null || asked) {
+            // Who is here can be called in; what they played last is in their sheet then.
+            if (last != null && !callable) LastCover(last.track, Modifier.alpha(if (off) .6f else 1f)) { play(last.track) }
+            if (asked || now != null && !inRoom) {
                 Act(LimusicIcons.Headphones, stringResource(Res.string.friends_listen_along), asking.takeIf { asked }) { viewModel.knock(friend) }
+            } else if (callable) {
+                val done = call == Call.Called
+                Act(if (done) LimusicIcons.Check else LimusicIcons.Groups, stringResource(Res.string.friends_invite_along), invited.takeIf { done }) {
+                    viewModel.invite(friend)
+                }
             }
             mine?.let { song ->
                 val done = (friend.id to song.id) in sent

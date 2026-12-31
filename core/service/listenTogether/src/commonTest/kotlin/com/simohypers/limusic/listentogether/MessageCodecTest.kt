@@ -15,6 +15,12 @@ class MessageCodecTest {
     private val codec = MessageCodec()
 
     @Test
+    fun aPongSaysTheServersTimeOrNot() {
+        assertEquals(PongPayload(1_234), codec.decode("""{"type":"pong","server_time_ms":1234}""")!!.second)
+        assertEquals(PongPayload(0), codec.decode("""{"type":"pong"}""")!!.second)
+    }
+
+    @Test
     fun changeTrackCarriesTrackQueueAndPlaying() {
         val json =
             codec.encode(
@@ -33,6 +39,25 @@ class MessageCodecTest {
         assertTrue("\"duration_ms\":180000" in json)
         assertTrue("\"playing\":true" in json)
         assertTrue("\"queue\":[{\"id\":\"a-B_c123456\"" in json)
+    }
+
+    /** Desktop's lines for a face, and what of a bad one is read. */
+    @Test
+    fun faceLines() {
+        val fox = RoomFace(tint = 3, pic = "fox")
+        assertEquals("""{"type":"set_face","face":{"tint":3,"pic":"fox"}}""", codec.encode(MessageTypes.SET_FACE, FacePayload(fox)))
+        assertEquals(
+            """{"type":"join_room","room_code":"ABCD2345","username":"Sam"}""",
+            codec.encode(MessageTypes.JOIN_ROOM, JoinRoomPayload("ABCD2345", "Sam")),
+            "no face, nothing said of it",
+        )
+        assertEquals(FacePayload(fox, "u"), codec.decode("""{"type":"user_face","user_id":"u","face":{"tint":3,"pic":"fox"}}""")!!.second)
+
+        fun face(json: String) = (codec.decode("""{"type":"join_request","user_id":"u","username":"n","face":$json}""")!!.second as JoinRequestPayload).face
+        for (bad in listOf("""{"pic":"../../etc/passwd"}""", """{"pic":"aaaaaaaaaaaaaaaaaaaaaaaaa"}""", """{"cover":"https://evil.com/a.jpg"}""")) {
+            assertEquals(RoomFace(), face(bad), bad)
+        }
+        assertEquals("https://i.ytimg.com/vi/x/0.jpg", face("""{"cover":"https://i.ytimg.com/vi/x/0.jpg"}""").cover)
     }
 
     /** Desktop's `guest_control_lines` (crates/listen-protocol): the same wire lines. */

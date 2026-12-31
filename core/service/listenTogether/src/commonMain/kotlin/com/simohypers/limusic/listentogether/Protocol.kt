@@ -29,6 +29,9 @@ object MessageTypes {
     /** Host: let guests control playback, or stop. The server drops it on a host change. */
     const val SET_GUEST_CONTROL = "set_guest_control"
 
+    /** A new face while in the room. */
+    const val SET_FACE = "set_face"
+
     const val ROOM_CREATED = "room_created"
     const val JOIN_REQUEST = "join_request"
     const val JOIN_APPROVED = "join_approved"
@@ -50,6 +53,9 @@ object MessageTypes {
 
     /** To the guests: the host turned guest control on or off. A host change turns it off silently. */
     const val GUEST_CONTROL = "guest_control"
+
+    /** To everyone else: somebody changed their face. */
+    const val USER_FACE = "user_face"
 
     // Device link (Limusic's sync server only): the phone as a remote for the desktop.
     const val JOIN_LINK = "join_link"
@@ -97,6 +103,7 @@ data class TrackInfo(
     /** Milliseconds. */
     val duration: Long = 0L,
     val thumbnail: String = "",
+    /** Who added it to the room's queue, by name. */
     val suggestedBy: String = "",
 )
 
@@ -109,12 +116,26 @@ private val COVER_HOST = Regex("https://(?:lh|yt|i)[0-9]*\\.(?:googleusercontent
  */
 fun isGoogleImage(url: String) = COVER_HOST.matchesAt(url, 0)
 
+/**
+ * What stands for a person in a room: a cover they picked, or one of the pictures every app ships, or
+ * their first letter, the last two on a colour. Nothing is ever uploaded.
+ */
+@Serializable
+data class RoomFace(
+    /** Null: by the name, the same on every screen. */
+    val tint: Int? = null,
+    val cover: String? = null,
+    /** The name of a bundled picture. One the reader doesn't have is drawn as the letter. */
+    val pic: String? = null,
+)
+
 @Serializable
 data class UserInfo(
     val userId: String = "",
     val username: String = "",
     val isHost: Boolean = false,
     val isConnected: Boolean = false,
+    val face: RoomFace = RoomFace(),
 )
 
 @Serializable
@@ -147,6 +168,14 @@ data class CreateRoomPayload(
 data class JoinRoomPayload(
     val roomCode: String = "",
     val username: String = "",
+    val face: RoomFace = RoomFace(),
+)
+
+/** `set_face`, and `user_face` with whose it is. */
+@Serializable
+data class FacePayload(
+    val face: RoomFace = RoomFace(),
+    val userId: String = "",
 )
 
 @Serializable
@@ -163,12 +192,18 @@ data class RejectJoinPayload(
     val reason: String = "",
 )
 
+@Serializable
+data class PongPayload(
+    /** When the server answered; 0 from one that doesn't say. */
+    val serverTime: Long = 0L,
+)
+
 /**
  * Every transport command, and the only message whose timing fields matter.
  *
  * [serverTime] and [capturedAtServerTime] are what let a late-arriving PLAY still land on the right
  * position: the receiver advances [position] by however long the frame spent in flight, measured on
- * the SERVER's clock rather than its own. See [ServerClock.positionAt].
+ * the SERVER's clock rather than its own. See [ServerClock.heard].
  */
 @Serializable
 data class PlaybackActionPayload(
@@ -241,6 +276,7 @@ data class RoomCreatedPayload(
 data class JoinRequestPayload(
     val userId: String = "",
     val username: String = "",
+    val face: RoomFace = RoomFace(),
 )
 
 @Serializable
@@ -260,6 +296,7 @@ data class JoinRejectedPayload(
 data class UserJoinedPayload(
     val userId: String = "",
     val username: String = "",
+    val face: RoomFace = RoomFace(),
 )
 
 @Serializable

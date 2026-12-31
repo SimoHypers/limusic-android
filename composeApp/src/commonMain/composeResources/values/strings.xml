@@ -814,7 +814,12 @@
     <string name="ltd_leave_hint_host">Someone else in the room takes over as host</string>
     <string name="ltd_leave_room">Leave the room</string>
     <string name="ltd_make_host_hint">%1$s controls the music from now on</string>
-    <string name="ltd_offline">Offline</string>
+    <string name="ltd_reconnecting">Reconnecting…</string>
+    <string name="ltd_choose_picture">Choose your picture</string>
+    <string name="ltd_picture_hint">Everyone in the room sees it, and it shows on the songs you add.</string>
+    <string name="ltd_picture_letter">Your first letter</string>
+    <string name="ltd_picture_number">Picture %1$d of %2$d</string>
+    <string name="ltd_added_by_you">Added by you</string>
     <string name="ltd_people">People · %1$d</string>
     <string name="ltd_remove_from_room">Remove from the room</string>
     <string name="ltd_remove_hint">%1$s leaves the room</string>
@@ -1450,6 +1455,8 @@
     <string name="friends_no_answer">%1$s did not answer</string>
     <string name="friends_invite_friend">Invite a friend</string>
     <string name="friends_invited">Invited</string>
+    <string name="friends_invite_along">Invite to listen with you</string>
+    <string name="friends_invited_them">Invited %1$s. You listen together as soon as they join.</string>
     <string name="friends_sent_song">%1$s sent you %2$s</string>
     <string name="friends_last_played">Last played</string>
     <string name="friends_send_playing">Send what you're playing</string>

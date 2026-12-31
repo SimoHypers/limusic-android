@@ -28,6 +28,7 @@ class InvitedByNameTest {
             leo.expect(listOf("Maya"))
 
             val maya = phone()
+            maya.setFace(RoomFace(pic = "fox"))
             maya.joinRoom(room, "Maya")
             assertEquals(room, maya.until { it.roomCode != null || it.error != null }.roomCode)
             // Opened for her, so she may control it until he says no. His rooms for anybody are not asked.
@@ -38,11 +39,23 @@ class InvitedByNameTest {
             leo.setAllowGuests(false, forFriends = true)
             maya.until { !it.guestControl }
 
+            // Her face came with her, and his new one goes to her while they are in the room.
+            assertEquals(RoomFace(pic = "fox"), leo.until { it.members.size == 2 }.members.last().face)
+            leo.setFace(RoomFace(tint = 3))
+            maya.until { s -> s.members.any { it.username == "Leo" && it.face == RoomFace(tint = 3) } }
+
             val other = phone()
             other.joinRoom(room, "Maya")
             // The server tells two of one name apart, and the second one asks like anybody.
             assertEquals(listOf("Maya 2"), leo.until { it.joinRequests.isNotEmpty() }.joinRequests.map { it.username })
             assertEquals(null, other.state.value.roomCode)
-            listOf(maya, other, leo).forEach { it.disconnect() }
+            // One who gives up is no longer at the door.
+            other.disconnect()
+            leo.until { it.joinRequests.isEmpty() }
+
+            // Closing the app is a goodbye, not a dropped connection.
+            maya.leaveForGood()
+            leo.until { it.members.size == 1 }
+            listOf(maya, leo).forEach { it.disconnect() }
         }
 }

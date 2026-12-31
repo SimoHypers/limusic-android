@@ -21,5 +21,8 @@ object ListenTogetherPrefs {
     /** The same for a room opened for a friend, on when unset: the host picked who comes in. */
     const val FRIENDS_CONTROL = "lt_friends_control"
 
+    /** The picture picked for rooms, as desktop saves its own (`native_lt_face`): the wire's JSON. */
+    const val FACE = "lt_face"
+
     const val DEFAULT_SERVER_URL = ListenTogetherClient.DEFAULT_SERVER_URL
 }
