@@ -232,8 +232,7 @@ class ListenTogetherClient(
         Logger.i(TAG, "Connecting to $url")
         val live = client.webSocketSession(url)
         session = live
-        // Limusic's server stamps times with its wall clock and its pong carries none, so the
-        // device's own wall clock stands in for it, as on desktop.
+        // The device's own wall clock stands in for the server's until a message brings its time.
         serverClock.assumeServerTime(Clock.System.now().toEpochMilliseconds())
 
         try {
@@ -278,10 +277,22 @@ class ListenTogetherClient(
                 Logger.w(TAG, "Undecodable frame dropped (${text.length} chars)")
                 continue
             }
+            stampOf(decoded.second)?.let(serverClock::heard)
             handleMessage(decoded.first, decoded.second)
         }
         Logger.i(TAG, "Read loop ended; socket closed")
     }
+
+    /** The server's time as it sent [payload], for the messages that say it. */
+    private fun stampOf(payload: Any?): Long? =
+        when (payload) {
+            is JoinApprovedPayload -> payload.state?.lastUpdate
+            is ReconnectedPayload -> payload.state?.lastUpdate
+            is LinkJoinedPayload -> payload.state.lastUpdate
+            is SyncStatePayload -> payload.lastUpdate
+            is PlaybackActionPayload -> payload.serverTime
+            else -> null
+        }?.takeIf { it > 0L }
 
     private suspend fun handleMessage(
         type: String,

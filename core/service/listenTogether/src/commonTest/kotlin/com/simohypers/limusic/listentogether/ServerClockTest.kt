@@ -24,4 +24,27 @@ class ServerClockTest {
         // A time in the future never rewinds the position.
         assertEquals(500L, clock.positionAt(500L, 20_000L, isPlaying = true))
     }
+
+    @Test
+    fun aClockSetWrongGivesWayToTheServers() {
+        var elapsedRealtime = 1_000L
+        val clock = ServerClock { elapsedRealtime }
+        fun reads(phoneIsAheadBy: Long): Long {
+            clock.assumeServerTime(100_000L + phoneIsAheadBy)
+            elapsedRealtime += 80L
+            clock.heard(100_000L)
+            return clock.positionAt(500L, 100_000L, isPlaying = true)
+        }
+        assertEquals(580L, reads(0), "a right clock keeps the time the message took")
+        assertEquals(500L, reads(30_000))
+        assertEquals(500L, reads(-30_000))
+        elapsedRealtime += 2_000L
+        assertEquals(2_500L, clock.positionAt(500L, 100_000L, isPlaying = true), "and it runs on from there")
+
+        // One that came five seconds late sets the clock back until the next one.
+        clock.assumeServerTime(100_000L)
+        clock.heard(95_000L)
+        clock.heard(100_000L)
+        assertEquals(100_000L, clock.now())
+    }
 }
