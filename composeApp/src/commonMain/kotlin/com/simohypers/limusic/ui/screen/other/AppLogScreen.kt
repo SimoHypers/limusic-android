@@ -63,6 +63,7 @@ import com.simohypers.limusic.expect.copyToClipboard
 import com.simohypers.limusic.getPlatform
 import com.simohypers.limusic.ui.component.Chip
 import com.simohypers.limusic.ui.component.EndOfPage
+import com.simohypers.limusic.ui.component.NamedIcon
 import com.simohypers.limusic.ui.component.RippleIconButton
 import com.simohypers.limusic.ui.icon.ArrowBackIosNew
 import com.simohypers.limusic.ui.icon.Close
@@ -446,7 +447,7 @@ private fun LogSearchField(
             if (query.isNotEmpty()) {
                 {
                     IconButton(onClick = { onQueryChange("") }) {
-                        Icon(LimusicIcons.Close, contentDescription = null)
+                        NamedIcon(LimusicIcons.Close)
                     }
                 }
             } else {

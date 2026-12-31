@@ -40,7 +40,6 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -109,6 +108,7 @@ import com.simohypers.limusic.ui.icon.LimusicIcons
 import com.simohypers.limusic.ui.icon.Subtitles
 import com.simohypers.limusic.ui.icon.SubtitlesOff
 import com.simohypers.limusic.expect.ui.PlatformBackHandler
+import com.simohypers.limusic.ui.component.NamedIcon
 import com.simohypers.limusic.ui.screen.player.artworkPageKey
 import com.simohypers.limusic.ui.screen.player.content.immersive.ImmersiveBottomCluster
 import com.simohypers.limusic.ui.screen.player.content.immersive.ImmersiveHeaderActions
@@ -1175,7 +1175,7 @@ private fun ImmersiveArtworkPage(
                                             onClick = { actions.onEnterFullscreenVideo() },
                                             modifier = Modifier.align(Alignment.TopEnd),
                                         ) {
-                                            Icon(imageVector = LimusicIcons.Fullscreen, contentDescription = "", tint = Color.White)
+                                            NamedIcon(imageVector = LimusicIcons.Fullscreen, tint = Color.White)
                                         }
                                         Row(
                                             modifier = Modifier.align(Alignment.Center).fillMaxWidth(),
@@ -1185,9 +1185,8 @@ private fun ImmersiveArtworkPage(
                                                 onClick = { actions.onUIEvent(UIEvent.Backward) },
                                                 modifier = Modifier.size(48.dp).clip(CircleShape),
                                             ) {
-                                                Icon(
+                                                NamedIcon(
                                                     imageVector = LimusicIcons.Replay5,
-                                                    contentDescription = "",
                                                     tint = Color.White,
                                                     modifier = Modifier.size(36.dp).alpha(0.8f),
                                                 )
@@ -1196,9 +1195,8 @@ private fun ImmersiveArtworkPage(
                                                 onClick = { actions.onUIEvent(UIEvent.Forward) },
                                                 modifier = Modifier.size(48.dp).clip(CircleShape),
                                             ) {
-                                                Icon(
+                                                NamedIcon(
                                                     imageVector = LimusicIcons.Forward5,
-                                                    contentDescription = "",
                                                     tint = Color.White,
                                                     modifier = Modifier.size(36.dp).alpha(0.8f),
                                                 )
@@ -1209,9 +1207,8 @@ private fun ImmersiveArtworkPage(
                                                 onClick = { onToggleSubtitle() },
                                                 modifier = Modifier.align(Alignment.BottomEnd),
                                             ) {
-                                                Icon(
+                                                NamedIcon(
                                                     imageVector = if (showSubtitle) LimusicIcons.SubtitlesOff else LimusicIcons.Subtitles,
-                                                    contentDescription = "",
                                                     tint = Color.White,
                                                 )
                                             }

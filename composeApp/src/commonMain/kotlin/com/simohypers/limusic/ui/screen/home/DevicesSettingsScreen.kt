@@ -98,6 +98,7 @@ import limusic.composeapp.generated.resources.devices_share_hint
 import limusic.composeapp.generated.resources.devices_share_off_there
 import androidx.compose.material3.TextButton
 import com.simohypers.limusic.domain.repository.DeviceLinkRepository
+import com.simohypers.limusic.ui.component.NamedIcon
 import limusic.composeapp.generated.resources.devices_share_title
 import limusic.composeapp.generated.resources.devices_share_message
 import limusic.composeapp.generated.resources.devices_share_not_now
@@ -361,7 +362,7 @@ private fun DeviceCard(
                     }
                 }
                 IconButton(onClick = onMore) {
-                    Icon(LimusicIcons.MoreVert, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    NamedIcon(LimusicIcons.MoreVert, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             track?.let {

@@ -90,6 +90,7 @@ import com.simohypers.limusic.ui.component.ExplicitBadge
 import com.simohypers.limusic.ui.component.HeartCheckBox
 import com.simohypers.limusic.ui.component.LyricsOffsetBar
 import com.simohypers.limusic.ui.component.LyricsView
+import com.simohypers.limusic.ui.component.NamedIcon
 import com.simohypers.limusic.ui.component.PlayPauseButton
 import com.simohypers.limusic.ui.component.hasTiming
 import com.simohypers.limusic.ui.component.doubleTapToLike
@@ -426,9 +427,8 @@ internal fun ExpressiveArtworkCardPage(
                                                 },
                                                 modifier = Modifier.align(Alignment.TopEnd),
                                             ) {
-                                                Icon(
+                                                NamedIcon(
                                                     imageVector = LimusicIcons.Fullscreen,
-                                                    contentDescription = "",
                                                     // Over-video control, not a semantic surface
                                                     // foreground — stays white like Classic.
                                                     tint = Color.White,
@@ -454,10 +454,9 @@ internal fun ExpressiveArtworkCardPage(
                                                         actions.onUIEvent(UIEvent.Backward)
                                                     },
                                                 ) {
-                                                    Icon(
+                                                    NamedIcon(
                                                         imageVector = LimusicIcons.Replay5,
                                                         tint = Color.White,
-                                                        contentDescription = "",
                                                         modifier =
                                                             Modifier
                                                                 .size(36.dp)
@@ -478,10 +477,9 @@ internal fun ExpressiveArtworkCardPage(
                                                         actions.onUIEvent(UIEvent.Forward)
                                                     },
                                                 ) {
-                                                    Icon(
+                                                    NamedIcon(
                                                         imageVector = LimusicIcons.Forward5,
                                                         tint = Color.White,
-                                                        contentDescription = "",
                                                         modifier =
                                                             Modifier
                                                                 .size(36.dp)
@@ -496,14 +494,13 @@ internal fun ExpressiveArtworkCardPage(
                                                     },
                                                     modifier = Modifier.align(Alignment.BottomEnd),
                                                 ) {
-                                                    Icon(
+                                                    NamedIcon(
                                                         imageVector =
                                                             if (internalShowSubtitle) {
                                                                 LimusicIcons.SubtitlesOff
                                                             } else {
                                                                 LimusicIcons.Subtitles
                                                             },
-                                                        contentDescription = "",
                                                         tint = Color.White,
                                                     )
                                                 }

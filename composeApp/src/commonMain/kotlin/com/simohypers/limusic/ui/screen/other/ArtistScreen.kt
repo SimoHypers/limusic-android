@@ -124,6 +124,7 @@ import com.simohypers.limusic.ui.component.HomeItemVideo
 import com.simohypers.limusic.ui.component.PillIconButton
 import com.simohypers.limusic.ui.component.ActionButton
 import com.simohypers.limusic.ui.component.MenuSheet
+import com.simohypers.limusic.ui.component.NamedIcon
 import com.simohypers.limusic.ui.component.NowPlayingBottomSheet
 import com.simohypers.limusic.ui.component.SongFullWidthItems
 import com.simohypers.limusic.ui.component.pillSurface
@@ -536,9 +537,8 @@ fun ArtistScreen(
                                     ) {
                                         if (artistMotion != null) {
                                             IconButton(onClick = { showHeaderVideo = !showHeaderVideo }, modifier = Modifier.size(40.dp)) {
-                                                Icon(
+                                                NamedIcon(
                                                     imageVector = if (showHeaderVideo) LimusicIcons.MovieOff else LimusicIcons.Movie,
-                                                    contentDescription = null,
                                                     tint = MaterialTheme.colorScheme.onSurface,
                                                 )
                                             }

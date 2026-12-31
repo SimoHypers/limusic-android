@@ -25,10 +25,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.simohypers.limusic.ui.theme.LocalFlatProgressBar
 import kotlin.math.roundToInt
+import limusic.composeapp.generated.resources.Res
+import limusic.composeapp.generated.resources.seek
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Seekable wavy progress bar for the M3 Expressive Now Playing style, built on material3's
@@ -79,6 +85,8 @@ fun WavySeekBar(
         label = "wavySeekBarThumbMorph",
     )
 
+    val seekName = stringResource(Res.string.seek)
+
     fun fractionAt(x: Float): Float = if (widthPx <= 0) 0f else (x / widthPx).coerceIn(0f, 1f)
 
     Box(
@@ -89,6 +97,14 @@ fun WavySeekBar(
                 // ~40dp hit area — comfortably taller than the wave itself.
                 .height(40.dp)
                 .onSizeChanged { widthPx = it.width }
+                .semantics(mergeDescendants = true) {
+                    contentDescription = seekName
+                    setProgress {
+                        onSliderChange(it.coerceIn(0f, 1f) * 100f)
+                        onSliderChangeFinished()
+                        true
+                    }
+                }
                 .pointerInput(Unit) {
                     detectTapGestures { offset ->
                         val fraction = fractionAt(offset.x)

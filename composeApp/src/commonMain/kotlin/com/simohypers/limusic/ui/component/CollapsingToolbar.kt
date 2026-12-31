@@ -360,9 +360,8 @@ private fun Toolbar(
                             .padding(16.dp)
                             .size(24.dp),
                 ) {
-                    Icon(
+                    NamedIcon(
                         imageVector = LimusicIcons.ArrowBackIosNew,
-                        contentDescription = null,
                         tint = Color.White,
                     )
                 }

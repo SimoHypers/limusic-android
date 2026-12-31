@@ -69,6 +69,7 @@ import com.simohypers.limusic.extension.elapsedLabel
 import com.simohypers.limusic.extension.lengthLabel
 import com.simohypers.limusic.extension.rememberIsInPipMode
 import com.simohypers.limusic.extension.smoothScrimBrush
+import com.simohypers.limusic.ui.component.NamedIcon
 import com.simohypers.limusic.ui.component.NowPlayingBottomSheet
 import com.simohypers.limusic.ui.component.RippleIconButton
 import com.simohypers.limusic.ui.icon.ArrowBackIosNew
@@ -395,10 +396,9 @@ fun FullscreenPlayer(
                                     sharedViewModel.onUIEvent(UIEvent.Previous)
                                 },
                             ) {
-                                Icon(
+                                NamedIcon(
                                     imageVector = LimusicIcons.SkipPrevious,
                                     tint = if (controllerState.isPreviousAvailable) Color.White else Color.DarkGray,
-                                    contentDescription = "",
                                     modifier =
                                         Modifier
                                             .size(36.dp),
@@ -420,10 +420,9 @@ fun FullscreenPlayer(
                                     sharedViewModel.onUIEvent(UIEvent.Backward)
                                 },
                             ) {
-                                Icon(
+                                NamedIcon(
                                     imageVector = LimusicIcons.Replay5,
                                     tint = Color.White,
-                                    contentDescription = "",
                                     modifier =
                                         Modifier
                                             .size(36.dp),
@@ -447,19 +446,17 @@ fun FullscreenPlayer(
                             ) {
                                 Crossfade(controllerState.isPlaying) {
                                     if (it) {
-                                        Icon(
+                                        NamedIcon(
                                             imageVector = LimusicIcons.Pause,
                                             tint = Color.White,
-                                            contentDescription = "",
                                             modifier =
                                                 Modifier
                                                     .size(48.dp),
                                         )
                                     } else {
-                                        Icon(
+                                        NamedIcon(
                                             imageVector = LimusicIcons.PlayArrow,
                                             tint = Color.White,
-                                            contentDescription = "",
                                             modifier =
                                                 Modifier
                                                     .size(48.dp),
@@ -483,10 +480,9 @@ fun FullscreenPlayer(
                                     sharedViewModel.onUIEvent(UIEvent.Forward)
                                 },
                             ) {
-                                Icon(
+                                NamedIcon(
                                     imageVector = LimusicIcons.Forward5,
                                     tint = Color.White,
-                                    contentDescription = "",
                                     modifier =
                                         Modifier
                                             .size(36.dp),
@@ -509,10 +505,9 @@ fun FullscreenPlayer(
                                     sharedViewModel.onUIEvent(UIEvent.Next)
                                 },
                             ) {
-                                Icon(
+                                NamedIcon(
                                     imageVector = LimusicIcons.SkipNext,
                                     tint = if (controllerState.isNextAvailable) Color.White else Color.DarkGray,
-                                    contentDescription = "",
                                     modifier =
                                         Modifier
                                             .size(36.dp),
@@ -698,19 +693,17 @@ fun FullscreenPlayer(
                                     ) {
                                         Crossfade(shouldShowSubtitle) {
                                             if (it) {
-                                                Icon(
+                                                NamedIcon(
                                                     imageVector = LimusicIcons.SubtitlesOff,
                                                     tint = Color.White,
-                                                    contentDescription = "",
                                                     modifier =
                                                         Modifier
                                                             .size(24.dp),
                                                 )
                                             } else {
-                                                Icon(
+                                                NamedIcon(
                                                     imageVector = LimusicIcons.Subtitles,
                                                     tint = Color.White,
-                                                    contentDescription = "",
                                                     modifier =
                                                         Modifier
                                                             .size(24.dp),
@@ -735,10 +728,9 @@ fun FullscreenPlayer(
                                             navController.navigateUp()
                                         },
                                     ) {
-                                        Icon(
+                                        NamedIcon(
                                             imageVector = LimusicIcons.FullscreenExit,
                                             tint = Color.White,
-                                            contentDescription = "",
                                             modifier =
                                                 Modifier
                                                     .size(24.dp),

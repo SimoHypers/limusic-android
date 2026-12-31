@@ -31,7 +31,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -76,6 +75,7 @@ import com.simohypers.limusic.ui.component.AlbumMenu
 import com.simohypers.limusic.ui.component.HomeItemContentPlaylist
 import com.simohypers.limusic.ui.component.LibrarySectionHeader
 import com.simohypers.limusic.ui.component.LimusicLoader
+import com.simohypers.limusic.ui.component.NamedIcon
 import com.simohypers.limusic.ui.component.SongFullWidthItems
 import com.simohypers.limusic.ui.component.rememberHolderPainter
 import com.simohypers.limusic.ui.component.selection.TrackSelection
@@ -472,11 +472,11 @@ private fun TopResultCard(
                         .clickable(onClick = play),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(LimusicIcons.PlayArrow, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary)
+                    NamedIcon(LimusicIcons.PlayArrow, tint = MaterialTheme.colorScheme.onPrimary)
                 }
                 if (menu != null) {
                     IconButton(onClick = menu) {
-                        Icon(LimusicIcons.MoreVert, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        NamedIcon(LimusicIcons.MoreVert, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 } else {
                     Spacer(Modifier.width(12.dp))

@@ -265,7 +265,7 @@ internal fun QueueTopBar(
     val view = remember(items, current) { queueView(items, current) }
     Row(verticalAlignment = Alignment.CenterVertically, modifier = modifier.padding(start = 4.dp, end = 8.dp)) {
         IconButton(onClick = onClose) {
-            Icon(LimusicIcons.KeyboardArrowDown, contentDescription = null, tint = colors.content)
+            NamedIcon(LimusicIcons.KeyboardArrowDown, tint = colors.content)
         }
         Column(Modifier.weight(1f)) {
             Text(stringResource(Res.string.queue), style = typo().titleMedium, color = colors.content)
@@ -615,16 +615,16 @@ internal fun SongHeader(
         }
         if (onAddToPlaylist != null) {
             IconButton(onClick = onAddToPlaylist, modifier = Modifier.size(40.dp)) {
-                Icon(LimusicIcons.PlaylistAdd, contentDescription = null, tint = colors.content)
+                NamedIcon(LimusicIcons.PlaylistAdd, tint = colors.content)
             }
         }
         if (onLike != null) {
             IconButton(onClick = onLike, modifier = Modifier.size(40.dp)) {
-                Icon(if (liked) LimusicIcons.Favorite else LimusicIcons.FavoriteBorder, contentDescription = null, tint = colors.content)
+                NamedIcon(if (liked) LimusicIcons.Favorite else LimusicIcons.FavoriteBorder, tint = colors.content)
             }
         }
         IconButton(onClick = onMore, modifier = Modifier.size(40.dp)) {
-            Icon(LimusicIcons.MoreVert, contentDescription = null, tint = colors.content)
+            NamedIcon(LimusicIcons.MoreVert, tint = colors.content)
         }
     }
 }
