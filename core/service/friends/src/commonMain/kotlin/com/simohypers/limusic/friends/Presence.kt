@@ -3,8 +3,8 @@ package com.simohypers.limusic.friends
 /** This much of a song has to be heard before friends see it: skipping past ten sends one, not ten. */
 internal const val COUNTS = 3_000L
 
-/** And this long after it stopped they still do: a pause for the door is not the end of it. */
-private const val LINGERS = 60_000L
+/** And this long after it stopped they still do: the gap before the next song is not the end of it. */
+private const val LINGERS = 10_000L
 
 /** Nobody touched the app and nothing played for this long: idle. */
 private const val IDLE = 10 * 60_000L

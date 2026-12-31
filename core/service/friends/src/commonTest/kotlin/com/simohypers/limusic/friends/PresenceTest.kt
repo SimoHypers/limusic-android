@@ -64,7 +64,7 @@ class PresenceTest {
         d.song("a")
         assertEquals(nothing, d.wait(300))
         // Skipping through songs: what friends see stays, but not for ever.
-        repeat(29) {
+        repeat(4) {
             d.song("b")
             assertEquals(nothing, d.wait(1))
             d.song("c")
@@ -86,11 +86,11 @@ class PresenceTest {
         assertEquals(nothing, d.wait(1))
         assertEquals(listOf("a"), d.wait(1))
         d.playing(false)
-        assertEquals(nothing, d.wait(59))
+        assertEquals(nothing, d.wait(9))
         d.playing(true)
-        assertEquals(nothing, d.wait(59), "back in time, and the minute starts over")
+        assertEquals(nothing, d.wait(9), "back in time, and the wait starts over")
         d.playing(false)
-        assertEquals(listOf("stop"), d.wait(60))
+        assertEquals(listOf("stop"), d.wait(10))
         d.playing(true)
         assertEquals(listOf("a"), d.wait(0), "it was heard already")
     }
