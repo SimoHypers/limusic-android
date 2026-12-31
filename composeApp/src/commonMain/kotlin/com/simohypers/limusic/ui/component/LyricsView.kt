@@ -60,6 +60,7 @@ import com.simohypers.limusic.ui.component.lyrics.BreakNote
 import com.simohypers.limusic.ui.component.lyrics.LyricsGlide
 import com.simohypers.limusic.ui.component.lyrics.SCROLL_LEAD_MS
 import com.simohypers.limusic.ui.component.lyrics.SungWords
+import com.simohypers.limusic.ui.component.lyrics.endOf
 import com.simohypers.limusic.ui.component.lyrics.LyricLevels
 import com.simohypers.limusic.ui.component.lyrics.rememberSweepPlayhead
 import com.simohypers.limusic.ui.component.lyrics.spread
@@ -136,6 +137,29 @@ internal fun List<TimedLineIndex>.activeIndexAt(nowMs: Long): Int {
     }
     return if (ans >= 0) this[ans].index else -1
 }
+
+/** When each line's last word ends, its background vocals' included: 0 for a line nobody timed by the word. */
+internal fun sungUntil(
+    lines: List<Line>,
+    syncType: String?,
+): List<Long> =
+    lines.map { l ->
+        if (syncType != "RICH_SYNCED" || l.startTimeMs.toLongOrNull() == null) return@map 0L
+        listOfNotNull(l.words, l.background).maxOf { part ->
+            parseRichSyncWords(part, l.startTimeMs, l.endTimeMs)?.let { it.endOf(it.words.lastIndex) } ?: 0L
+        }
+    }
+
+/**
+ * The lines being sung at [nowMs], as desktop has it (#926). [active], the last one to start, is until
+ * the next one starts; a line before it is while it still has words to come, sung over the lines
+ * after it by another singer or as background vocals. [until] is [sungUntil].
+ */
+internal fun sungAt(
+    until: List<Long>,
+    active: Int,
+    nowMs: Long,
+): List<Int> = if (active < 0) emptyList() else (0 until active).filter { nowMs < until[it] } + active
 
 /**
  * Builds a [Map] from each ORIGINAL line index to its closest synced translated `words`
@@ -319,6 +343,11 @@ fun LyricsView(
             if (now <= 0L) -1 else timedLineIndexes.activeIndexAt(now)
         }
     }
+    val lineEnds = remember(displayLines, syncType) { sungUntil(displayLines, syncType) }
+    // Two singers at once are two lines lit, each until its own last word.
+    val sungLines by remember(timedLineIndexes, songLyricsOffsetMs, lineEnds) {
+        derivedStateOf { sungAt(lineEnds, currentLineIndex, lyricsMs()) }
+    }
     // The page moves to a line before it is sung, so the line lands as the singer reaches it rather
     // than sliding in under the first word. Its highlight still waits for its cue.
     val scrollLineIndex by remember(timedLineIndexes, songLyricsOffsetMs) {
@@ -391,7 +420,7 @@ fun LyricsView(
                     translated = translatedWords,
                     translationLit = translationLit,
                     translationShown = translationShown,
-                    isCurrent = index == currentLineIndex,
+                    isCurrent = index in sungLines,
                     isPast = currentLineIndex >= 0 && index < currentLineIndex,
                     plain = plain,
                     playhead = playhead,
