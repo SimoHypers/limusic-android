@@ -1529,7 +1529,7 @@ internal class CrossfadeExoPlayerAdapter(
 
     override val livePosition: Long?
         get() {
-            val player = currentPlayer?.takeIf { castRemotePlayer == null } ?: return null
+            val player = currentPlayer?.takeIf { castRemotePlayer == null && it.mediaItemCount > 0 } ?: return null
             val read = readAt[player]
             var at: Long
             var position: Long

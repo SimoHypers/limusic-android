@@ -490,8 +490,8 @@ class FriendsViewModel(
     /** In a room there is nobody to ask to listen along, only friends to call in. */
     val inRoom: StateFlow<Boolean> = room.map { it.inRoom }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), room.value.inRoom)
 
-    /** Who was called into the room this phone hosts. */
-    private val invited = MutableStateFlow(emptySet<String>())
+    /** Who was called into the room this phone hosts, each with a mark of that one call. */
+    private val invited = MutableStateFlow(emptyMap<String, Any>())
 
     /** Whether each friend can be called into a room from here. */
     val calls: StateFlow<Map<String, Call>> =
@@ -502,9 +502,12 @@ class FriendsViewModel(
     init {
         viewModelScope.launch {
             // Whoever was called into a room can be called into the next, and back once they left again.
+            var last: String? = null
             room.map { it.roomCode to it.others() }.distinctUntilChanged().collect { (code, others) ->
                 val here = view.value.friends.filter { it.name in others }.map { it.id }.toSet()
-                invited.update { if (code == null) emptySet() else it - here }
+                val left = last != null && code != last
+                last = code
+                invited.update { if (left) emptyMap() else it - here }
             }
         }
     }
@@ -523,16 +526,19 @@ class FriendsViewModel(
         id: String,
         call: suspend () -> Unit,
     ) {
-        invited.update { it + id }
+        val mark = Any()
+        // Not a later call to the same friend, which stands for its own time.
+        val drop = { invited.update { if (it[id] === mark) it - id else it } }
+        invited.update { it + (id to mark) }
         try {
             call()
         } catch (e: FriendsError) {
-            invited.update { it - id }
+            drop()
             throw e
         }
         viewModelScope.launch {
             delay(INVITE_LASTS)
-            invited.update { it - id }
+            drop()
         }
     }
 
