@@ -430,7 +430,6 @@
     <string name="shuffle_whole_queue">Mezclar toda la cola</string>
     <string name="shuffle_whole_queue_hint">"Aleatorio" mezcla las canciones agregadas con "Agregar a la cola" junto con la lista actual. Si la desactivas, se reproducirán al final en el orden en que las añadiste. "Agregar a continuación" siempre se reproduce justo después.</string>
     <string name="playback_speed_pitch"><![CDATA[Tempo y tono de reproducción]]></string>
-    <string name="playback_speed_pitch_disabled"><![CDATA[Tempo y tono de reproducción (desactivado cuando el crossfade esta activado)]]></string>
     <string name="playback_speed">Velocidad de reproducción</string>
     <string name="pitch">Tono</string>
     <string name="error_occurred">Ocurrió un error</string>
@@ -619,7 +618,6 @@
     <string name="home_offline_subtitle">Revisa tu conexión de internet e intenta otra vez, o escucha tu música descargada.</string>
     <string name="listen_to_downloaded">Escuchar música descargada</string>
     <string name="playing_on_device">Reproduciendo en %1$s</string>
-    <string name="not_available_while_casting">No disponible mientras transmites</string>
     <string name="audio_output">Salida de audio</string>
     <string name="audio_output_playing_here">Reproduciendo aquí</string>
     <string name="audio_output_cast">Transmitir</string>
@@ -1137,7 +1135,6 @@
     <string name="comment_gone">Ese comentario ya no existe.</string>
     <string name="keep_updated">Mantener actualizada</string>
     <string name="keep_updated_description">Canciones añadidas a esta se descargan también, se revisa una vez al día</string>
-    <string name="keep_updated_by_library">Activo mientras Mantener la biblioteca descargada esta activo</string>
     <string name="pause_at_zero_volume">Pausar al 0% de volumen</string>
     <string name="pause_at_zero_volume_hint">Bajar todo el volumen pausa, subir el volumen continua reproduciendo.</string>
     <string name="playback_bot_check">YouTube está bloqueando canciones en esta red por ahora. Intenta otra vez en un minuto o cambia entre Wi-Fi y datos mobiles.</string>

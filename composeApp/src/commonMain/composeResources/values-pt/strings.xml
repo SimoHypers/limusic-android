@@ -430,7 +430,6 @@
     <string name="shuffle_whole_queue">Baralhar toda a fila</string>
     <string name="shuffle_whole_queue_hint">O aleatório mistura com a lista de reprodução as músicas que adicionaste com Adicionar à fila. Se desativares, tocam depois dela, pela ordem em que as adicionaste. Reproduzir a seguir toca sempre a seguir.</string>
     <string name="playback_speed_pitch"><![CDATA[Velocidade e tom de reprodução]]></string>
-    <string name="playback_speed_pitch_disabled"><![CDATA[Velocidade e tom de reprodução (indisponível com o crossfade ativo)]]></string>
     <string name="playback_speed">Velocidade de reprodução</string>
     <string name="pitch">Tom</string>
     <string name="error_occurred">Ocorreu um erro</string>
@@ -619,7 +618,6 @@
     <string name="home_offline_subtitle">Verifica a tua ligação à Internet e tenta novamente, ou ouve a tua música descarregada.</string>
     <string name="listen_to_downloaded">Ouvir música descarregada</string>
     <string name="playing_on_device">A reproduzir em %1$s</string>
-    <string name="not_available_while_casting">Indisponível durante a transmissão</string>
     <string name="audio_output">Saída de áudio</string>
     <string name="audio_output_playing_here">A reproduzir aqui</string>
     <string name="audio_output_cast">Transmitir</string>
@@ -1139,7 +1137,6 @@
     <string name="comment_gone">Esse comentário já não existe.</string>
     <string name="keep_updated">Manter atualizada</string>
     <string name="keep_updated_description">As músicas que lhe forem adicionadas também são descarregadas, com uma verificação por dia</string>
-    <string name="keep_updated_by_library">Ativado enquanto a opção «Manter a biblioteca descarregada» estiver ativa</string>
     <string name="playback_bot_check">O YouTube está a bloquear músicas nesta rede por agora. Tenta novamente dentro de um minuto ou alterna entre Wi-Fi e dados móveis.</string>
     <string name="devices_share">Partilhar histórico e pesquisas</string>
     <string name="devices_share_hint">Funciona quando está ativo nos dois dispositivos. As tuas reproduções e pesquisas recentes passam a ir nos dois sentidos enquanto ambas as aplicações estiverem abertas.</string>

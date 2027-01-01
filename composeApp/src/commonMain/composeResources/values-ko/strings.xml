@@ -56,7 +56,6 @@
     <string name="download_missing_rereads">이후 추가된 곡도 저장</string>
     <string name="keep_updated">최신 상태 유지</string>
     <string name="keep_updated_description">재생목록에 추가된 곡도 자동 저장(하루에 한 번 확인)</string>
-    <string name="keep_updated_by_library">'보관함 오프라인 저장 유지'가 켜져 있는 동안 켜짐</string>
     <string name="download_missing">누락된 곡 저장</string>
     <string name="downloading_progress">%2$d곡 중 %1$d곡 저장 중</string>
     <string name="download_progress_short">%2$d곡 중 %1$d곡</string>
@@ -437,7 +436,6 @@
     <string name="could_not_load_song_info">곡 정보를 불러올 수 없습니다</string>
     <string name="opening_link">링크 여는 중</string>
     <string name="playback_speed_pitch"><![CDATA[재생 속도 및 음높이]]></string>
-    <string name="playback_speed_pitch_disabled"><![CDATA[재생 속도 및 음높이(크로스페이드 사용 시 비활성화됨)]]></string>
     <string name="playback_speed">재생 속도</string>
     <string name="pitch">음높이</string>
     <string name="error_occurred">오류가 발생했습니다</string>
@@ -644,7 +642,6 @@
     <string name="home_offline_subtitle">인터넷 연결을 확인하고 다시 시도하거나 오프라인 저장된 음악을 감상하세요.</string>
     <string name="listen_to_downloaded">오프라인 저장된 음악 듣기</string>
     <string name="playing_on_device">%1$s에서 재생 중</string>
-    <string name="not_available_while_casting">전송 중에는 사용할 수 없음</string>
     <string name="audio_output">오디오 출력</string>
     <string name="audio_output_playing_here">이 기기에서 재생 중</string>
     <string name="audio_output_cast">전송</string>

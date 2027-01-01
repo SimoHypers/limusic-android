@@ -58,7 +58,6 @@
     <string name="download_missing_rereads">Também baixa novas músicas adicionadas</string>
     <string name="keep_updated">Manter atualizado</string>
     <string name="keep_updated_description">Novas músicas adicionadas são baixadas, executando uma verificação uma vez por dia</string>
-    <string name="keep_updated_by_library">Ativo com “Manter biblioteca baixada”</string>
     <string name="download_missing">Baixar o que falta</string>
     <string name="downloading_progress">Baixando %1$d de %2$d</string>
     <string name="download_progress_short">%1$d de %2$d</string>
@@ -444,7 +443,6 @@
     <string name="could_not_load_song_info">Erro ao carregar dados da música</string>
     <string name="opening_link">Abrindo link</string>
     <string name="playback_speed_pitch"><![CDATA[Velocidade e tom]]></string>
-    <string name="playback_speed_pitch_disabled"><![CDATA[Velocidade e tom (indisponíveis com o crossfade ativado)]]></string>
     <string name="playback_speed">Velocidade de reprodução</string>
     <string name="pitch">Tom</string>
     <string name="error_occurred">Ocorreu um erro</string>
@@ -651,7 +649,6 @@
     <string name="home_offline_subtitle">Verifique sua conexão com a internet e tente de novo ou ouça suas músicas baixadas.</string>
     <string name="listen_to_downloaded">Ouvir músicas baixadas</string>
     <string name="playing_on_device">Reproduzindo em %1$s</string>
-    <string name="not_available_while_casting">Indisponível durante a transmissão</string>
     <string name="audio_output">Saída de áudio</string>
     <string name="audio_output_playing_here">Tocando aqui</string>
     <string name="audio_output_cast">Transmitir</string>

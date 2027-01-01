@@ -58,7 +58,6 @@
     <string name="download_missing_rereads">Récupère également les titres ajoutés depuis</string>
     <string name="keep_updated">Maintenir à jour</string>
     <string name="keep_updated_description">Les titres qui y sont ajoutés sont également téléchargés, avec une vérification une fois par jour</string>
-    <string name="keep_updated_by_library">Actif lorsque « Conserver la bibliothèque téléchargée » est activé</string>
     <string name="download_missing">Télécharger les titres manquants</string>
     <string name="downloading_progress">Téléchargement : %1$d sur %2$d</string>
     <string name="download_progress_short">%1$d sur %2$d</string>
@@ -437,7 +436,6 @@
     <string name="shuffle_whole_queue">Mélanger toute la file d'attente</string>
     <string name="shuffle_whole_queue_hint">Mélange les morceaux ajoutés avec Ajouter à la file d'attente avec le reste de la playlist. Désactivé, ils sont lus après, dans l'ordre d'ajout. Lire ensuite passe toujours en prochain.</string>
     <string name="playback_speed_pitch"><![CDATA[Vitesse de lecture et hauteur tonale]]></string>
-    <string name="playback_speed_pitch_disabled"><![CDATA[Vitesse de lecture et hauteur tonale (désactivées lorsque le fondu enchaîné est activé)]]></string>
     <string name="playback_speed">Vitesse de lecture</string>
     <string name="pitch">Hauteur tonale</string>
     <string name="error_occurred">Une erreur s'est produite</string>
@@ -626,7 +624,6 @@
     <string name="home_offline_subtitle">Vérifiez votre connexion internet et réessayez, ou écoutez votre musique téléchargée.</string>
     <string name="listen_to_downloaded">Écouter la musique téléchargée</string>
     <string name="playing_on_device">Lecture sur %1$s</string>
-    <string name="not_available_while_casting">Indisponible pendant la diffusion</string>
     <string name="audio_output">Sortie audio</string>
     <string name="audio_output_playing_here">Lecture ici</string>
     <string name="audio_output_cast">Diffuser</string>

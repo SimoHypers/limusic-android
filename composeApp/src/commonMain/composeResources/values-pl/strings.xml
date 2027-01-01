@@ -60,7 +60,6 @@
     <string name="download_missing_rereads">Także obejmuje utwory dodane od</string>
     <string name="keep_updated">Bądź na bieżąco</string>
     <string name="keep_updated_description">Dodane utwory też się pobierają, sprawdzane raz dziennie</string>
-    <string name="keep_updated_by_library">Włączone kiedy opcja "Zachowaj bibliotekę" jest włączona</string>
     <string name="download_missing">Brak pliku do pobrania</string>
     <string name="downloading_progress">Pobieranie %1$d z %2$d</string>
     <string name="download_progress_short">%1$d z %2$d</string>

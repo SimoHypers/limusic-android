@@ -56,7 +56,6 @@
     <string name="download_missing_rereads">Cũng tải các bài mới thêm sau này</string>
     <string name="keep_updated">Luôn cập nhật</string>
     <string name="keep_updated_description">Tự tải các bài mới thêm vào, kiểm tra mỗi ngày một lần</string>
-    <string name="keep_updated_by_library">Bật khi đang bật Giữ thư viện ngoại tuyến</string>
     <string name="download_missing">Tải phần còn thiếu</string>
     <string name="downloading_progress">Đang tải %1$d/%2$d</string>
     <string name="download_progress_short">%1$d/%2$d</string>
@@ -428,7 +427,6 @@
     <string name="shuffle_whole_queue">Trộn toàn bộ hàng đợi</string>
     <string name="shuffle_whole_queue_hint">Trộn cả các bài bạn thêm bằng Thêm vào hàng đợi lẫn danh sách phát. Tắt đi thì chúng phát sau danh sách theo thứ tự đã thêm. Phát tiếp theo luôn ưu tiên phát ngay sau.</string>
     <string name="playback_speed_pitch"><![CDATA[Tốc độ &amp; cao độ phát]]></string>
-    <string name="playback_speed_pitch_disabled"><![CDATA[Tốc độ &amp; cao độ phát (tắt khi đang bật chuyển tiếp mượt)]]></string>
     <string name="playback_speed">Tốc độ phát</string>
     <string name="pitch">Cao độ</string>
     <string name="error_occurred">Đã xảy ra lỗi</string>
@@ -617,7 +615,6 @@
     <string name="home_offline_subtitle">Kiểm tra kết nối mạng rồi thử lại, hoặc nghe nhạc đã tải xuống.</string>
     <string name="listen_to_downloaded">Nghe nhạc đã tải xuống</string>
     <string name="playing_on_device">Đang phát trên %1$s</string>
-    <string name="not_available_while_casting">Không khả dụng khi đang truyền phát</string>
     <string name="audio_output">Đầu ra âm thanh</string>
     <string name="audio_output_playing_here">Đang phát tại đây</string>
     <string name="audio_output_cast">Truyền phát</string>

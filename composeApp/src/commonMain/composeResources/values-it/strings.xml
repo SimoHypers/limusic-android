@@ -415,7 +415,6 @@
     <string name="shuffle_whole_queue">Mescola tutta la coda</string>
     <string name="shuffle_whole_queue_hint">Mescola unisce i brani aggiunti con Aggiungi alla coda alla playlist. Disattivata, suonano dopo di essa, nell'ordine in cui li hai aggiunti. Riproduci dopo suona sempre subito dopo.</string>
     <string name="playback_speed_pitch"><![CDATA[Velocità di riproduzione e intonazione]]></string>
-    <string name="playback_speed_pitch_disabled"><![CDATA[Velocità di riproduzione e intonazione (disattivate quando il crossfade è attivo)]]></string>
     <string name="playback_speed">Velocità di riproduzione</string>
     <string name="pitch">Intonazione</string>
     <string name="error_occurred">Si è verificato un errore</string>
@@ -604,7 +603,6 @@
     <string name="home_offline_subtitle">Controlla la connessione internet e riprova, oppure ascolta la musica scaricata.</string>
     <string name="listen_to_downloaded">Ascolta la musica scaricata</string>
     <string name="playing_on_device">In riproduzione su %1$s</string>
-    <string name="not_available_while_casting">Non disponibile durante il cast</string>
     <string name="audio_output">Uscita audio</string>
     <string name="audio_output_playing_here">In riproduzione qui</string>
     <string name="audio_output_cast">Cast</string>
@@ -1066,7 +1064,6 @@
     <string name="drag_to_reorder">Trascina per riordinare</string>
     <string name="keep_updated">Mantieni aggiornata</string>
     <string name="keep_updated_description">Anche i brani aggiunti vengono scaricati, con un controllo al giorno</string>
-    <string name="keep_updated_by_library">Attivo finché è attivo Tieni scaricata la libreria</string>
     <string name="cover_saved_on_phone_refused">Copertina salvata su questo telefono. YouTube Music accetta copertine personalizzate solo da account con un numero di telefono verificato.</string>
     <string name="cover_saved_on_phone_not_sent">Copertina salvata su questo telefono, ma non è stato possibile inviarla a YouTube Music.</string>
     <string name="public_playlist_unlisted">Chiunque abbia il link può vedere questa playlist.</string>

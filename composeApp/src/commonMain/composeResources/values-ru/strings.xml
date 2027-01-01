@@ -52,7 +52,6 @@
     <string name="download_missing_rereads">Также добавляет песни, появившиеся с</string>
     <string name="keep_updated">Автоматически обновлять</string>
     <string name="keep_updated_description">Добавленные в него песни также скачиваются. Проверка выполняется раз в день</string>
-    <string name="keep_updated_by_library">Работает, пока включено сохранение медиатеки</string>
     <string name="download_missing">Недостающие загрузки</string>
     <string name="pause">Пауза</string>
     <string name="resume">Продолжить</string>
