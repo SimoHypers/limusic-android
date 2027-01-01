@@ -304,6 +304,9 @@ internal class MediaServiceHandlerImpl(
     override val skipParts = _skipParts.asStateFlow()
     private val _skippedPart = MutableStateFlow<Skips.Skipped?>(null)
     override val skippedPart = _skippedPart.asStateFlow()
+
+    /** Where this play was last seen: what a jump by hand started from. The media state forgets it while a jump loads. */
+    private var lastAt = 0L
     private var registerJob: Job? = null
 
     private var progressJob: Job? = null
@@ -697,6 +700,7 @@ internal class MediaServiceHandlerImpl(
         listen?.let { saveListen(it, it.flush()) }
         listen = Listen(videoId)
         skips.newPlay()
+        lastAt = 0
         _skippedPart.value = null
         showParts()
         val now = SystemClock.elapsedRealtime()
@@ -883,7 +887,8 @@ internal class MediaServiceHandlerImpl(
                     showParts()
                     val tickIntervalMs = lastTick.elapsedNow().inWholeMilliseconds
                     lastTick = TimeSource.Monotonic.markNow()
-                    _simpleMediaState.value = SimpleMediaState.Progress(player.currentPosition)
+                    lastAt = player.currentPosition
+                    _simpleMediaState.value = SimpleMediaState.Progress(lastAt)
                     watch?.tick(player.currentPosition / 1000.0)
                     listen?.let {
                         val secs =
@@ -2093,11 +2098,11 @@ internal class MediaServiceHandlerImpl(
         discord.setPosition(positionMs)
         // A track being loaded (buffering) seeks to where it starts: nobody went there by hand.
         if (player.playbackState != PlayerConstants.STATE_BUFFERING) {
-            val from = (_simpleMediaState.value as? SimpleMediaState.Progress)?.progress ?: positionMs
-            skips.wentTo(skipsId(), from / 1000.0, positionMs / 1000.0)
+            skips.wentTo(skipsId(), lastAt / 1000.0, positionMs / 1000.0)
             // "End of this song" is a wait counted from where the song was: count again, or it stops the next one.
             if (_sleepTimerState.value.timeRemaining == -1 && sleepPlay === listen) sleepStart(Int.MAX_VALUE)
         }
+        lastAt = positionMs
         if (!player.isPlaying) {
             // Paused, the progress ticker is stopped, so nothing else tells the UI the position
             // moved: every seek bar, clock and lyric line would wait for play to catch up (#2480).
