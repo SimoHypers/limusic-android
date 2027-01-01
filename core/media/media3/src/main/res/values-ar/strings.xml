@@ -46,4 +46,15 @@
     </plurals>
     <string name="downloads_paused_title">تم ايقاف التحميل مؤقتا</string>
     <string name="download_failed_song">فشل تحميل %1$s 💔</string>
+    <string name="download_error_storage">مساحة التخزين في الهاتف ممتلئة</string>
+    <string name="download_error_unknown">هناك خطأ غير معروف</string>
+    <string name="downloads_waiting_wifi">في انتظار اتصال الواي فاي</string>
+    <string name="downloads_waiting_network">في انتظار الاتصال</string>
+    <string name="widget_name">قيد التشغيل الآن</string>
+    <string name="widget_nothing_playing">لا يوجد شيء قيد التشغيل</string>
+    <string name="widget_pick_something">انقر لتجد شيئًا لتشغيله</string>
+    <string name="widget_play">تشغيل</string>
+    <string name="widget_pause"></string>
+    <string name="widget_next">التالي</string>
+    <string name="widget_previous">السابق</string>
 </resources>
