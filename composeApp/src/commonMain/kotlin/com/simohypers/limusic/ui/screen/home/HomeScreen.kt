@@ -45,6 +45,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -84,6 +85,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import coil3.compose.AsyncImage
@@ -116,6 +118,8 @@ import com.simohypers.limusic.ui.component.HomeItemContentPlaylist
 import com.simohypers.limusic.ui.component.HomeShimmer
 import com.simohypers.limusic.ui.component.ItemArtistChart
 import com.simohypers.limusic.ui.component.ListenTogetherIconButton
+import com.simohypers.limusic.ui.component.friends.FriendsIconButton
+import com.simohypers.limusic.ui.component.friends.FriendsRow
 import com.simohypers.limusic.ui.component.LocalHomeCardSize
 import com.simohypers.limusic.ui.component.MoodMomentAndGenreHomeItem
 import com.simohypers.limusic.ui.component.NowPlayingBottomSheet
@@ -153,6 +157,8 @@ import com.simohypers.limusic.viewModel.HomeViewModel.Companion.HOME_PARAMS_SAD
 import com.simohypers.limusic.viewModel.HomeViewModel.Companion.HOME_PARAMS_SLEEP
 import com.simohypers.limusic.viewModel.HomeViewModel.Companion.HOME_PARAMS_WORKOUT
 import com.simohypers.limusic.viewModel.ListState
+import com.simohypers.limusic.viewModel.FRIENDS_SECTION
+import com.simohypers.limusic.viewModel.FriendsViewModel
 import com.simohypers.limusic.viewModel.SHORTCUTS_SECTION
 import com.simohypers.limusic.viewModel.SharedViewModel
 import com.simohypers.limusic.viewModel.homeShelfKind
@@ -161,7 +167,9 @@ import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.blur.hazeBlur
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -216,6 +224,7 @@ fun HomeScreen(
         koinViewModel(),
     sharedViewModel: SharedViewModel =
         koinInject(),
+    friends: FriendsViewModel = koinInject(),
     navController: NavController,
 ) {
     val coroutineScope = rememberCoroutineScope()
@@ -240,15 +249,20 @@ fun HomeScreen(
             if (params != null) {
                 shelves
             } else {
-                layout.arrange(listOf<HomeBlock>(HomeBlock.Shortcuts) + shelves) { it.section }.filterNot { it.section in layout.hidden }
+                layout.arrange(listOf(HomeBlock.Friends, HomeBlock.Shortcuts) + shelves) { it.section }.filterNot { it.section in layout.hidden }
             }
         }
+    // Friends come and go, so their row grows inside the block it stands over: one of its own would
+    // slide in above the page's top, out of sight. Null when it is the last one, or switched off.
+    val friendsOver = remember(blocks) { blocks.getOrNull(blocks.indexOf(HomeBlock.Friends) + 1)?.takeIf { HomeBlock.Friends in blocks } }
+    val shown = remember(blocks) { blocks - HomeBlock.Friends }
+    val hasProfile by remember { friends.view.map { it.signedIn }.distinctUntilChanged() }.collectAsStateWithLifecycle(false)
     // What Edit Home lists: ours and every kind Home knows, in Home's order, whether or not the feed
     // has sent it yet (it arrives a page at a time, and a section can be moved before it does).
     val sections =
-        remember(shelves, layout) {
+        remember(shelves, layout, hasProfile) {
             val present = shelves.map { it.section }.distinct()
-            layout.arrange(listOf(SHORTCUTS_SECTION) + present + HomeKinds.filterNot { it in present }) { it }
+            layout.arrange(listOfNotNull(FRIENDS_SECTION.takeIf { hasProfile }, SHORTCUTS_SECTION) + present + HomeKinds.filterNot { it in present }) { it }
         }
     var showEditHome by rememberSaveable { mutableStateOf(false) }
     if (showEditHome) {
@@ -410,7 +424,7 @@ fun HomeScreen(
                         state = scrollState,
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        if (blocks.isEmpty() && params == null) {
+                        if (shown.isEmpty() && params == null) {
                             // Everything switched off. Say so and hand back the way in, rather than a
                             // blank page under the chips that looks like a feed that failed to load.
                             item {
@@ -421,12 +435,13 @@ fun HomeScreen(
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.spacedBy(12.dp),
                                 ) {
-                                    Text(stringResource(Res.string.all_hidden), style = typo().bodyMedium)
+                                    // Not with Friends on, which show while somebody is there.
+                                    if (blocks.isEmpty()) Text(stringResource(Res.string.all_hidden), style = typo().bodyMedium)
                                     OutlinedButton(onClick = { showEditHome = true }) { Text(stringResource(Res.string.edit_home)) }
                                 }
                             }
                         }
-                        itemsIndexed(blocks, key = { _, block -> block.key }) { index, block ->
+                        itemsIndexed(shown, key = { _, block -> block.key }) { index, block ->
                             Box {
                                 if (index == 0) {
                                     // Sized by the first item, so the fade always ends on its edge.
@@ -444,6 +459,7 @@ fun HomeScreen(
                                             ),
                                         )
                                     }
+                                    if (block == friendsOver) FriendsRow()
                                     Spacer(modifier = Modifier.height(8.dp))
                                     val item = (block as? HomeBlock.Shelf)?.item
                                     // Quick picks takes the hero carousel and the song-card shelves ("Your
@@ -480,6 +496,7 @@ fun HomeScreen(
                                 }
                             }
                         }
+                        if (blocks.lastOrNull() == HomeBlock.Friends) item(key = FRIENDS_SECTION) { FriendsRow(Modifier.padding(horizontal = 15.dp)) }
                         item {
                             AnimatedVisibility(
                                 homeListState == ListState.PAGINATING,
@@ -644,6 +661,11 @@ private sealed interface HomeBlock {
     val key: String
     val section: String
 
+    data object Friends : HomeBlock {
+        override val key = FRIENDS_SECTION
+        override val section = FRIENDS_SECTION
+    }
+
     data object Shortcuts : HomeBlock {
         override val key = SHORTCUTS_SECTION
         override val section = SHORTCUTS_SECTION
@@ -703,10 +725,13 @@ fun HomeTopAppBar(
             text = if (firstName != null) "$daypart, $firstName" else daypart,
             style = typo().headlineLarge,
             color = MaterialTheme.colorScheme.onBackground,
-            maxLines = 1,
+            // Three buttons leave little of a narrow phone: smaller first, then a second line.
+            autoSize = TextAutoSize.StepBased(minFontSize = 16.sp, maxFontSize = typo().headlineLarge.fontSize),
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
+        FriendsIconButton()
         ListenTogetherIconButton(onListenTogether)
         // Out in the bar, not only behind the avatar: nothing says a profile picture opens a menu.
         RippleIconButton(imageVector = LimusicIcons.Settings, tint = MaterialTheme.colorScheme.onBackground, onClick = onSettings)

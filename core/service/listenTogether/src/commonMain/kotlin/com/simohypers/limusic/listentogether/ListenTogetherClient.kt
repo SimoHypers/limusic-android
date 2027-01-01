@@ -35,7 +35,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.CoroutineContext
-import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
@@ -96,8 +95,8 @@ class ListenTogetherClient(
     private val serverUrl: () -> String = { DEFAULT_SERVER_URL },
     /**
      * MUST be monotonic and keep counting in deep sleep (Android's `SystemClock.elapsedRealtime`).
-     * [ServerClock] stands for the wall clock, which the player views extrapolate against: a clock
-     * that stops while the phone sleeps runs every later position ahead by the time slept.
+     * [ServerClock] reads the server's time off it: a clock that stops while the phone sleeps
+     * leaves every later position behind by the time slept.
      */
     private val elapsedRealtime: () -> Long,
     dispatcher: CoroutineContext = Dispatchers.Default,
@@ -132,7 +131,7 @@ class ListenTogetherClient(
     val isConnected: Boolean
         get() = session?.isActive == true
 
-    /** Server wall time now, or null before the first connection. */
+    /** Server wall time now, or null until the server said one. */
     fun serverNow(): Long? = serverClock.now()
 
     /** See [ServerClock.positionAt]. Falls back to [position] whenever the clock cannot help. */
@@ -141,6 +140,27 @@ class ListenTogetherClient(
         effectiveAtServerTime: Long?,
         isPlaying: Boolean,
     ): Long = serverClock.positionAt(position, effectiveAtServerTime, isPlaying)
+
+    /** Where the room is, by its last word and the server's clock. */
+    fun place(): RoomPlace? = serverClock.place()
+
+    /** The room said where it was at [serverTime]. */
+    internal fun heard(
+        position: Long,
+        serverTime: Long,
+        playing: Boolean,
+    ) = serverClock.heard(position, serverTime, playing)
+
+    /** The room goes by this from now on, because this phone says so. */
+    internal fun said(
+        position: Long,
+        playing: Boolean,
+    ) = serverClock.said(position, playing)
+
+    internal fun newRoom() = serverClock.newRoom()
+
+    /** The server's time as a message sent now gets there (0 while unknown), and how long that takes. */
+    internal fun arrival(): Pair<Long, Long> = serverClock.arrival() to serverClock.oneWay()
 
     /**
      * Opens the connection, or does nothing if one is already open or opening.
@@ -198,6 +218,15 @@ class ListenTogetherClient(
         }
     }
 
+    /**
+     * Leaves the room and waits for the server's next word, so that the message is out before the
+     * process ends. Callers bound it: a dead socket never answers.
+     */
+    suspend fun leaveForGood() {
+        val asked = TimeSource.Monotonic.markNow()
+        if (send(MessageTypes.LEAVE_ROOM) && ping()) while (lastHeard < asked) delay(20)
+    }
+
     /** Leaves for good: stops retrying, forgets the session token, closes the socket. */
     fun disconnect() {
         Logger.i(TAG, "Disconnecting by request")
@@ -223,9 +252,7 @@ class ListenTogetherClient(
         Logger.i(TAG, "Connecting to $url")
         val live = client.webSocketSession(url)
         session = live
-        // Limusic's server stamps times with its wall clock and its pong carries none, so the
-        // device's own wall clock stands in for it, as on desktop.
-        serverClock.assumeServerTime(Clock.System.now().toEpochMilliseconds())
+        serverClock.reconnected()
 
         try {
             coroutineScope {
@@ -269,18 +296,30 @@ class ListenTogetherClient(
                 Logger.w(TAG, "Undecodable frame dropped (${text.length} chars)")
                 continue
             }
+            stampOf(decoded.second)?.let(serverClock::sentAt)
             handleMessage(decoded.first, decoded.second)
         }
         Logger.i(TAG, "Read loop ended; socket closed")
     }
+
+    /** The server's time as it sent [payload], for the messages that say it. */
+    private fun stampOf(payload: Any?): Long? =
+        when (payload) {
+            is JoinApprovedPayload -> payload.state?.lastUpdate
+            is ReconnectedPayload -> payload.state?.lastUpdate
+            is LinkJoinedPayload -> payload.state.lastUpdate
+            is SyncStatePayload -> payload.lastUpdate
+            is PlaybackActionPayload -> payload.serverTime
+            else -> null
+        }?.takeIf { it > 0L }
 
     private suspend fun handleMessage(
         type: String,
         payload: Any?,
     ) {
         when (type) {
-            // A keepalive answer and nothing else.
-            MessageTypes.PONG -> return
+            // It times the way there, and says what the server's clock read half way.
+            MessageTypes.PONG -> return serverClock.answered((payload as? PongPayload)?.serverTime ?: 0L)
 
             // The token is what makes a drop survivable, so it is captured in passing rather than
             // asked of the layer above — which may not have been listening yet.
@@ -306,9 +345,21 @@ class ListenTogetherClient(
         _events.emit(ListenTogetherEvent.Message(type, payload))
     }
 
-    /** Keeps the socket alive: the server drops a connection that says nothing for 90s. */
+    private suspend fun ping(): Boolean {
+        serverClock.asked()
+        return send(MessageTypes.PING)
+    }
+
+    /**
+     * Keeps the socket alive: the server drops a connection that says nothing for 90s. A few come
+     * at once, for the clock.
+     */
     private suspend fun pingLoop() {
-        while (send(MessageTypes.PING)) {
+        for (wait in FIRST_PINGS) {
+            if (!ping()) return
+            delay(wait)
+        }
+        while (ping()) {
             // With no screen on, every 60 s instead of 25 (issue #7); coming back pings at once.
             if (AppVisible.state.value) delay(PING_INTERVAL) else withTimeoutOrNull(PING_INTERVAL_HIDDEN) { AppVisible.state.first { it } }
         }
@@ -328,7 +379,7 @@ class ListenTogetherClient(
             launch {
                 Connectivity.reconnects().collect {
                     val asked = TimeSource.Monotonic.markNow()
-                    send(MessageTypes.PING)
+                    ping()
                     delay(NETWORK_CHANGE_LIMIT)
                     if (lastHeard < asked) {
                         Logger.w(TAG, "No answer on the old network after a network change; reconnecting")
@@ -386,6 +437,8 @@ class ListenTogetherClient(
 
         /** Desktop pings every 25s; the server's idle limit is 90s. */
         private val PING_INTERVAL = 25.seconds
+
+        private val FIRST_PINGS = listOf(1.seconds, 1.seconds, 2.seconds)
 
         /** With no screen on. Still under the server's 90 s and Cloudflare's 100 s idle limits. */
         private val PING_INTERVAL_HIDDEN = 60.seconds

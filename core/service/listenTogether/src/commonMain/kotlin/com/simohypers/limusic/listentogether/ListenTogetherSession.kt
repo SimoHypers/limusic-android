@@ -2,6 +2,7 @@ package com.simohypers.limusic.listentogether
 
 import com.simohypers.limusic.logger.Logger
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -13,6 +14,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.Collections
 import kotlin.concurrent.Volatile
 import kotlin.coroutines.CoroutineContext
 import kotlin.time.TimeSource
@@ -37,11 +39,13 @@ data class RoomMember(
     val username: String,
     val isHost: Boolean,
     val isConnected: Boolean,
+    val face: RoomFace = RoomFace(),
 )
 
 data class PendingJoin(
     val userId: String,
     val username: String,
+    val face: RoomFace = RoomFace(),
 )
 
 data class PendingSuggestion(
@@ -85,6 +89,8 @@ data class ListenTogetherState(
     val error: String? = null,
     /** The host lets guests control playback: a guest's controls and queue edits go to the host. */
     val guestControl: Boolean = false,
+    /** Hosting a room opened for a friend: whether guests may control it is a choice of its own there. */
+    val forFriends: Boolean = false,
     /** The host's shuffle and repeat ("off" | "all" | "one"; empty until the host says), for a guest's buttons. */
     val shuffle: Boolean = false,
     val repeat: String = "",
@@ -118,9 +124,14 @@ class ListenTogetherSession(
     @Volatile
     private var autoAdmit = false
 
+    private val invited = InvitedNames()
+
+    /** Room and user, for those let in for their name. Asked again after a dropped socket, they are let in again. */
+    private val byName: MutableSet<Pair<String?, String>> = Collections.synchronizedSet(mutableSetOf())
+
     private val _admitted = MutableSharedFlow<String>(extraBufferCapacity = 16)
 
-    /** The name of each person let in by [setAutoAdmit]'s rule, once they are actually in. */
+    /** The name of each person let in without a tap ([setAutoAdmit], [expect]), once they are actually in. */
     val admitted: SharedFlow<String> = _admitted.asSharedFlow()
 
     /**
@@ -129,6 +140,15 @@ class ListenTogetherSession(
      */
     @Volatile
     private var allowGuests = false
+
+    /** The same in a room opened for a friend: the host picked who comes in. */
+    @Volatile
+    private var allowFriends = true
+
+    private val letsGuests get() = if (_state.value.forFriends) allowFriends else allowGuests
+
+    @Volatile
+    private var face = RoomFace()
 
     private val guestGate = GuestControlGate()
     private val clock = TimeSource.Monotonic.markNow()
@@ -154,11 +174,16 @@ class ListenTogetherSession(
         _state.value = ListenTogetherState()
     }
 
-    fun createRoom(username: String) =
-        launch {
+    fun createRoom(
+        username: String,
+        forFriends: Boolean = false,
+    ): Job {
+        _state.update { it.copy(forFriends = forFriends) }
+        return launch {
             pendingUsername = username.trim()
             client.send(MessageTypes.CREATE_ROOM, CreateRoomPayload(username = pendingUsername))
         }
+    }
 
     fun joinRoom(
         roomCode: String,
@@ -166,8 +191,8 @@ class ListenTogetherSession(
     ) = launch {
         pendingUsername = username.trim()
         val code = roomCode.trim().uppercase()
-        _state.update { it.copy(pendingJoinCode = code, error = null) }
-        val sent = client.send(MessageTypes.JOIN_ROOM, JoinRoomPayload(roomCode = code, username = pendingUsername))
+        _state.update { it.copy(pendingJoinCode = code, error = null, forFriends = false) }
+        val sent = client.send(MessageTypes.JOIN_ROOM, JoinRoomPayload(roomCode = code, username = pendingUsername, face = face))
         if (!sent) {
             _state.update { it.copy(pendingJoinCode = null, error = "Not connected") }
         }
@@ -182,6 +207,35 @@ class ListenTogetherSession(
             client.send(MessageTypes.LEAVE_ROOM, LeaveRoomPayload())
             disconnect()
         }
+
+    /** Leaves with the process about to end: returns once the server has heard it. One Android keeps after all is out of the room. */
+    suspend fun leaveForGood() =
+        try {
+            client.leaveForGood()
+        } finally {
+            disconnect()
+        }
+
+    /** What stands for this user in this and every later room. The one they are in sees it at once. */
+    fun setFace(face: RoomFace) {
+        this.face = face
+        wearFace()
+    }
+
+    /** Brings our own row to [face], and the server when it has another: from before a drop, or none yet. */
+    private fun wearFace() {
+        val worn = face
+        val s = _state.value
+        val own = s.members.find { it.userId == s.selfUserId } ?: return
+        if (own.face == worn) return
+        changeMember(s.selfUserId) { it.copy(face = worn) }
+        launch { client.send(MessageTypes.SET_FACE, FacePayload(worn)) }
+    }
+
+    private fun changeMember(
+        userId: String,
+        change: (RoomMember) -> RoomMember,
+    ) = _state.update { s -> s.copy(members = s.members.map { if (it.userId == userId) change(it) else it }) }
 
     fun approveJoin(userId: String) =
         launch {
@@ -203,9 +257,18 @@ class ListenTogetherSession(
         }
     }
 
+    /** Host: whoever comes in by one of [names] was invited to this room, and is not asked about. */
+    fun expect(names: List<String>) {
+        val room = _state.value.roomCode ?: return
+        invited.add(room, names, clock.elapsedNow().inWholeMilliseconds)
+    }
+
     /** Host: let guests control playback, or stop. Sent at once when hosting, on taking the role otherwise. */
-    fun setAllowGuests(on: Boolean) {
-        allowGuests = on
+    fun setAllowGuests(
+        on: Boolean,
+        forFriends: Boolean = false,
+    ) {
+        if (forFriends) allowFriends = on else allowGuests = on
         announceGuestControl()
     }
 
@@ -216,8 +279,8 @@ class ListenTogetherSession(
      */
     private fun announceGuestControl() {
         val s = _state.value
-        if (!s.inRoom || !s.isHost || s.guestControl == allowGuests) return
-        val on = allowGuests
+        val on = letsGuests
+        if (!s.inRoom || !s.isHost || s.guestControl == on) return
         _state.update { it.copy(guestControl = on) }
         launch { client.send(MessageTypes.SET_GUEST_CONTROL, GuestControlPayload(on)) }
     }
@@ -230,6 +293,8 @@ class ListenTogetherSession(
     fun guestControl(action: RemoteAction): Boolean {
         val s = _state.value
         if (!s.inRoom || s.isHost || !s.guestControl || !s.isConnected) return false
+        // The room is about to be there; until the host says so, this phone goes by its own word.
+        if (action is RemoteAction.Seek) client.said(action.positionMs, client.place()?.playing == true)
         launch { client.send(MessageTypes.REMOTE, RemotePayload(action)) }
         return true
     }
@@ -253,7 +318,10 @@ class ListenTogetherSession(
         }
 
     fun kickUser(userId: String) =
-        launch { client.send(MessageTypes.KICK_USER, KickUserPayload(userId = userId)) }
+        launch {
+            byName -= _state.value.roomCode to userId
+            client.send(MessageTypes.KICK_USER, KickUserPayload(userId = userId))
+        }
 
     fun transferHost(userId: String) =
         launch { client.send(MessageTypes.TRANSFER_HOST, TransferHostPayload(newHostId = userId)) }
@@ -265,10 +333,8 @@ class ListenTogetherSession(
     /**
      * Publishes one transport command to the room. Host only — the server ignores it from a guest.
      *
-     * `capturedAtServerTime` is what lets a late-arriving PLAY still land on the right position:
-     * the receiver advances [position] by however long the frame spent in flight, measured on the
-     * SERVER's clock rather than its own. Sending 0 (an uncalibrated clock) is safe — the receiver
-     * treats it as "unknown" and uses the raw position.
+     * [position] is where this player is now. It goes out as where it will be when the server gets
+     * it, with the server's time for that, so nobody has to guess how long the frame took.
      */
     fun sendPlaybackAction(
         action: String,
@@ -282,14 +348,25 @@ class ListenTogetherSession(
         /** change_track: the host's shuffle and repeat, for the guests' buttons. */
         shuffle: Boolean? = null,
         repeat: String? = null,
-    ) = launch {
+        // Undispatched: two of these in a row leave in that order, and at the time they say.
+    ) = launch(start = CoroutineStart.UNDISPATCHED) {
+        val runs =
+            when (action) {
+                PlaybackActions.PLAY -> true
+                PlaybackActions.PAUSE -> false
+                // A file only this phone has: the room waits for the next song.
+                PlaybackActions.CHANGE_TRACK -> playing == true && trackInfo != null
+                else -> client.place()?.playing == true
+            }
+        client.said(position, runs)
+        val (arrival, oneWay) = client.arrival()
         client.send(
             MessageTypes.PLAYBACK_ACTION,
             PlaybackActionPayload(
                 playing = playing,
                 action = action,
                 trackId = trackId,
-                position = position,
+                position = position + if (runs) oneWay else 0L,
                 trackInfo = trackInfo,
                 // Carried on the SAME message as the track deliberately. Sent separately they are
                 // two independent sends with no ordering guarantee, and a queue arriving after the
@@ -297,7 +374,7 @@ class ListenTogetherSession(
                 // its own next song and the room splits one track later.
                 queue = queue,
                 queueTitle = queueTitle,
-                capturedAtServerTime = client.serverNow() ?: 0L,
+                capturedAtServerTime = arrival,
                 shuffle = shuffle,
                 repeat = repeat,
             ),
@@ -317,18 +394,14 @@ class ListenTogetherSession(
                 action = PlaybackActions.SYNC_QUEUE,
                 queue = tracks,
                 queueTitle = queueTitle,
-                capturedAtServerTime = client.serverNow() ?: 0L,
                 shuffle = shuffle,
                 repeat = repeat,
             ),
         )
     }
 
-    /** See `ServerClock.positionAt` — corrects a room position for time spent in flight. */
-    fun positionAt(
-        position: Long,
-        isPlaying: Boolean,
-    ): Long = client.positionAt(position, _state.value.lastActionServerTime, isPlaying)
+    /** Where the room is right now, null before it said anything. For a host, by what it said last. */
+    fun place(): RoomPlace? = client.place()
 
     /**
      * Asks the server for the room's current state.
@@ -380,6 +453,7 @@ class ListenTogetherSession(
         when (type) {
             MessageTypes.ROOM_CREATED -> {
                 val p = payload as? RoomCreatedPayload ?: return
+                client.newRoom()
                 _state.update {
                     it.copy(
                         roomCode = p.roomCode,
@@ -390,6 +464,7 @@ class ListenTogetherSession(
                         members = listOf(RoomMember(p.userId, pendingUsername, isHost = true, isConnected = true)),
                     )
                 }
+                wearFace()
                 announceGuestControl()
             }
 
@@ -398,6 +473,8 @@ class ListenTogetherSession(
                 // Ask for the current state explicitly: JoinApproved carries whatever the server
                 // last heard, which is nothing at all if the host has not issued a command yet.
                 launch { client.send(MessageTypes.REQUEST_SYNC, null) }
+                client.newRoom()
+                p.state?.let { client.heard(it.position, it.lastUpdate, it.isPlaying) }
                 _state.update {
                     it.copy(
                         roomCode = p.roomCode,
@@ -409,18 +486,38 @@ class ListenTogetherSession(
                         currentTrack = p.state?.currentTrack,
                         isPlaying = p.state?.isPlaying ?: false,
                         position = p.state?.position ?: 0L,
+                        lastActionServerTime = p.state?.lastUpdate ?: 0L,
                         guestControl = p.state?.guestControl ?: false,
                         shuffle = p.state?.shuffle ?: false,
                         repeat = p.state?.repeat.orEmpty(),
                     )
                 }
+                wearFace()
             }
 
-            // The server's flag is the truth after a drop; as host, ours may need sending again.
+            // The server's word is the truth after a drop: people came and went, and the host may be
+            // another one by now. What we changed meanwhile may need sending again.
             MessageTypes.RECONNECTED -> {
-                val st = (payload as? ReconnectedPayload)?.state ?: return
-                _state.update { it.copy(guestControl = st.guestControl, shuffle = st.shuffle, repeat = st.repeat.ifEmpty { it.repeat }) }
+                val p = payload as? ReconnectedPayload ?: return
+                val st = p.state ?: return
+                _state.update {
+                    it.copy(
+                        isHost = p.isHost,
+                        members = st.users.map { u -> u.toMember() },
+                        guestControl = st.guestControl,
+                        shuffle = st.shuffle,
+                        repeat = st.repeat.ifEmpty { it.repeat },
+                    )
+                }
+                // A guest missed whatever the host did.
+                if (!p.isHost) requestSync()
+                wearFace()
                 announceGuestControl()
+            }
+
+            MessageTypes.USER_FACE -> {
+                val p = payload as? FacePayload ?: return
+                changeMember(p.userId) { it.copy(face = p.face) }
             }
 
             MessageTypes.GUEST_CONTROL -> {
@@ -431,7 +528,7 @@ class ListenTogetherSession(
             MessageTypes.REMOTE -> {
                 val action = (payload as? RemotePayload)?.action ?: return
                 val now = clock.elapsedNow().inWholeMilliseconds
-                if (guestGate.admit(_state.value.isHost, allowGuests, action, now)) _guestControls.tryEmit(action)
+                if (guestGate.admit(_state.value.isHost, letsGuests, action, now)) _guestControls.tryEmit(action)
             }
 
             MessageTypes.JOIN_REJECTED ->
@@ -444,7 +541,11 @@ class ListenTogetherSession(
 
             MessageTypes.JOIN_REQUEST -> {
                 val p = payload as? JoinRequestPayload ?: return
-                if (joinAnswer(_state.value, p.userId, autoAdmit) == JoinAnswer.APPROVE) {
+                val s = _state.value
+                val user = s.roomCode to p.userId
+                val known = user in byName || (s.isHost && invited.take(s.roomCode, p.username, clock.elapsedNow().inWholeMilliseconds))
+                if (known) byName += user
+                if (joinAnswer(s, p.userId, autoAdmit || known) == JoinAnswer.APPROVE) {
                     // The toast comes with `user_joined`, once they are actually in.
                     launch { client.send(MessageTypes.APPROVE_JOIN, ApproveJoinPayload(userId = p.userId)) }
                     return
@@ -453,7 +554,7 @@ class ListenTogetherSession(
                     if (joinAnswer(s, p.userId, autoAdmit) == JoinAnswer.KNOWN) {
                         s
                     } else {
-                        s.copy(joinRequests = s.joinRequests + PendingJoin(p.userId, p.username))
+                        s.copy(joinRequests = s.joinRequests + PendingJoin(p.userId, p.username, p.face))
                     }
                 }
             }
@@ -465,28 +566,34 @@ class ListenTogetherSession(
                     val rest = s.joinRequests.filterNot { it.userId == p.userId }
                     new = s.members.none { it.userId == p.userId }
                     if (new) {
-                        s.copy(joinRequests = rest, members = s.members + RoomMember(p.userId, p.username, isHost = false, isConnected = true))
+                        s.copy(joinRequests = rest, members = s.members + RoomMember(p.userId, p.username, isHost = false, isConnected = true, p.face))
                     } else {
                         s.copy(joinRequests = rest)
                     }
                 }
                 // Nobody tapped anything, so the host would not know otherwise.
-                if (new && autoAdmit && _state.value.isHost) _admitted.tryEmit(p.username)
+                if (new && (autoAdmit || (_state.value.roomCode to p.userId) in byName) && _state.value.isHost) _admitted.tryEmit(p.username)
             }
 
             MessageTypes.USER_LEFT -> {
                 val p = payload as? UserLeftPayload ?: return
-                _state.update { s -> s.copy(members = s.members.filterNot { it.userId == p.userId }) }
+                // Somebody who gave up asking to come in is said the same way.
+                _state.update { s ->
+                    s.copy(
+                        members = s.members.filterNot { it.userId == p.userId },
+                        joinRequests = s.joinRequests.filterNot { it.userId == p.userId },
+                    )
+                }
             }
 
             MessageTypes.USER_DISCONNECTED -> {
                 val p = payload as? UserDisconnectedPayload ?: return
-                _state.update { s -> s.copy(members = s.members.map { if (it.userId == p.userId) it.copy(isConnected = false) else it }) }
+                changeMember(p.userId) { it.copy(isConnected = false) }
             }
 
             MessageTypes.USER_RECONNECTED -> {
                 val p = payload as? UserReconnectedPayload ?: return
-                _state.update { s -> s.copy(members = s.members.map { if (it.userId == p.userId) it.copy(isConnected = true) else it }) }
+                changeMember(p.userId) { it.copy(isConnected = true) }
             }
 
             MessageTypes.HOST_CHANGED -> {
@@ -511,6 +618,7 @@ class ListenTogetherSession(
 
             MessageTypes.SYNC_STATE -> {
                 val p = payload as? SyncStatePayload ?: return
+                client.heard(p.position, p.lastUpdate, p.isPlaying)
                 _state.update {
                     it.copy(
                         currentTrack = p.currentTrack,
@@ -519,9 +627,7 @@ class ListenTogetherSession(
                         // Only replace the queue when the server actually sent one — sync_state
                         // with an empty queue means "nothing to say", not "the queue is empty".
                         queue = p.queue.ifEmpty { it.queue },
-                        // The server worked the position out at lastUpdate. Left at the last
-                        // command's time, positionAt added the time since then a second time and a
-                        // guest resuming from a pause landed that far ahead of the room.
+                        // The server worked the position out at lastUpdate, not at the last command.
                         lastActionServerTime = p.lastUpdate,
                         guestControl = p.guestControl,
                         shuffle = p.shuffle,
@@ -532,22 +638,28 @@ class ListenTogetherSession(
 
             MessageTypes.SYNC_PLAYBACK, MessageTypes.PLAYBACK_ACTION -> {
                 val p = payload as? PlaybackActionPayload ?: return
+                val playing =
+                    when (p.action) {
+                        // A Limusic host's track change says itself whether to play.
+                        PlaybackActions.CHANGE_TRACK -> p.playing ?: _state.value.isPlaying
+                        PlaybackActions.PAUSE -> false
+                        PlaybackActions.PLAY -> true
+                        else -> _state.value.isPlaying
+                    }
+                // The other two say nothing about where the song is.
+                val placed = p.action != PlaybackActions.SYNC_QUEUE && p.action != PlaybackActions.SET_VOLUME
+                if (placed) {
+                    client.heard(p.position, p.serverTime, playing)
+                    // Nothing says how long this one took to get here. The answer to this does.
+                    if (playing && p.serverTime == 0L) requestSync()
+                }
                 _state.update {
                     it.copy(
                         currentTrack = p.trackInfo ?: it.currentTrack,
-                        isPlaying =
-                            when (p.action) {
-                                // A Limusic host's track change says itself whether to play.
-                                PlaybackActions.CHANGE_TRACK -> p.playing ?: it.isPlaying
-                                PlaybackActions.PAUSE -> false
-                                PlaybackActions.PLAY -> true
-                                else -> it.isPlaying
-                            },
-                        position = if (p.action == PlaybackActions.SYNC_QUEUE) it.position else p.position,
+                        isPlaying = playing,
+                        position = if (placed) p.position else it.position,
                         queue = p.queue.ifEmpty { it.queue },
-                        // sync_queue carries no time either, so the position above keeps its own.
-                        lastActionServerTime =
-                            if (p.action == PlaybackActions.SYNC_QUEUE) it.lastActionServerTime else p.capturedAtServerTime,
+                        lastActionServerTime = if (placed) p.capturedAtServerTime else it.lastActionServerTime,
                         shuffle = p.shuffle ?: it.shuffle,
                         repeat = p.repeat ?: it.repeat,
                     )
@@ -572,9 +684,12 @@ class ListenTogetherSession(
                 // alarming banner up for something the user cannot act on.
                 if (p.code != "rate_limited") {
                     Logger.w(TAG, "Server error ${p.code}: ${p.message}")
-                    // An error while waiting to be let in ends that wait — most often a bad code.
-                    _state.update {
-                        it.copy(pendingJoinCode = null, error = p.message.ifBlank { p.code })
+                    val error = p.message.ifBlank { p.code }
+                    if (endsSession(_state.value.inRoom, p.code)) {
+                        client.disconnect()
+                        _state.value = ListenTogetherState(error = error)
+                    } else {
+                        _state.update { it.copy(error = error) }
                     }
                 }
             }
@@ -624,6 +739,58 @@ internal class GuestControlGate {
     }
 }
 
+/**
+ * Friends the host invited by name, who come in without being asked about. Each name lets one person
+ * into the room it was given for, for as long as an invite is good.
+ *
+ * shortcut: a name is no proof. Whoever has the room's code and takes the name first gets in; a
+ * ticket in the join message when the sync server's protocol is next extended.
+ */
+internal class InvitedNames {
+    private class Entry(
+        val room: String,
+        val name: String,
+        val at: Long,
+    )
+
+    private val entries = mutableListOf<Entry>()
+
+    @Synchronized
+    fun add(
+        room: String,
+        names: List<String>,
+        now: Long,
+    ) {
+        names.forEach { entries += Entry(room, it, now) }
+    }
+
+    @Synchronized
+    fun take(
+        room: String?,
+        name: String,
+        now: Long,
+    ): Boolean {
+        entries.removeAll { it.room != room || now - it.at > INVITED_FOR_MS }
+        val entry = entries.find { it.name == name } ?: return false
+        return entries.remove(entry)
+    }
+
+    companion object {
+        /** What the friends server keeps an invite for. */
+        const val INVITED_FOR_MS = 10 * 60_000L
+    }
+}
+
+/**
+ * Whether a server error ends it all, as on desktop: before a room is entered it means starting or
+ * joining failed (most often a bad code), and in one only a session the server no longer knows does.
+ * The rest are refusals.
+ */
+internal fun endsSession(
+    inRoom: Boolean,
+    code: String,
+): Boolean = !inRoom || code == "session_expired"
+
 internal enum class JoinAnswer { APPROVE, ASK, KNOWN }
 
 /**
@@ -653,4 +820,5 @@ private fun UserInfo.toMember() =
         username = username,
         isHost = isHost,
         isConnected = isConnected,
+        face = face,
     )

@@ -18,11 +18,11 @@ data class SearchResponse(
 
     @Serializable
     data class ContinuationContents(
-        val musicShelfContinuation: MusicShelfContinuation,
+        val musicShelfContinuation: MusicShelfContinuation?,
     ) {
         @Serializable
         data class MusicShelfContinuation(
-            val contents: List<Content>,
+            val contents: List<Content>?,
             val continuations: List<Continuation>?,
         ) {
             @Serializable

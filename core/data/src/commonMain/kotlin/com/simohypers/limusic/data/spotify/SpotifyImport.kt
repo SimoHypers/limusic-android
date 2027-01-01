@@ -15,6 +15,8 @@ import com.simohypers.limusic.kotlinytmusicscraper.models.Album
 import com.simohypers.limusic.kotlinytmusicscraper.models.Artist
 import com.simohypers.limusic.kotlinytmusicscraper.models.ArtistItem
 import com.simohypers.limusic.kotlinytmusicscraper.models.SongItem
+import com.simohypers.limusic.kotlinytmusicscraper.models.Thumbnail
+import com.simohypers.limusic.kotlinytmusicscraper.models.Thumbnails
 import com.simohypers.limusic.logger.Logger
 import io.ktor.client.plugins.ResponseException
 import kotlinx.coroutines.CancellationException
@@ -81,6 +83,8 @@ data class Pick(
             album = album?.let { Album(it, albumId.orEmpty()) },
             duration = duration,
             thumbnail = thumbnail,
+            // The song row is written from this list, not from the single cover.
+            thumbnails = thumbnail.takeIf { it.isNotBlank() }?.let { Thumbnails(listOf(Thumbnail(it, null, null))) },
             explicit = explicit,
             musicVideoType = videoType,
         )

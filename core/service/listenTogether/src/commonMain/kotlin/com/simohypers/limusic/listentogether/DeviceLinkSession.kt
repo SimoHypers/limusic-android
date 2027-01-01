@@ -268,9 +268,6 @@ class DeviceLinkSession(
         return client.positionAt(s.position, s.lastUpdate, s.isPlaying)
     }
 
-    /** Server wall time now; the device's own clock stands in for it, as on desktop. */
-    fun serverNow(): Long? = client.serverNow()
-
     private fun sendJoin() {
         val payload = join ?: return
         scope.launch { client.send(MessageTypes.JOIN_LINK, payload) }

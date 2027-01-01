@@ -714,6 +714,15 @@ fun startService(
 }
 
 /**
+ * Has the playback service there for music that is about to start with no activity open. Only right
+ * after a tap on a notification: Android refuses it otherwise, and then there is no music.
+ */
+@OptIn(UnstableApi::class)
+fun wakeService(context: Context) {
+    runCatching { context.startService(Intent(context, SimpleMediaService::class.java)) }
+}
+
+/**
  * A media button `play` for the playback service, the intent Media3's own notification sends. Started
  * as a foreground service it also starts the app, and with nothing loaded it resumes the saved queue
  * (onPlaybackResumption). Only send it when there is something to play: a start that never plays

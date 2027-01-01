@@ -264,6 +264,9 @@ fun HomeItem.isQuickPicks(): Boolean = homeShelfKind(title, moreEndpoint?.browse
 /** Home's own section, keyed so a YouTube shelf title can never collide with it. */
 const val SHORTCUTS_SECTION = "@shortcuts"
 
+/** The row of friends' faces, listed in Edit Home once there is a profile. */
+const val FRIENDS_SECTION = "@friends"
+
 /** Every kind Home shows; Edit Home lists the ones the feed hasn't sent yet in this order. */
 val HomeKinds =
     listOf(
@@ -282,7 +285,7 @@ val HomeKinds =
         "music_videos",
     )
 
-/** Everything Edit Home sets. Sections are keyed by kind ([homeShelfKind]) or [SHORTCUTS_SECTION]. */
+/** Everything Edit Home sets. Sections are keyed by kind ([homeShelfKind]), [SHORTCUTS_SECTION] or [FRIENDS_SECTION]. */
 @Serializable
 data class HomeLayout(
     val order: List<String> = emptyList(),
@@ -298,14 +301,15 @@ data class HomeLayout(
 
     /**
      * [items] in the user's order, hidden ones included. One with no rank sorts after the ranked
-     * ones and keeps the place it arrived in among its peers (a stable sort).
+     * ones and keeps the place it arrived in among its peers (a stable sort). Friends without one
+     * leads: an order saved before there was a profile would hide it under everything.
      */
     fun <T> arrange(
         items: List<T>,
         key: (T) -> String,
     ): List<T> {
         val rank = order.withIndex().associate { it.value to it.index }
-        return items.sortedBy { rank[key(it)] ?: Int.MAX_VALUE }
+        return items.sortedBy { rank[key(it)] ?: if (key(it) == FRIENDS_SECTION) -1 else Int.MAX_VALUE }
     }
 
     companion object {

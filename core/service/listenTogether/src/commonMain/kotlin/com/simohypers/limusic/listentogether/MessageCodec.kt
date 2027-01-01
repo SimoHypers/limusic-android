@@ -9,6 +9,7 @@ import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.double
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
@@ -37,8 +38,10 @@ internal class MessageCodec {
                     msg("join_room") {
                         put("room_code", p.roomCode)
                         put("username", p.username)
+                        if (p.face != RoomFace()) put("face", p.face.toJson())
                     }
                 }
+                MessageTypes.SET_FACE -> msg("set_face") { put("face", (payload as FacePayload).face.toJson()) }
                 MessageTypes.LEAVE_ROOM -> msg("leave_room")
                 MessageTypes.APPROVE_JOIN -> msg("approve_join") { put("user_id", (payload as ApproveJoinPayload).userId) }
                 MessageTypes.REJECT_JOIN -> msg("reject_join") { put("user_id", (payload as RejectJoinPayload).userId) }
@@ -99,7 +102,8 @@ internal class MessageCodec {
             "room_created" ->
                 MessageTypes.ROOM_CREATED to
                     RoomCreatedPayload(roomCode = o.str("room_code"), userId = o.str("user_id"), sessionToken = o.str("session_token"))
-            "join_request" -> MessageTypes.JOIN_REQUEST to JoinRequestPayload(userId = o.str("user_id"), username = o.str("username"))
+            "join_request" ->
+                MessageTypes.JOIN_REQUEST to JoinRequestPayload(userId = o.str("user_id"), username = o.str("username"), face = o.toFace())
             "join_approved" -> {
                 val state = o.obj("state")?.toRoomState()
                 MessageTypes.JOIN_APPROVED to
@@ -122,9 +126,10 @@ internal class MessageCodec {
                     )
             }
             "user_joined" -> {
-                val user = o.obj("user")
-                MessageTypes.USER_JOINED to UserJoinedPayload(userId = user?.str("user_id").orEmpty(), username = user?.str("username").orEmpty())
+                val user = o.obj("user") ?: JsonObject(emptyMap())
+                MessageTypes.USER_JOINED to UserJoinedPayload(userId = user.str("user_id"), username = user.str("username"), face = user.toFace())
             }
+            "user_face" -> MessageTypes.USER_FACE to FacePayload(face = o.toFace(), userId = o.str("user_id"))
             "user_left" -> MessageTypes.USER_LEFT to UserLeftPayload(userId = o.str("user_id"))
             "user_disconnected" -> MessageTypes.USER_DISCONNECTED to UserDisconnectedPayload(userId = o.str("user_id"))
             "user_reconnected" -> MessageTypes.USER_RECONNECTED to UserReconnectedPayload(userId = o.str("user_id"))
@@ -161,7 +166,7 @@ internal class MessageCodec {
             "kicked" -> MessageTypes.KICKED to KickedPayload(reason = o.str("reason"))
             "guest_control" -> MessageTypes.GUEST_CONTROL to GuestControlPayload(on = o.bool("on"))
             "error" -> MessageTypes.ERROR to ErrorPayload(code = o.str("code"), message = o.str("message"))
-            "pong" -> MessageTypes.PONG to null
+            "pong" -> MessageTypes.PONG to PongPayload(serverTime = o.long("server_time_ms"))
             "link_joined" ->
                 MessageTypes.LINK_JOINED to
                     LinkJoinedPayload(state = o.obj("state")?.toRoomState() ?: RoomState(), status = o.obj("status")?.toLinkStatus())
@@ -191,7 +196,7 @@ internal class MessageCodec {
         return msg("playback") {
             put("kind", kind)
             put("position_ms", p.position)
-            put("server_time_ms", 0)
+            put("server_time_ms", p.capturedAtServerTime)
             p.trackInfo?.let { put("track", it.toJson()) }
             if (kind == PlaybackActions.CHANGE_TRACK || kind == PlaybackActions.SYNC_QUEUE) {
                 put("queue", buildJsonArray { p.queue.forEach { add(it.toJson()) } })
@@ -389,7 +394,7 @@ internal class MessageCodec {
             users =
                 (this["users"] as? JsonArray)?.map {
                     val u = it.jsonObject
-                    UserInfo(userId = u.str("user_id"), username = u.str("username"), isHost = u.bool("is_host"), isConnected = u.bool("is_connected"))
+                    UserInfo(u.str("user_id"), u.str("username"), isHost = u.bool("is_host"), isConnected = u.bool("is_connected"), face = u.toFace())
                 }.orEmpty(),
             currentTrack = obj("current_track")?.toTrack(),
             isPlaying = bool("is_playing"),
@@ -402,13 +407,30 @@ internal class MessageCodec {
             repeat = str("repeat"),
         )
 
+    /** The `face` in here. Of one that is not what an app sends, only the rest: neither reaches a path or a host. */
+    private fun JsonObject.toFace(): RoomFace {
+        val f = obj("face") ?: return RoomFace()
+        return RoomFace(
+            tint = f["tint"]?.jsonPrimitive?.intOrNull,
+            cover = f.optStr("cover")?.takeIf { it.length <= 512 && isGoogleImage(it) },
+            pic = f.optStr("pic")?.takeIf { p -> p.length <= 24 && p.all { it in 'a'..'z' || it == '_' } },
+        )
+    }
+
+    private fun RoomFace.toJson() =
+        buildJsonObject {
+            tint?.let { put("tint", it) }
+            cover?.let { put("cover", it) }
+            pic?.let { put("pic", it) }
+        }
+
     private fun JsonObject.toTrack() =
         TrackInfo(
             id = str("id"),
             title = str("title"),
             artist = str("artist"),
             duration = long("duration_ms"),
-            thumbnail = str("thumbnail"),
+            thumbnail = str("thumbnail").takeIf(::isGoogleImage).orEmpty(),
             suggestedBy = str("queued_by"),
         )
 

@@ -1,5 +1,8 @@
 package com.simohypers.limusic.ui.screen.home
 
+import limusic.composeapp.generated.resources.friends_settings_hint
+import limusic.composeapp.generated.resources.friends
+import com.simohypers.limusic.ui.navigation.destination.home.FriendsSettingsDestination
 import limusic.composeapp.generated.resources.remove
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.selectable
@@ -180,6 +183,7 @@ import multiplatform.network.cmptoast.ToastGravity
 import multiplatform.network.cmptoast.showToast
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
+import com.simohypers.limusic.domain.mediaservice.SKIP_OFFTOPIC_KEY
 import com.simohypers.limusic.domain.mediaservice.queue.PREVENT_DUPLICATES_KEY
 import com.simohypers.limusic.domain.mediaservice.queue.SHUFFLE_WHOLE_QUEUE_KEY
 import com.simohypers.limusic.domain.mediaservice.queue.STICKY_SHUFFLE_KEY
@@ -250,6 +254,8 @@ import limusic.composeapp.generated.resources.clear_player_cache
 import limusic.composeapp.generated.resources.clear_thumbnail_cache
 import limusic.composeapp.generated.resources.content
 import limusic.composeapp.generated.resources.content_country
+import limusic.composeapp.generated.resources.cover_lyric
+import limusic.composeapp.generated.resources.cover_lyric_info
 import limusic.composeapp.generated.resources.cover_lyric_romanized
 import limusic.composeapp.generated.resources.cover_lyric_romanized_info
 import limusic.composeapp.generated.resources.crossfade
@@ -377,6 +383,8 @@ import limusic.composeapp.generated.resources.settings_playback_hint
 import limusic.composeapp.generated.resources.skip_no_music_part
 import limusic.composeapp.generated.resources.pause_at_zero_volume
 import limusic.composeapp.generated.resources.pause_at_zero_volume_hint
+import limusic.composeapp.generated.resources.skip_offtopic
+import limusic.composeapp.generated.resources.skip_offtopic_hint
 import limusic.composeapp.generated.resources.skip_silent
 import limusic.composeapp.generated.resources.socks
 import limusic.composeapp.generated.resources.spotify_canvas_cache
@@ -420,6 +428,7 @@ enum class SettingsSection(
     LYRICS(Res.string.lyrics, Res.string.settings_lyrics_hint, LimusicIcons.Lyrics),
     INTEGRATIONS(Res.string.settings_integrations, Res.string.settings_integrations_hint, LimusicIcons.Sync),
     DEVICES(Res.string.devices, Res.string.devices_not_linked, LimusicIcons.Computer),
+    FRIENDS(Res.string.friends, Res.string.friends_settings_hint, LimusicIcons.PeopleAlt),
     DATA(Res.string.settings_data, Res.string.settings_data_hint, LimusicIcons.DownloadForOffline),
     ABOUT(Res.string.about, Res.string.settings_about_hint, LimusicIcons.Info),
 }
@@ -520,11 +529,13 @@ fun SettingScreen(
     val preventDuplicates by remember { viewModel.queueSetting(PREVENT_DUPLICATES_KEY) }.collectAsStateWithLifecycle(initialValue = false)
     val stickyShuffle by remember { viewModel.queueSetting(STICKY_SHUFFLE_KEY) }.collectAsStateWithLifecycle(initialValue = false)
     val shuffleWholeQueue by remember { viewModel.queueSetting(SHUFFLE_WHOLE_QUEUE_KEY) }.collectAsStateWithLifecycle(initialValue = false)
+    val skipOfftopic by remember { viewModel.queueSetting(SKIP_OFFTOPIC_KEY) }.collectAsStateWithLifecycle(initialValue = false)
     val lyricsOffsetMs by viewModel.lyricsOffsetMs.collectAsStateWithLifecycle()
     val preferredAudioLanguage by viewModel.preferredAudioLanguage.collectAsStateWithLifecycle()
     val amAnimatedArtwork by viewModel.amAnimatedArtwork.collectAsStateWithLifecycle()
     val openPlayerOnPlay by sharedViewModel.getOpenPlayerOnPlay().collectAsStateWithLifecycle(false)
     val pauseAtZeroVolume by sharedViewModel.getPauseAtZeroVolume().collectAsStateWithLifecycle(true)
+    val coverLyric by sharedViewModel.coverLyric.collectAsStateWithLifecycle()
     val coverLyricRomanized by sharedViewModel.getCoverLyricRomanized().collectAsStateWithLifecycle(false)
     val flatProgressBar by sharedViewModel.flatProgressBar.collectAsStateWithLifecycle()
     val playerCache by viewModel.cacheSize.collectAsStateWithLifecycle()
@@ -664,11 +675,11 @@ fun SettingScreen(
                                     leading = { Icon(page.icon, contentDescription = null) },
                                     navigates = true,
                                     onClick = {
-                                        // Devices has its own page already, so its row opens that page directly.
-                                        if (page == SettingsSection.DEVICES) {
-                                            navController.navigate(DevicesSettingsDestination)
-                                        } else {
-                                            navController.navigate(SettingsSectionDestination(page.name))
+                                        // Devices and Friends are pages of their own.
+                                        when (page) {
+                                            SettingsSection.DEVICES -> navController.navigate(DevicesSettingsDestination)
+                                            SettingsSection.FRIENDS -> navController.navigate(FriendsSettingsDestination)
+                                            else -> navController.navigate(SettingsSectionDestination(page.name))
                                         }
                                     },
                                 )
@@ -970,10 +981,17 @@ fun SettingScreen(
                                 switch = (flatProgressBar to { sharedViewModel.setFlatProgressBar(it) }),
                             )
                             SettingItem(
-                                title = stringResource(Res.string.cover_lyric_romanized),
-                                subtitle = stringResource(Res.string.cover_lyric_romanized_info),
-                                switch = (coverLyricRomanized to { sharedViewModel.setCoverLyricRomanized(it) }),
+                                title = stringResource(Res.string.cover_lyric),
+                                subtitle = stringResource(Res.string.cover_lyric_info),
+                                switch = (coverLyric to { sharedViewModel.setCoverLyric(it) }),
                             )
+                            if (coverLyric) {
+                                SettingItem(
+                                    title = stringResource(Res.string.cover_lyric_romanized),
+                                    subtitle = stringResource(Res.string.cover_lyric_romanized_info),
+                                    switch = (coverLyricRomanized to { sharedViewModel.setCoverLyricRomanized(it) }),
+                                )
+                            }
                             SettingItem(
                                 title = stringResource(Res.string.open_player_on_play),
                                 subtitle = stringResource(Res.string.open_player_on_play_info),
@@ -1160,6 +1178,12 @@ fun SettingScreen(
                                 subtitle = stringResource(Res.string.radio_audio_only_description),
                                 smallSubtitle = true,
                                 switch = (radioAudioOnly to { viewModel.setRadioAudioOnly(it) }),
+                            )
+                            SettingItem(
+                                title = stringResource(Res.string.skip_offtopic),
+                                subtitle = stringResource(Res.string.skip_offtopic_hint),
+                                smallSubtitle = true,
+                                switch = (skipOfftopic to { viewModel.setQueueSetting(SKIP_OFFTOPIC_KEY, it) }),
                             )
                         }
                         // Desktop's AI-generated music, between Videos and Blocked artists. Off by default; a
@@ -1477,6 +1501,7 @@ fun SettingScreen(
                                 },
                             )
                         }
+                        TranslationSettingsGroup(ask = viewModel::setAlertData)
                     }
                     SettingsSection.INTEGRATIONS -> {
                         val discordPage by viewModel.discordPage.collectAsStateWithLifecycle()
@@ -1561,7 +1586,7 @@ fun SettingScreen(
                             )
                         }
                     }
-                    SettingsSection.DEVICES -> Unit
+                    SettingsSection.DEVICES, SettingsSection.FRIENDS -> Unit
                     SettingsSection.DATA -> {
                         SettingGroup(title = stringResource(Res.string.settings_downloads)) {
                             val appStorage = stringResource(Res.string.download_location_app)

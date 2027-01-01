@@ -77,7 +77,19 @@ fun ImageCropperDialog(
         onDismiss()
         return
     }
+    ImageCropperDialog(source, titleText, confirmText, cancelText, onDismiss, onCropped)
+}
 
+/** The same for a picture that is decoded already. */
+@Composable
+fun ImageCropperDialog(
+    source: ImageBitmap,
+    titleText: String,
+    confirmText: String,
+    cancelText: String,
+    onDismiss: () -> Unit,
+    onCropped: (ByteArray) -> Unit,
+) {
     var frameSizePx by remember { mutableStateOf(0) }
     var stageHeightPx by remember { mutableStateOf(0) }
     var scale by remember { mutableStateOf(1f) }

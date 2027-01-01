@@ -3,6 +3,7 @@ package com.simohypers.limusic.viewModel
 import androidx.lifecycle.viewModelScope
 import com.simohypers.limusic.common.SELECTED_LANGUAGE
 import com.simohypers.limusic.domain.data.entities.SearchHistory
+import com.simohypers.limusic.domain.data.model.searchResult.SearchResultPage
 import com.simohypers.limusic.domain.data.model.searchResult.albums.AlbumsResult
 import com.simohypers.limusic.domain.data.model.searchResult.artists.ArtistsResult
 import com.simohypers.limusic.domain.data.model.searchResult.playlists.PlaylistsResult
@@ -61,9 +62,68 @@ data class SearchScreenState(
     val searchArtistsResult: List<ArtistsResult> = emptyList(),
     val searchPlaylistsResult: List<PlaylistsResult> = emptyList(),
     val searchPodcastsResult: List<PlaylistsResult> = emptyList(),
+    /** The chips whose own search has landed, and where each one is in it. Never All, which has one page. */
+    val paging: Map<SearchType, SearchPaging> = emptyMap(),
     val suggestQueries: List<String> = emptyList(),
     val suggestYTItems: List<SearchResultType> = emptyList(),
 )
+
+/** Where a chip is in its own search. */
+data class SearchPaging(
+    /** The next page's token, null once everything is here. */
+    val more: String?,
+    val loading: Boolean = false,
+    /** The last try at the next page failed; it waits for a tap rather than ask again by itself. */
+    val failed: Boolean = false,
+)
+
+internal fun SearchScreenState.hits(type: SearchType): List<SearchResultType> =
+    when (type) {
+        SearchType.ALL -> emptyList()
+        SearchType.SONGS -> searchSongsResult
+        SearchType.VIDEOS -> searchVideosResult
+        SearchType.ALBUMS -> searchAlbumsResult
+        SearchType.ARTISTS -> searchArtistsResult
+        SearchType.PLAYLISTS -> searchPlaylistsResult
+        SearchType.PODCASTS -> searchPodcastsResult
+    }
+
+/**
+ * [type]'s list with [page] at its end, whichever chip is on screen by now. The first page replaces
+ * the few hits the unfiltered search gave. YouTube repeats some hits from page to page, so those
+ * already here are dropped, and a page that brings nothing new is the end: the one after it would
+ * be asked for at once, and the one after that.
+ */
+internal fun SearchScreenState.withPage(
+    type: SearchType,
+    page: SearchResultPage<SearchResultType>,
+): SearchScreenState {
+    val old = if (type in paging) hits(type) else emptyList()
+    val seen = old.mapTo(HashSet()) { it.hitId() }
+    val fresh = page.items.filter { seen.add(it.hitId()) }
+    val all = old + fresh
+    val next =
+        when (type) {
+            SearchType.ALL -> return this
+            SearchType.SONGS -> copy(searchSongsResult = all.filterIsInstance<SongsResult>())
+            SearchType.VIDEOS -> copy(searchVideosResult = all.filterIsInstance<VideosResult>())
+            SearchType.ALBUMS -> copy(searchAlbumsResult = all.filterIsInstance<AlbumsResult>())
+            SearchType.ARTISTS -> copy(searchArtistsResult = all.filterIsInstance<ArtistsResult>())
+            SearchType.PLAYLISTS -> copy(searchPlaylistsResult = all.filterIsInstance<PlaylistsResult>())
+            SearchType.PODCASTS -> copy(searchPodcastsResult = all.filterIsInstance<PlaylistsResult>())
+        }
+    return next.copy(paging = paging + (type to SearchPaging(page.continuation.takeIf { fresh.isNotEmpty() })))
+}
+
+private fun SearchResultType.hitId(): String? =
+    when (this) {
+        is SongsResult -> videoId
+        is VideosResult -> videoId
+        is AlbumsResult -> browseId
+        is ArtistsResult -> browseId
+        is PlaylistsResult -> browseId
+        else -> null
+    }
 
 // Desktop's chips, plus Podcasts.
 enum class SearchType {
@@ -205,9 +265,11 @@ class SearchViewModel(
     private var searchJob: Job? = null
     private var cardsJob: Job? = null
 
-    // Chips whose full list is its own filtered search, and which of them hold this query's list.
+    // Counts the searches, so a page of an older one that lands late is dropped.
+    private var run = 0
+
+    // Chips whose full list is its own filtered search, fetched when the chip is opened.
     private val cardTypes = setOf(SearchType.ALBUMS, SearchType.ARTISTS, SearchType.PLAYLISTS, SearchType.PODCASTS)
-    private val loaded = mutableSetOf<SearchType>()
 
     /**
      * Desktop's search: the unfiltered search (top result, albums, artists, playlists) and the
@@ -219,33 +281,38 @@ class SearchViewModel(
         // A newer search supersedes one still in flight.
         searchJob?.cancel()
         cardsJob?.cancel()
-        loaded.clear()
+        run++
+        _searchScreenState.update { it.copy(paging = emptyMap()) }
         _searchScreenUIState.value = SearchScreenUIState.Loading
         searchJob =
             viewModelScope.launch {
                 val all = async { searchRepository.getSearchDataAll(query).lastOrNull() }
-                val songs = async { searchRepository.getSearchDataSong(query).lastOrNull() }
-                val videos = async { searchRepository.getSearchDataVideo(query).lastOrNull() }
+                val songs = async { page(SearchType.SONGS, query) }
+                val videos = async { page(SearchType.VIDEOS, query) }
                 val a = all.await()?.data
-                val s = songs.await()?.data
-                val v = videos.await()?.data
+                val s = songs.await()
+                val v = videos.await()
                 if (a == null && s == null && v == null) {
                     _searchScreenUIState.value = SearchScreenUIState.Error
                     reloadWhenOnline({ this@SearchViewModel.query == query && _searchScreenUIState.value == SearchScreenUIState.Error }) { search(query) }
                     return@launch
                 }
                 _searchScreenState.update {
-                    it.copy(
-                        top = a?.top,
-                        topSubtitle = a?.topSubtitle.orEmpty(),
-                        topSongs = a?.topSongs.orEmpty(),
-                        searchSongsResult = s.orEmpty(),
-                        searchVideosResult = v.orEmpty(),
-                        searchAlbumsResult = a?.albums.orEmpty(),
-                        searchArtistsResult = a?.artists.orEmpty(),
-                        searchPlaylistsResult = a?.playlists.orEmpty(),
-                        searchPodcastsResult = emptyList(),
-                    )
+                    var next =
+                        it.copy(
+                            top = a?.top,
+                            topSubtitle = a?.topSubtitle.orEmpty(),
+                            topSongs = a?.topSongs.orEmpty(),
+                            searchSongsResult = emptyList(),
+                            searchVideosResult = emptyList(),
+                            searchAlbumsResult = a?.albums.orEmpty(),
+                            searchArtistsResult = a?.artists.orEmpty(),
+                            searchPlaylistsResult = a?.playlists.orEmpty(),
+                            searchPodcastsResult = emptyList(),
+                        )
+                    if (s != null) next = next.withPage(SearchType.SONGS, s)
+                    if (v != null) next = next.withPage(SearchType.VIDEOS, v)
+                    next
                 }
                 val type = _searchScreenState.value.searchType
                 if (type in cardTypes) loadCards(type) else _searchScreenUIState.value = SearchScreenUIState.Success
@@ -257,7 +324,7 @@ class SearchViewModel(
         // The search in flight opens whichever chip is current when it lands.
         if (searchJob?.isActive == true) return
         cardsJob?.cancel()
-        if (searchType in cardTypes && searchType !in loaded && query.isNotEmpty()) {
+        if (searchType in cardTypes && searchType !in _searchScreenState.value.paging && query.isNotEmpty()) {
             loadCards(searchType)
         } else if (_searchScreenUIState.value == SearchScreenUIState.Loading) {
             // Left a chip mid-load: what this one shows is already here.
@@ -270,34 +337,49 @@ class SearchViewModel(
         _searchScreenUIState.value = SearchScreenUIState.Loading
         cardsJob =
             viewModelScope.launch {
-                val ok =
-                    when (type) {
-                        SearchType.ALBUMS ->
-                            searchRepository.getSearchDataAlbum(query).lastOrNull()?.data?.also { list ->
-                                _searchScreenState.update { it.copy(searchAlbumsResult = list) }
-                            }
-                        SearchType.ARTISTS ->
-                            searchRepository.getSearchDataArtist(query).lastOrNull()?.data?.also { list ->
-                                _searchScreenState.update { it.copy(searchArtistsResult = list) }
-                            }
-                        SearchType.PLAYLISTS ->
-                            searchRepository.getSearchDataPlaylist(query).lastOrNull()?.data?.also { list ->
-                                _searchScreenState.update { it.copy(searchPlaylistsResult = list) }
-                            }
-                        else ->
-                            searchRepository.getSearchDataPodcast(query).lastOrNull()?.data?.also { list ->
-                                _searchScreenState.update { it.copy(searchPodcastsResult = list) }
-                            }
-                    } != null
-                if (ok) loaded += type
-                _searchScreenUIState.value = if (ok) SearchScreenUIState.Success else SearchScreenUIState.Error
-                if (!ok) {
-                    reloadWhenOnline({ this@SearchViewModel.query == query && _searchScreenState.value.searchType == type && type !in loaded }) {
+                val first = page(type, query)
+                if (first != null) _searchScreenState.update { it.withPage(type, first) }
+                _searchScreenUIState.value = if (first != null) SearchScreenUIState.Success else SearchScreenUIState.Error
+                if (first == null) {
+                    reloadWhenOnline({
+                        this@SearchViewModel.query == query && _searchScreenState.value.let { it.searchType == type && type !in it.paging }
+                    }) {
                         loadCards(type)
                     }
                 }
             }
     }
+
+    /** [type]'s next page, one at a time. It lands in its own list even if another chip is open by then. */
+    fun loadMore(type: SearchType) {
+        val at = _searchScreenState.value.paging[type] ?: return
+        if (at.more == null || at.loading) return
+        val run = run
+        _searchScreenState.update { it.copy(paging = it.paging + (type to at.copy(loading = true, failed = false))) }
+        viewModelScope.launch {
+            val next = page(type, query, at.more)
+            if (run != this@SearchViewModel.run) return@launch
+            _searchScreenState.update {
+                if (next != null) it.withPage(type, next) else it.copy(paging = it.paging + (type to at.copy(failed = true)))
+            }
+        }
+    }
+
+    /** A page of [type]'s own search: the first, or the one [at] names. Null when it could not be had. */
+    private suspend fun page(
+        type: SearchType,
+        query: String,
+        at: String? = null,
+    ): SearchResultPage<SearchResultType>? =
+        when (type) {
+            SearchType.ALL -> null
+            SearchType.SONGS -> searchRepository.getSearchDataSong(query, at).lastOrNull()?.data
+            SearchType.VIDEOS -> searchRepository.getSearchDataVideo(query, at).lastOrNull()?.data
+            SearchType.ALBUMS -> searchRepository.getSearchDataAlbum(query, at).lastOrNull()?.data
+            SearchType.ARTISTS -> searchRepository.getSearchDataArtist(query, at).lastOrNull()?.data
+            SearchType.PLAYLISTS -> searchRepository.getSearchDataPlaylist(query, at).lastOrNull()?.data
+            SearchType.PODCASTS -> searchRepository.getSearchDataPodcast(query, at).lastOrNull()?.data
+        }
 
     /** What the top result's play button means for an artist, as on desktop: its radio. */
     fun startArtistRadio(artist: ArtistsResult) {

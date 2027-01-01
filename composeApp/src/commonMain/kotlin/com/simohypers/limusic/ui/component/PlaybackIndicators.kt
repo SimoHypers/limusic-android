@@ -317,7 +317,7 @@ private const val DL_HEAD_SQUASH = 0.8f
 private val DL_HEAD_ANGLES = floatArrayOf(90f, 210f, 330f)
 
 @Composable
-private fun playerIsPlaying(): Boolean {
+internal fun playerIsPlaying(): Boolean {
     val handler = koinInject<MediaPlayerHandler>()
     val playing = remember(handler) { handler.controlState.map { it.isPlaying }.distinctUntilChanged() }
     return playing.collectAsState(handler.controlState.value.isPlaying).value

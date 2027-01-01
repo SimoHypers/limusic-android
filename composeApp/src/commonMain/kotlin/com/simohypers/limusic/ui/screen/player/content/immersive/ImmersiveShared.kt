@@ -85,6 +85,7 @@ import com.simohypers.limusic.expect.ui.DeviceVolumeController
 import com.simohypers.limusic.extension.formatDuration
 import com.simohypers.limusic.getPlatform
 import com.simohypers.limusic.ui.component.ExplicitBadge
+import com.simohypers.limusic.ui.component.NamedIcon
 import com.simohypers.limusic.ui.component.heartBurst
 import com.simohypers.limusic.ui.component.rememberHeartBurstState
 import com.simohypers.limusic.ui.component.rememberHolderPainter
@@ -330,7 +331,7 @@ internal fun ImmersiveGlyphButton(
         onClick = onClick,
         modifier = modifier.immersivePressInflate().size(size).clip(CircleShape),
     ) {
-        Icon(imageVector = icon, contentDescription = "", tint = tint)
+        NamedIcon(imageVector = icon, tint = tint)
     }
 }
 
@@ -366,9 +367,8 @@ internal fun ImmersiveHeaderActions(
                 contentAlignment = Alignment.Center,
             ) {
                 Crossfade(targetState = state.controllerState.isLiked, label = "immersiveFavorite") { liked ->
-                    Icon(
+                    NamedIcon(
                         imageVector = if (liked) LimusicIcons.Favorite else LimusicIcons.FavoriteBorder,
-                        contentDescription = "",
                         tint = Color.White,
                         // The ⋯ glyph's size; the 32dp box around it keeps the tap target.
                         modifier = Modifier.size(24.dp),
@@ -682,9 +682,8 @@ internal fun ImmersiveTransportRow(
             onClick = { if (controllerState.isPreviousAvailable) onUIEvent(UIEvent.Previous) },
             modifier = Modifier.immersivePressInflate().size(56.dp).clip(CircleShape),
         ) {
-            Icon(
+            NamedIcon(
                 imageVector = LimusicIcons.FastRewind,
-                contentDescription = "",
                 tint = Color.White.copy(alpha = if (controllerState.isPreviousAvailable) 1f else 0.4f),
                 modifier = Modifier.size(46.dp),
             )
@@ -702,9 +701,8 @@ internal fun ImmersiveTransportRow(
             contentAlignment = Alignment.Center,
         ) {
             Crossfade(targetState = controllerState.isPlaying, label = "immersivePlayPauseIcon") { isPlaying ->
-                Icon(
+                NamedIcon(
                     imageVector = if (isPlaying) LimusicIcons.Pause else LimusicIcons.PlayArrow,
-                    contentDescription = "",
                     tint = Color.White,
                     modifier = Modifier.size(66.dp),
                 )
@@ -714,9 +712,8 @@ internal fun ImmersiveTransportRow(
             onClick = { if (controllerState.isNextAvailable) onUIEvent(UIEvent.Next) },
             modifier = Modifier.immersivePressInflate().size(56.dp).clip(CircleShape),
         ) {
-            Icon(
+            NamedIcon(
                 imageVector = LimusicIcons.FastForward,
-                contentDescription = "",
                 tint = Color.White.copy(alpha = if (controllerState.isNextAvailable) 1f else 0.4f),
                 modifier = Modifier.size(46.dp),
             )
@@ -784,9 +781,8 @@ internal fun ImmersiveDockButton(
                 .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
+        NamedIcon(
             imageVector = icon,
-            contentDescription = "",
             tint = if (active) activeContentColor else Color.White.copy(alpha = 0.85f),
             modifier = Modifier.size(22.dp),
         )
@@ -910,9 +906,8 @@ private fun ImmersiveCapsuleSegment(
                 .clickable(interactionSource = interactionSource, indication = LocalIndication.current, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
+        NamedIcon(
             imageVector = icon,
-            contentDescription = null,
             tint = if (highlighted) Color.White else Color.White.copy(alpha = 0.85f),
             modifier =
                 Modifier

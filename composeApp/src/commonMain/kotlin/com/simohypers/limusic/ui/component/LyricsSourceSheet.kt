@@ -224,7 +224,7 @@ fun LyricsSourceSheet(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(Res.string.lyrics_source_hint), style = typo().bodySmall, color = colors.subtitle, modifier = Modifier.weight(1f))
                 IconButton(onClick = onOpenSettings) {
-                    Icon(LimusicIcons.Settings, contentDescription = null, tint = colors.subtitle, modifier = Modifier.size(20.dp))
+                    NamedIcon(LimusicIcons.Settings, tint = colors.subtitle, modifier = Modifier.size(20.dp))
                 }
             }
 
@@ -836,7 +836,7 @@ internal fun Stepper(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = onDown, enabled = canDown, modifier = Modifier.size(34.dp)) {
-            Icon(LimusicIcons.Remove, contentDescription = null, modifier = Modifier.size(16.dp))
+            NamedIcon(LimusicIcons.Remove, modifier = Modifier.size(16.dp))
         }
         Text(
             label,
@@ -846,7 +846,7 @@ internal fun Stepper(
             textAlign = TextAlign.Center,
         )
         IconButton(onClick = onUp, enabled = canUp, modifier = Modifier.size(34.dp)) {
-            Icon(LimusicIcons.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+            NamedIcon(LimusicIcons.Add, modifier = Modifier.size(16.dp))
         }
     }
 }

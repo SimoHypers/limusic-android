@@ -2,6 +2,7 @@ package com.simohypers.limusic.extension
 
 import com.simohypers.limusic.domain.data.model.metadata.Line
 import com.simohypers.limusic.domain.extension.decodeHtmlEntities
+import com.simohypers.limusic.ui.component.lyrics.BREAK_NOTE
 
 /**
  * Represents a single word with its timing information for rich sync lyrics
@@ -44,11 +45,8 @@ fun parseRichSyncWords(
 ): ParsedRichSyncLine? {
     // Handle edge cases
     if (words.isBlank()) {
-        println("[parseRichSyncWords] Input is blank")
         return null
     }
-
-    println("[parseRichSyncWords] Input preview: ${words.take(100)}")
 
     // Strategy: Find all timestamps first, then extract text between them
     // Regex to match timestamp only: <MM:SS.mm> or <MM:SS.mmm>
@@ -102,11 +100,8 @@ fun parseRichSyncWords(
 
     // If no valid words were parsed, return null (fallback to LINE_SYNCED)
     if (wordTimings.isEmpty()) {
-        println("[parseRichSyncWords] No words matched the regex")
         return null
     }
-
-    println("[parseRichSyncWords] Successfully parsed ${wordTimings.size} words")
 
     // Parse line timing
     val lineStart = lineStartTimeMs.toLongOrNull() ?: 0L
@@ -118,23 +113,39 @@ fun parseRichSyncWords(
         lineEndTimeMs = lineEnd,
     )
 }
+
+/** Where a line sits: its singer's side, or the middle when everyone sings it. */
+enum class LyricSide { NEAR, FAR, MIDDLE }
+
 /**
- * Which lines of a duet sit on the far side, desktop's `voices()` (Limusic Lyrics sends the singer
- * as `agent`). Sides go by the singer's number, not by who sings first: the lowest is near, the
- * next far, and so on in turn. Lines for everyone (`v1000`) or for nobody named stay near, and one
- * singer alone is not a duet: empty then, so every other lyric pays nothing.
+ * Where each line sits, desktop's `voices()`. Sides go by the singer's number, not by who sings
+ * first: the lowest is near, the next far, and so on in turn. Lines for everyone (`v1000`) are in
+ * the middle, unless they are the whole song; lines for nobody named stay near. Empty when no line
+ * leaves the near side, so every other lyric pays nothing.
  */
-fun farLines(lines: List<Line>): Set<Int> {
+fun lyricSides(lines: List<Line>): List<LyricSide> {
     fun singer(agent: String?): Int? =
         agent
             ?.takeIf { it.length in 2..5 && it[0] == 'v' && it.drop(1).all(Char::isDigit) }
             ?.drop(1)
             ?.toInt()
-            ?.takeIf { it != 1000 }
-    val singers = lines.mapNotNull { singer(it.agent) }.distinct().sorted()
-    if (singers.size < 2) return emptySet()
-    return lines.indices.filterTo(mutableSetOf()) { i -> singer(lines[i].agent)?.let { singers.indexOf(it) % 2 == 1 } == true }
+    val singers = lines.mapNotNull { singer(it.agent) }.filter { it != EVERYONE }.distinct().sorted()
+    val solos = lines.any { singer(it.agent) != EVERYONE && !it.isBreak() }
+    val sides =
+        lines.map {
+            val n = singer(it.agent)
+            when {
+                n == EVERYONE && solos -> LyricSide.MIDDLE
+                singers.indexOf(n) % 2 == 1 -> LyricSide.FAR
+                else -> LyricSide.NEAR
+            }
+        }
+    return if (sides.all { it == LyricSide.NEAR }) emptyList() else sides
 }
+
+private const val EVERYONE = 1000
+
+private fun Line.isBreak() = background == null && (words.isBlank() || words == BREAK_NOTE)
 
 /** For a line that is only background vocals: an empty lead line for them to hang under. */
 fun ParsedRichSyncLine.emptyLead() = ParsedRichSyncLine(emptyList(), lineStartTimeMs, lineEndTimeMs)

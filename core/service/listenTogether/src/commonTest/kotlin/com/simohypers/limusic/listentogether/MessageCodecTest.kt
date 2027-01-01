@@ -15,6 +15,12 @@ class MessageCodecTest {
     private val codec = MessageCodec()
 
     @Test
+    fun aPongSaysTheServersTimeOrNot() {
+        assertEquals(PongPayload(1_234), codec.decode("""{"type":"pong","server_time_ms":1234}""")!!.second)
+        assertEquals(PongPayload(0), codec.decode("""{"type":"pong"}""")!!.second)
+    }
+
+    @Test
     fun changeTrackCarriesTrackQueueAndPlaying() {
         val json =
             codec.encode(
@@ -33,6 +39,25 @@ class MessageCodecTest {
         assertTrue("\"duration_ms\":180000" in json)
         assertTrue("\"playing\":true" in json)
         assertTrue("\"queue\":[{\"id\":\"a-B_c123456\"" in json)
+    }
+
+    /** Desktop's lines for a face, and what of a bad one is read. */
+    @Test
+    fun faceLines() {
+        val fox = RoomFace(tint = 3, pic = "fox")
+        assertEquals("""{"type":"set_face","face":{"tint":3,"pic":"fox"}}""", codec.encode(MessageTypes.SET_FACE, FacePayload(fox)))
+        assertEquals(
+            """{"type":"join_room","room_code":"ABCD2345","username":"Sam"}""",
+            codec.encode(MessageTypes.JOIN_ROOM, JoinRoomPayload("ABCD2345", "Sam")),
+            "no face, nothing said of it",
+        )
+        assertEquals(FacePayload(fox, "u"), codec.decode("""{"type":"user_face","user_id":"u","face":{"tint":3,"pic":"fox"}}""")!!.second)
+
+        fun face(json: String) = (codec.decode("""{"type":"join_request","user_id":"u","username":"n","face":$json}""")!!.second as JoinRequestPayload).face
+        for (bad in listOf("""{"pic":"../../etc/passwd"}""", """{"pic":"aaaaaaaaaaaaaaaaaaaaaaaaa"}""", """{"cover":"https://evil.com/a.jpg"}""")) {
+            assertEquals(RoomFace(), face(bad), bad)
+        }
+        assertEquals("https://i.ytimg.com/vi/x/0.jpg", face("""{"cover":"https://i.ytimg.com/vi/x/0.jpg"}""").cover)
     }
 
     /** Desktop's `guest_control_lines` (crates/listen-protocol): the same wire lines. */
@@ -189,9 +214,9 @@ class MessageCodecTest {
             LinkStatus(
                 items =
                     listOf(
-                        LinkItem(TrackInfo(id = "dQw4w9WgXcQ", title = "x", artist = "y", thumbnail = "t")),
-                        LinkItem(TrackInfo(id = "a-B_c123456", title = "z", artist = "w", thumbnail = "u"), queued = true, queuedFrom = "Album", autoplay = true),
-                        LinkItem(TrackInfo(id = "s0", title = "s", artist = "v", thumbnail = "r"), suggested = true),
+                        LinkItem(TrackInfo(id = "dQw4w9WgXcQ", title = "x", artist = "y", thumbnail = "https://i.ytimg.com/t")),
+                        LinkItem(TrackInfo(id = "a-B_c123456", title = "z", artist = "w", thumbnail = "https://i.ytimg.com/u"), queued = true, queuedFrom = "Album", autoplay = true),
+                        LinkItem(TrackInfo(id = "s0", title = "s", artist = "v", thumbnail = "https://i.ytimg.com/r"), suggested = true),
                     ),
                 offset = 2,
                 current = 1,
@@ -203,9 +228,9 @@ class MessageCodecTest {
             )
         val json = codec.encode(MessageTypes.LINK_STATUS, LinkStatusPayload(status))!!
         assertEquals(
-            """{"type":"link_status","status":{"items":[{"id":"dQw4w9WgXcQ","title":"x","artist":"y","thumbnail":"t","duration_ms":0},""" +
-                """{"id":"a-B_c123456","title":"z","artist":"w","thumbnail":"u","duration_ms":0,"queued":true,"queued_from":"Album","autoplay":true},""" +
-                """{"id":"s0","title":"s","artist":"v","thumbnail":"r","duration_ms":0,"suggested":true}],""" +
+            """{"type":"link_status","status":{"items":[{"id":"dQw4w9WgXcQ","title":"x","artist":"y","thumbnail":"https://i.ytimg.com/t","duration_ms":0},""" +
+                """{"id":"a-B_c123456","title":"z","artist":"w","thumbnail":"https://i.ytimg.com/u","duration_ms":0,"queued":true,"queued_from":"Album","autoplay":true},""" +
+                """{"id":"s0","title":"s","artist":"v","thumbnail":"https://i.ytimg.com/r","duration_ms":0,"suggested":true}],""" +
                 """"offset":2,"current":1,"shuffle":true,"dynamic":true,"repeat":"all","source":"Mix","autoplay":true}}""",
             json,
         )
@@ -270,5 +295,45 @@ class MessageCodecTest {
         val json = codec.encode(MessageTypes.REMOTE, RemotePayload(RemoteAction.PlayTrack(track)))!!
         val (_, payload) = codec.decode(json.replace("\"type\":\"remote\"", "\"type\":\"remote\",\"from\":\"d\""))!!
         assertEquals(RemotePayload(RemoteAction.PlayTrack(track), from = "d"), payload)
+    }
+
+    @Test
+    fun onlyCoversOnGooglesImageHostsAreRead() {
+        listOf(
+            "https://lh3.googleusercontent.com/abc=w544-h544-l90-rj",
+            "https://yt3.ggpht.com/a",
+            "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg?sqp=a&rs=b",
+        ).forEach { assertTrue(isGoogleImage(it), it) }
+        listOf(
+            "",
+            "\\\\evil\\share\\a.jpg",
+            "/home/me/a.jpg",
+            "file://evil/share/a.jpg",
+            "http://i.ytimg.com/a.jpg",
+            "https://192.168.1.1/reboot",
+            "https://evilytimg.com/a",
+            "https://ytimg.com.evil.com/a",
+            "https://i.ytimg.com@evil.com/a",
+            "https://evil.com#.ytimg.com/a",
+            "https://evil.com?.ytimg.com/a",
+            "https://evil.com\\.ytimg.com/a",
+            "https://i.ytimg.com:8080/a",
+            "https://evil.com/.ytimg.com/a",
+            "https://i.ytimg.com",
+            "https://ytimg.com/a",
+            "https://a.lh3.googleusercontent.com/a",
+            "https://1.2.3.4.bc.googleusercontent.com/a",
+            "https://s2.googleusercontent.com/a",
+            "https://LH3.googleusercontent.com/a",
+        ).forEach { assertFalse(isGoogleImage(it), it) }
+
+        // Every track that arrives, wherever it sits in a message.
+        fun decoded(cover: String): PlaybackActionPayload {
+            val track = """{"id":"dQw4w9WgXcQ","title":"t","artist":"a","thumbnail":"$cover"}"""
+            return codec.decode("""{"type":"sync_playback","kind":"change_track","track":$track,"queue":[$track]}""")!!.second as PlaybackActionPayload
+        }
+        val dropped = decoded("https://evil.com/a.jpg")
+        assertEquals(listOf("", ""), listOf(dropped.trackInfo!!.thumbnail, dropped.queue.single().thumbnail))
+        assertEquals("https://i.ytimg.com/a.jpg", decoded("https://i.ytimg.com/a.jpg").trackInfo!!.thumbnail)
     }
 }

@@ -187,6 +187,16 @@ interface SongRepository {
         fromPlaylist: Boolean = false,
     ): Flow<Pair<ArrayList<Track>?, String?>>
 
+    /**
+     * The song at [place] (from 0) of the playlist [continuation] is a page of, without walking there:
+     * one request. Null when the pages before [continuation] hold that place, when the page can't be
+     * asked for by its place, and when YouTube has no answer.
+     */
+    suspend fun getPlaylistSongAt(
+        continuation: String,
+        place: Int,
+    ): Track?
+
     fun getSongInfo(videoId: String): Flow<SongInfoEntity?>
 
     /** One page of Library ▸ Songs, or the page after [continuation]; null when YouTube refused. */

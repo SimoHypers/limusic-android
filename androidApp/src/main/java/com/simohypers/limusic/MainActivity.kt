@@ -59,8 +59,12 @@ import org.koin.core.context.loadKoinModules
 import org.koin.core.context.unloadKoinModules
 import org.koin.dsl.module
 import com.simohypers.limusic.crashlytics.pushPlayerError
+import com.simohypers.limusic.friends.FriendsSession
 import java.util.Locale
 import java.util.concurrent.TimeUnit
+
+/** Saved with the activity: its link has not been opened yet. */
+private const val LINK_PENDING = "link_pending"
 
 @Suppress("DEPRECATION")
 class MainActivity : AppCompatActivity() {
@@ -70,6 +74,9 @@ class MainActivity : AppCompatActivity() {
 
     /** The device link's socket is open while paired and this activity is started (or playing). */
     private val deviceLink: DeviceLinkRepository by inject()
+
+    /** Its socket is open while there is a profile and this activity is started (or this phone plays). */
+    private val friends: FriendsSession by inject()
     private val downloadHandler: DownloadHandler by inject()
     private val artistRepository: ArtistRepository by inject()
 
@@ -98,6 +105,7 @@ class MainActivity : AppCompatActivity() {
         AppVisible.state.value = true
         startMusicService()
         deviceLink.setForeground(true)
+        friends.setForeground(true)
         viewModel.syncLikedMusic()
     }
 
@@ -105,14 +113,27 @@ class MainActivity : AppCompatActivity() {
         super.onStop()
         AppVisible.state.value = false
         deviceLink.setForeground(false)
+        friends.setForeground(false)
         if (shouldUnbind) {
             unbindService(serviceConnection)
         }
     }
 
+    /** Whoever touches the app is not away. */
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        friends.used()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(LINK_PENDING, viewModel.intent.value != null)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         Logger.d("MainActivity", "onNewIntent: $intent")
+        setIntent(intent)
         viewModel.setIntent(
             GenericIntent(
                 action = intent.action,
@@ -140,7 +161,9 @@ class MainActivity : AppCompatActivity() {
         }
         Logger.d("MainActivity", "onCreate: ")
         val data = (intent?.data ?: intent?.getStringExtra(Intent.EXTRA_TEXT)?.toUri())?.toKmpUriOrNull()
-        if (data != null) {
+        // Recreation keeps the intent. Its link runs again only if it was still waiting, as on a
+        // first launch, where picking the language recreates the activity straight away.
+        if (data != null && savedInstanceState?.getBoolean(LINK_PENDING) != false) {
             viewModel.setIntent(
                 GenericIntent(
                     action = intent.action,
@@ -235,7 +258,8 @@ class MainActivity : AppCompatActivity() {
 
     /**
      * Android's notification prompt, asked the first time something needs it rather than at launch:
-     * the first download (its progress) and the first followed artist (new-release alerts). The
+     * the first download (its progress), the first followed artist (new-release alerts) and the
+     * first friend (what they send). The
      * player's notification is a media session's, which Android exempts. Once per reason, and never
      * for an install an older version already asked at launch.
      */
@@ -245,7 +269,8 @@ class MainActivity : AppCompatActivity() {
         val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
         val downloading by remember { downloadHandler.queue.map { it.remaining > 0 } }.collectAsState(false)
         val following by remember { artistRepository.getFollowedArtists().map { it.isNotEmpty() } }.collectAsState(false)
-        for ((reason, needed) in listOf("download" to downloading, "follow" to following)) {
+        val befriended by remember { friends.view.map { it.friends.isNotEmpty() } }.collectAsState(false)
+        for ((reason, needed) in listOf("download" to downloading, "follow" to following, "friends" to befriended)) {
             LaunchedEffect(reason, needed) {
                 if (!needed || getString("notification_permission_asked") == "true") return@LaunchedEffect
                 if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return@LaunchedEffect

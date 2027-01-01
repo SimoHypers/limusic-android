@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -324,9 +323,8 @@ fun LimusicMiniPlayer(
             }
             if (!control.isLocalSong) {
                 IconButton(onClick = { sharedViewModel.onUIEvent(UIEvent.ToggleLike) }) {
-                    Icon(
+                    NamedIcon(
                         imageVector = if (control.isLiked) LimusicIcons.Favorite else LimusicIcons.FavoriteBorder,
-                        contentDescription = null,
                         tint = if (control.isLiked) MaterialTheme.colorScheme.primary else onBackground,
                         modifier = Modifier.size(22.dp),
                     )
@@ -340,17 +338,15 @@ fun LimusicMiniPlayer(
                     .clickable { sharedViewModel.onUIEvent(UIEvent.PlayPause) },
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
+                NamedIcon(
                     imageVector = if (control.isPlaying) LimusicIcons.Pause else LimusicIcons.PlayArrow,
-                    contentDescription = null,
                     tint = MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier.size(22.dp),
                 )
             }
             IconButton(onClick = { sharedViewModel.onUIEvent(UIEvent.Next) }, enabled = control.isNextAvailable) {
-                Icon(
+                NamedIcon(
                     LimusicIcons.SkipNext,
-                    contentDescription = null,
                     tint = if (control.isNextAvailable) onBackground else onBackground.copy(alpha = 0.35f),
                 )
             }

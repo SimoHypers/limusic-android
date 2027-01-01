@@ -94,6 +94,7 @@ import com.simohypers.limusic.ui.component.DescriptionView
 import com.simohypers.limusic.ui.component.EndOfPage
 import com.simohypers.limusic.ui.component.HeartCheckBox
 import com.simohypers.limusic.ui.component.LoadingDialog
+import com.simohypers.limusic.ui.component.NamedIcon
 import com.simohypers.limusic.ui.component.NowPlayingBottomSheet
 import com.simohypers.limusic.ui.component.PlaylistMenu
 import com.simohypers.limusic.ui.component.PlaylistSortSheet
@@ -676,7 +677,7 @@ fun PlaylistScreen(
                                     showSearchBar = !showSearchBar
                                 },
                             ) {
-                                Icon(LimusicIcons.Close, null, tint = MaterialTheme.colorScheme.onSurface)
+                                NamedIcon(LimusicIcons.Close, tint = MaterialTheme.colorScheme.onSurface)
                             }
                         }
                     }
@@ -777,7 +778,7 @@ fun PlaylistScreen(
                                     showSearchBar = !showSearchBar
                                 },
                             ) {
-                                Icon(LimusicIcons.Search, null, tint = MaterialTheme.colorScheme.onSurface)
+                                NamedIcon(LimusicIcons.Search, tint = MaterialTheme.colorScheme.onSurface)
                             }
                         },
                         colors =

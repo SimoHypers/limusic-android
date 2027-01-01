@@ -90,6 +90,7 @@ import com.simohypers.limusic.ui.component.ActionButton
 import com.simohypers.limusic.ui.component.Chip
 import com.simohypers.limusic.ui.component.LimusicLoader
 import com.simohypers.limusic.ui.component.MenuSheet
+import com.simohypers.limusic.ui.component.NamedIcon
 import com.simohypers.limusic.ui.component.SettingSheet
 import com.simohypers.limusic.ui.component.WhereOption
 import com.simohypers.limusic.ui.component.rememberSurfaceDarkColors
@@ -530,7 +531,7 @@ private fun SourceView(
                                 Icon(LimusicIcons.ContentPaste, stringResource(Res.string.spotify_import_paste), Modifier.size(20.dp))
                             }
                         } else {
-                            IconButton(onClick = { edit("") }) { Icon(LimusicIcons.Close, null, Modifier.size(20.dp)) }
+                            IconButton(onClick = { edit("") }) { NamedIcon(LimusicIcons.Close, Modifier.size(20.dp)) }
                         }
                     },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),

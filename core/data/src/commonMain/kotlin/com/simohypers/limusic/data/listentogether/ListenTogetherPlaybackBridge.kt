@@ -1,5 +1,6 @@
 package com.simohypers.limusic.data.listentogether
 
+import com.simohypers.limusic.common.AppVisible
 import com.simohypers.limusic.common.isLocalSong
 import com.simohypers.limusic.domain.data.model.browse.album.Track
 import com.simohypers.limusic.domain.data.model.searchResult.songs.Album
@@ -10,14 +11,13 @@ import com.simohypers.limusic.domain.data.player.GenericMediaItem
 import com.simohypers.limusic.domain.data.player.PlayerConstants
 import com.simohypers.limusic.domain.mediaservice.handler.MediaPlayerHandler
 import com.simohypers.limusic.domain.mediaservice.handler.QueueData
-import com.simohypers.limusic.domain.mediaservice.handler.SimpleMediaState
 import com.simohypers.limusic.domain.mediaservice.handler.ToastType
 import com.simohypers.limusic.domain.repository.ListenTogetherRepository
 import com.simohypers.limusic.logger.Logger
 import kotlin.math.abs
-import kotlin.time.TimeSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
@@ -44,7 +44,8 @@ private val YOUTUBE_ID = Regex("[A-Za-z0-9_-]{11}")
 /**
  * Host: the queue index of a row a guest names. A guest's queue is the one it was sent: the
  * playing track at 0, then the rows after it that may cross the wire, so a row that can't is not
- * counted. With [id] the row must hold that track; a queue that moved meanwhile is searched for it.
+ * counted. With [id] the row must hold that track; a queue that moved meanwhile is searched for it,
+ * and 0 is also how a guest names a track that has played.
  */
 internal fun guestRow(
     ids: List<String>,
@@ -59,7 +60,29 @@ internal fun guestRow(
             (current + 1 until ids.size).filter { YOUTUBE_ID.matches(ids[it]) }.getOrNull(index - 1)
         }
     if (id == null) return at
-    return at?.takeIf { ids[it] == id } ?: (current + 1 until ids.size).firstOrNull { ids[it] == id }
+    val played = if (index == 0) ids.take(current).lastIndexOf(id).takeIf { it >= 0 } else null
+    return at?.takeIf { ids[it] == id } ?: played ?: (current + 1 until ids.size).firstOrNull { ids[it] == id }
+}
+
+/**
+ * Guest: what goes above the host's new [track] and its [upcoming] in the queue (desktop #971), out of
+ * the room's [rows] with the one at [current] playing: all that played, the one it replaces included.
+ * Not when it is the same one loaded again, and when the host went back, not what is coming up once
+ * more: then the rows since [track] are the ones that follow it.
+ */
+internal fun roomHistory(
+    rows: List<Track>,
+    current: Int,
+    track: String,
+    upcoming: List<String>,
+): List<Track> {
+    val played = rows.take(current + 1)
+    val back =
+        played.indices.lastOrNull { at ->
+            val since = played.drop(at + 1).map { it.videoId }
+            played[at].videoId == track && since == upcoming.take(since.size)
+        }
+    return if (back == null) played else played.take(back)
 }
 
 /** What the guest reacts to. A data class so `distinctUntilChanged` compares every field. */
@@ -108,11 +131,13 @@ class ListenTogetherPlaybackBridge(
     private var lastAppliedQueueIds: List<String> = emptyList()
 
     /**
-     * Whether the room was playing before the command currently being applied.
-     *
-     * Needed because change_track always says "not playing" — see [watchRoomForGuests].
+     * Guest: the queue here is the room's, so the rows above the playing one are what was heard in it.
+     * Not yet on joining, where they are this phone's own.
      */
-    private var lastRoomPlaying = false
+    private var roomRows = false
+
+    /** Guest: how this player keeps to the room. Main thread only, like the player. */
+    private val follow = RoomFollow()
 
     /**
      * The guest paused this phone itself, and that holds until it plays again: room commands still
@@ -137,11 +162,10 @@ class ListenTogetherPlaybackBridge(
         scope.launch { watchRoomForGuests() }
         scope.launch { resyncGuestOnResume() }
         scope.launch { publishCurrentStateOnJoin() }
-        scope.launch { publishStateWhenSomeoneArrives() }
         scope.launch { publishQueueAsHost() }
         scope.launch { publishTrackChangesAsHost() }
         scope.launch { publishPlayPauseAsHost() }
-        scope.launch { publishSeeksAsHost() }
+        scope.launch { keepInStep() }
         scope.launch { addGuestSongsAsHost() }
         scope.launch { runGuestControlsAsHost() }
         scope.launch { followRoomRepeat() }
@@ -165,17 +189,17 @@ class ListenTogetherPlaybackBridge(
                 lastTransport = null
                 withContext(Dispatchers.Main) {
                     handler.player.crossfadeSuppressed = inRoom
+                    handler.player.roomRate = if (inRoom) 1f else null
                     // A guest follows the host's queue: no autoplay of its own, nothing saved.
                     handler.followingRoom = inRoom && !isHost
                 }
-                if (!inRoom) {
-                    lastRoomPlaying = false
-                } else if (!isHost) {
-                    // Ask for the live position the moment we are in. The state pushed on join
-                    // carries the position as of the host's LAST command, which can be minutes old
-                    // — obeying it drops a joiner at the start of a song everyone else is halfway
-                    // through. sync_state answers with where the room actually is.
-                    repository.requestSync()
+                // The session asked where the room is on the way in. Once more when the first few pings
+                // have timed the way there: the clock is only as good as they are.
+                if (inRoom && !isHost) {
+                    scope.launch {
+                        delay(SYNC_AGAIN_MS)
+                        repository.requestSync()
+                    }
                 }
                 // Leaving shows as the room's own disconnect line; "restored" on every launch was noise.
                 if (inRoom) Logger.i(TAG, "Crossfade suppressed for the room") else Logger.d(TAG, "Crossfade restored")
@@ -191,9 +215,10 @@ class ListenTogetherPlaybackBridge(
      * pressing play again asks the server where the room actually is now, so resuming lands in the
      * right place instead of wherever this device stopped. This is what Metrolist's manager does
      * (`requestSync` — "call this when a guest presses play/pause"). The answer is what clears
-     * [guestPaused].
+     * [guestPaused]. A player that only waited for data was not paused: [step] brings that one back.
      */
     private suspend fun resyncGuestOnResume() {
+        var paused = true
         handler.controlState
             .map { it.isPlaying }
             .distinctUntilChanged()
@@ -201,9 +226,11 @@ class ListenTogetherPlaybackBridge(
                 val room = repository.room.value
                 if (!room.inRoom || room.isHost || applyingRemote) return@collect
                 if (!locallyPlaying) {
-                    Logger.i(TAG, "Guest paused locally — leaving the room running")
+                    paused = !handler.player.playWhenReady
+                    if (paused) Logger.i(TAG, "Guest paused locally — leaving the room running")
                     return@collect
                 }
+                if (!paused) return@collect
                 Logger.i(TAG, "Guest resumed — asking the server where the room is")
                 repository.requestSync()
             }
@@ -226,9 +253,14 @@ class ListenTogetherPlaybackBridge(
             }
             .distinctUntilChanged()
             .collect { (snapshot, shouldFollow) ->
-                if (!shouldFollow) return@collect
-                val (track, isPlaying, position, _, queueIds) = snapshot
-                Logger.i(TAG, "Room says: track=${track?.id} playing=$isPlaying pos=$position queue=${queueIds.size}")
+                if (!shouldFollow) {
+                    // The queue is this phone's own again, and the next room is loaded from scratch.
+                    roomRows = false
+                    lastAppliedTrackId = null
+                    return@collect
+                }
+                val (track, playing, position, positionAt, queueIds) = snapshot
+                Logger.i(TAG, "Room says: track=${track?.id} playing=$playing pos=$position queue=${queueIds.size}")
                 applyingRemote = true
                 try {
                     notePlayerChoice()
@@ -237,42 +269,19 @@ class ListenTogetherPlaybackBridge(
                     val queueChanged = queueIds != lastAppliedQueueIds
                     val trackChanged =
                         track != null && track.id.isNotBlank() && (track.id != lastAppliedTrackId || queueChanged)
-                    // The server forces IsPlaying=false on EVERY change_track — protocol default,
-                    // not the host pausing. Obeying it pauses the track just loaded, which is why
-                    // the guest sat silent on next, prev AND end-of-song alike. Carry the room's
-                    // previous intent across the change; a real pause arrives as its own command,
-                    // with the track unchanged, and is applied normally.
-                    val playing = if (trackChanged && !isPlaying) lastRoomPlaying else isPlaying
-                    lastRoomPlaying = playing
                     // With guest control a pause is everyone's: once the room has paused too, this
                     // guest's own hold is spent, so the room's next play (its own included) plays here.
-                    if (!trackChanged && !isPlaying && repository.room.value.guestControl) guestPaused = false
+                    if (!trackChanged && !playing && repository.room.value.guestControl) guestPaused = false
                     val sameTrack = track?.id == lastAppliedTrackId
                     if (trackChanged && track != null) {
                         lastAppliedTrackId = track.id
                         lastAppliedQueueIds = queueIds
-                        // Decided BEFORE loading, not corrected afterwards: loading with a hardcoded
-                        // playWhenReady=true and letting applyTransport pause it is a race, and the
-                        // guest wins it by starting to play in a room the host has paused.
-                        // A NEW track still starts where the room is, not at zero: someone joining
-                        // a room mid-song must land next to everyone else. Only the same track
-                        // being rebuilt (the queue arrived late) keeps the local playhead.
-                        val startAt =
-                            when {
-                                sameTrack -> handler.player.currentPosition
-                                // change_track carries position 0, and 0 means "from the top" —
-                                // running it through the clock correction turns it into however
-                                // long ago the last command was, which can seek past the end.
-                                position <= 0L -> 0L
-                                else -> session.positionAt(position, playing)
-                            }
-                        playTrack(track, keepPosition = startAt, playWhenReady = playing && !guestPaused)
+                        openTrack(track, sameTrack, playing)
                     }
                     // A queue-only change (the host shuffled, added, reordered) says nothing about
-                    // the playhead. Applying the room's position again seeks back to wherever the
-                    // last command put it, which after a track change is the top of the song.
-                    val transport = Triple(isPlaying, position, snapshot.positionAt)
-                    if ((trackChanged && !sameTrack) || transport != lastTransport) applyTransport(playing, position)
+                    // the playhead.
+                    val transport = Triple(playing, position, positionAt)
+                    if (transport != lastTransport && (!trackChanged || sameTrack)) align(playing)
                     lastTransport = transport
                 } catch (e: Exception) {
                     Logger.e(TAG, "Failed to apply remote state: ${e.message}")
@@ -300,28 +309,137 @@ class ListenTogetherPlaybackBridge(
         }
     }
 
-    private suspend fun applyTransport(
-        isPlaying: Boolean,
-        position: Long,
+    /**
+     * Loads a track of the room where the room is, or with [sameTrack] only the queue round it. This
+     * player can be on it already, having gone on by itself at the end of the last one: then it
+     * plays on and is brought in line.
+     */
+    private suspend fun openTrack(
+        track: RoomTrack,
+        sameTrack: Boolean,
+        playing: Boolean,
     ) = withContext(Dispatchers.Main) {
-        val play = isPlaying && !guestPaused
+        val player = handler.player
+        val there = player.currentMediaItem?.mediaId == track.id && player.playbackState != PlayerConstants.STATE_IDLE
+        val room = session.place()?.position ?: 0L
+        // Decided BEFORE loading, not corrected afterwards: loading and letting a pause follow is a
+        // race, and the guest wins it by starting to play in a room the host has paused.
+        val play = playing && !guestPaused
+        val startAt =
+            when {
+                sameTrack || there -> heard()
+                play -> follow.aim(RoomFollow.Move.LOAD, room)
+                else -> room
+            }
         appliedPlaying = play
-        // Correct the position for however long the command spent in flight; ServerClock falls back
-        // to the raw value whenever it is not calibrated yet.
-        val corrected = session.positionAt(position, isPlaying)
-        // A small drift is normal and seeking on every tick would stutter; only a real gap is worth
-        // a seek, which is also why the host publishes position with each command.
-        if (abs(handler.player.currentPosition - corrected) > SEEK_TOLERANCE_MS) {
-            handler.player.seekTo(corrected)
+        playTrack(track, keepPosition = startAt, playWhenReady = play)
+        if (there && !sameTrack) align(playing)
+    }
+
+    /** The position being heard; the last one known where the player cannot say (casting). */
+    private fun heard(): Long = handler.player.run { livePosition ?: currentPosition }
+
+    /** Guest: go where the room is, now, and play or pause as it does. */
+    private suspend fun align(playing: Boolean) =
+        withContext(Dispatchers.Main) {
+            val player = handler.player
+            val play = playing && !guestPaused
+            appliedPlaying = play
+            follow.moved()
+            val room = session.place()?.position
+            val off = if (room == null) 0L else abs(room - heard())
+            // Still loading, and aimed at the room as it does: [step] sees to the rest once it runs.
+            val loading = player.playWhenReady && !player.isPlaying && off < RoomFollow.SOON
+            val least =
+                when {
+                    player.livePosition == null -> COARSE_MS
+                    play -> RoomFollow.JUMP
+                    // Nobody hears a jump while it is paused.
+                    else -> LEAD_MS
+                }
+            if (!play) follow.rest()
+            if (room != null && off >= least && !(play && loading)) {
+                val move = if (room < player.bufferedPosition) RoomFollow.Move.SEEK else RoomFollow.Move.LOAD
+                player.seekTo(if (play) follow.aim(move, room) else room)
+            }
+            player.roomRate = 1f
+            // playWhenReady, not isPlaying: a track that is still buffering reports isPlaying=false
+            // while already committed to playing, so comparing against it re-issues play() every tick
+            // and, worse, lets a stale pause land on a track that was about to start.
+            if (play != player.playWhenReady) {
+                if (play) player.play() else player.pause()
+            }
         }
-        // playWhenReady, not isPlaying: a track that is still buffering reports isPlaying=false
-        // while already committed to playing, so comparing against it re-issues play() every tick
-        // and, worse, lets a stale pause land on a track that was about to start.
-        if (play && !handler.player.playWhenReady) {
-            handler.player.play()
-        } else if (!play && handler.player.playWhenReady) {
-            handler.player.pause()
+
+    /** While in a room: a guest's player stays with it, and a host's room stays with the host's player. */
+    private suspend fun keepInStep() {
+        repository.room.map { it.inRoom }.distinctUntilChanged().collectLatest { inRoom ->
+            if (!inRoom) return@collectLatest
+            withContext(Dispatchers.Main) {
+                follow.rest()
+                var last: Long? = null
+                while (true) {
+                    // In step or paused, and with no screen on, a look a second is enough.
+                    val quiet = last != null || follow.settled || session.place()?.playing != true
+                    val calm = quiet && !AppVisible.state.value
+                    delay(if (calm) CALM_LOOK_MS else LOOK_MS)
+                    if (repository.room.value.isHost) {
+                        last = lead(last)
+                    } else {
+                        last = null
+                        step()
+                    }
+                }
+            }
         }
+    }
+
+    /** Guest: one look at how far off the room this player is ([RoomFollow]). */
+    private fun step() {
+        val player = handler.player
+        val room = session.place()
+        val here = player.livePosition
+        val follows =
+            room != null && here != null && room.playing && player.isPlaying &&
+                player.currentMediaItem?.mediaId == repository.room.value.currentTrack?.id &&
+                // The host is about to say what comes next, or that it goes round again.
+                room.position + LAST_MS < player.duration
+        if (!follows) {
+            follow.rest()
+            player.roomRate = 1f
+            return
+        }
+        val to = follow.tick(elapsedRealtime(), here, player.bufferedPosition, room.position)
+        player.roomRate = follow.rate.toFloat()
+        to?.let(player::seekTo)
+    }
+
+    /**
+     * Host: a song takes a moment to be heard, a connection can stall and the user can drag the bar,
+     * so the room is told where this player really is once that settles. [last]: how far off it was a
+     * look ago.
+     */
+    private fun lead(last: Long?): Long? {
+        val player = handler.player
+        val room = session.place()
+        // Between two songs the room is still on the one before.
+        if (room == null || applyingRemote || playingLocalSong() || player.currentMediaItem?.mediaId != lastPublishedTrackId) return null
+        val exact = player.livePosition != null
+        val here = heard()
+        val off = here - room.position
+        val moved =
+            if (room.playing) {
+                if (!player.isPlaying) return null
+                // Playing on, it goes the way of the clock; anything else is a jump.
+                val change = abs(off - (last ?: return off))
+                change > JUMPED_MS || (abs(off) > (if (exact) LEAD_MS else COARSE_MS) && change < (if (exact) 10L else COARSE_MS))
+            } else {
+                !player.playWhenReady && abs(off) > (if (exact) LEAD_MS else COARSE_MS)
+            }
+        if (!moved) return off
+        Logger.i(TAG, "Room told: $here, off by $off")
+        session.sendPlaybackAction(action = PlaybackActions.SEEK, trackId = "", position = here, trackInfo = null)
+        return null
     }
 
     /**
@@ -366,7 +484,14 @@ class ListenTogetherPlaybackBridge(
         withContext(Dispatchers.Main) {
             // The playing track carries on when only the queue changed.
             handler.followingRoom = true
-            handler.playRoomQueue(ordered.map { it.toRoomTrack() }, playWhenReady, keepPosition)
+            val played =
+                if (roomRows) {
+                    roomHistory(handler.queueData.value?.data?.listTracks.orEmpty(), handler.currentOrderIndex(), info.id, ordered.drop(1).map { it.id })
+                } else {
+                    emptyList()
+                }
+            roomRows = true
+            handler.playRoomQueue(played + ordered.map { it.toRoomTrack() }, playWhenReady, keepPosition, current = played.size)
         }
     }
 
@@ -391,6 +516,7 @@ class ListenTogetherPlaybackBridge(
             category = null,
             feedbackTokens = null,
             resultType = null,
+            queuedBy = queuedBy.ifBlank { null },
         )
 
     // ─────────────────────────── host: publish what we do ───────────────────────────
@@ -401,29 +527,13 @@ class ListenTogetherPlaybackBridge(
      * Everything else here reacts to a *change* — a track transition, a play/pause. Someone who
      * was already listening and then opens a room produces neither, so without this the room has
      * no state at all and every guest sits in silence waiting for a command that only arrives if
-     * the host happens to touch the transport.
+     * the host happens to touch the transport. After a drop again: what changed meanwhile was lost.
      */
     private suspend fun publishCurrentStateOnJoin() {
         repository.room
-            .map { it.inRoom && it.isHost }
+            .map { it.inRoom && it.isHost && it.isConnected }
             .distinctUntilChanged()
-            .collect { isHosting -> if (isHosting) publishSnapshot() }
-    }
-
-    /**
-     * Re-publishes for a guest who arrives later.
-     *
-     * The server keeps the room's last known state, but only what the host has told it; a guest
-     * approved before the host's first command would otherwise join an empty room.
-     */
-    private suspend fun publishStateWhenSomeoneArrives() {
-        repository.room
-            .map { it.members.size }
-            .distinctUntilChanged()
-            .collect { count ->
-                val state = repository.room.value
-                if (state.inRoom && state.isHost && count > 1) publishSnapshot()
-            }
+            .collect { isHosting -> if (isHosting) withContext(Dispatchers.Main) { publishSnapshot() } }
     }
 
     /** Republishes the queue whenever the host's own queue changes, or its shuffle or repeat (the guests' buttons). */
@@ -474,21 +584,12 @@ class ListenTogetherPlaybackBridge(
             action = PlaybackActions.CHANGE_TRACK,
             playing = handler.player.playWhenReady,
             trackId = shared?.mediaId.orEmpty(),
-            position = handler.player.currentPosition,
+            position = heard(),
             trackInfo = shared?.toTrackInfo(),
             queue = upcoming(data),
             queueTitle = data?.playlistName.orEmpty(),
             shuffle = control.isShuffle,
             repeat = control.repeatState.wire(),
-        )
-        if (shared == null) return
-        // A second command, because change_track alone does not say whether it is running —
-        // the server explicitly sets IsPlaying=false on a track change.
-        session.sendPlaybackAction(
-            action = if (handler.player.playWhenReady) PlaybackActions.PLAY else PlaybackActions.PAUSE,
-            trackId = "",
-            position = handler.player.currentPosition,
-            trackInfo = null,
         )
         Logger.i(TAG, "Published current state to the room: ${item.mediaId}")
     }
@@ -508,11 +609,14 @@ class ListenTogetherPlaybackBridge(
                 // A file on this phone: the room hears that the song changed, not to what, and waits
                 // for the next one, as with a desktop host.
                 val shared = item.takeIf { !it.mediaId.isLocalSong() }
+                val playing = handler.player.playWhenReady
                 session.sendPlaybackAction(
                     action = PlaybackActions.CHANGE_TRACK,
-                    playing = shared != null && handler.player.playWhenReady,
+                    playing = shared != null && playing,
                     trackId = shared?.mediaId.orEmpty(),
-                    position = 0L,
+                    // One song running into the next is a little way in by now. More than that is
+                    // still the last one's place, while this one loads.
+                    position = heard().takeIf { it < STARTED_MS } ?: 0L,
                     trackInfo = shared?.toTrackInfo(),
                     queue = upcoming(data),
                     queueTitle = data?.playlistName.orEmpty(),
@@ -523,11 +627,7 @@ class ListenTogetherPlaybackBridge(
                     handler.showToast(ToastType.LocalSongStaysHere)
                     return@collect
                 }
-                // change_track alone leaves the room paused: the server sets IsPlaying=false on
-                // every track change. The host's own controlState does NOT change when one playing
-                // track follows another, so nothing else would ever send this and guests would load
-                // each new track and sit there stopped.
-                //
+                if (playing) return@collect
                 // Whether the host is actually going to play this, decided by WAITING rather than
                 // by sampling. Reading playWhenReady inline was wrong twice over: it is false while
                 // a next-track buffers, and false again for a moment while the player is rebuilt
@@ -549,7 +649,7 @@ class ListenTogetherPlaybackBridge(
                     session.sendPlaybackAction(
                         action = PlaybackActions.PLAY,
                         trackId = "",
-                        position = handler.player.currentPosition,
+                        position = heard(),
                         trackInfo = null,
                     )
                 }
@@ -575,50 +675,10 @@ class ListenTogetherPlaybackBridge(
                     // match the track it is holding ("stale_track") and drops it silently; sending
                     // nothing makes it fill in its own current track, which is always right.
                     trackId = "",
-                    position = handler.player.currentPosition,
+                    position = heard(),
                     trackInfo = null,
                 )
             }
-    }
-
-    /**
-     * Publishes a seek.
-     *
-     * Neither `nowPlaying` nor `controlState` changes when the host drags the scrubber, so without
-     * this a seek is simply never sent and guests keep playing from wherever they were.
-     *
-     * Detected off `SimpleMediaState.Progress`, which both platforms already emit — Metrolist uses
-     * Media3's `onPositionDiscontinuity(DISCONTINUITY_REASON_SEEK)`, but that is an Android-only
-     * API and Desktop runs mpv. A seek is a position that moved further than wall-clock time could
-     * account for; ordinary playback advances roughly in step with it.
-     */
-    private suspend fun publishSeeksAsHost() {
-        var lastProgress = 0L
-        var lastAt = 0L
-        handler.simpleMediaState.collect { mediaState ->
-            val progress = (mediaState as? SimpleMediaState.Progress)?.progress ?: return@collect
-            val now = PROCESS_START.elapsedNow().inWholeMilliseconds
-            val previous = lastProgress
-            val previousAt = lastAt
-            lastProgress = progress
-            lastAt = now
-
-            val state = repository.room.value
-            if (!state.inRoom || !state.isHost || applyingRemote || playingLocalSong()) return@collect
-            if (previousAt == 0L) return@collect
-
-            val elapsed = now - previousAt
-            val expected = previous + if (handler.player.isPlaying) elapsed else 0L
-            if (kotlin.math.abs(progress - expected) < SEEK_DETECT_MS) return@collect
-
-            Logger.i(TAG, "Host publishing SEEK to $progress (expected ~$expected)")
-            session.sendPlaybackAction(
-                action = PlaybackActions.SEEK,
-                trackId = "",
-                position = progress,
-                trackInfo = null,
-            )
-        }
     }
 
     /**
@@ -637,7 +697,7 @@ class ListenTogetherPlaybackBridge(
                     continue
                 }
                 repository.approveSuggestion(s.suggestionId)
-                handler.playNext(listOf(s.track.toRoomTrack()), null)
+                handler.playNext(listOf(s.track.toRoomTrack().copy(queuedBy = s.fromUsername)), null)
                 handler.showToast(ToastType.GuestAdded(s.fromUsername, s.track.title))
                 Logger.i(TAG, "Added ${s.track.id} from ${s.fromUsername}")
             }
@@ -720,6 +780,7 @@ class ListenTogetherPlaybackBridge(
             album = album?.name.orEmpty(),
             duration = (durationSeconds?.toLong() ?: 0L) * 1000L,
             thumbnail = thumbnails?.lastOrNull()?.url.orEmpty(),
+            suggestedBy = queuedBy.orEmpty(),
         )
 
     /** The room carries a videoId plus display metadata; the guest resolves its own stream. */
@@ -731,23 +792,29 @@ class ListenTogetherPlaybackBridge(
             album = metadata.albumTitle.orEmpty(),
             duration = handler.player.duration.coerceAtLeast(0L),
             thumbnail = metadata.artworkUri.orEmpty(),
+            suggestedBy = handler.queueData.value?.data?.listTracks?.getOrNull(handler.currentOrderIndex())?.takeIf { it.videoId == mediaId }?.queuedBy.orEmpty(),
         )
 
     private companion object {
-        /** Monotonic reference for telling a seek apart from ordinary playback advancing. */
-        val PROCESS_START = TimeSource.Monotonic.markNow()
+        /** How often a player in a room is looked at, and once it is in step with no screen on. */
+        const val LOOK_MS = 250L
+        const val CALM_LOOK_MS = 1_000L
 
-        /**
-         * Metrolist's own hard-sync threshold (`HARD_SYNC_THRESHOLD_MS`). Below it a seek costs
-         * more in stutter than it buys in sync; above it the room is audibly apart.
-         */
-        const val SEEK_TOLERANCE_MS = 750L
+        /** This close to its end a song is left alone. */
+        const val LAST_MS = 500L
 
-        /**
-         * A jump larger than this is a seek rather than playback advancing. Comfortably above the
-         * progress tick interval so ordinary drift never trips it.
-         */
-        const val SEEK_DETECT_MS = 2_500L
+        const val STARTED_MS = 1_000L
+
+        /** The least a host's player is off by before the room is told. */
+        const val LEAD_MS = 30L
+
+        /** More than this between two looks is a jump, and told at once. */
+        const val JUMPED_MS = 1_500L
+
+        /** For a player that only knows roughly where it is (casting): below this a seek costs more than it mends. */
+        const val COARSE_MS = 750L
+
+        const val SYNC_AGAIN_MS = 1_500L
         const val READY_BUFFER_PERCENT = 5
 
         /** Upcoming rows a room message carries, as desktop sends: the server caps a message's size. */

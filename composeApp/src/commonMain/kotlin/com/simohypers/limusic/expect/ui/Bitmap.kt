@@ -3,7 +3,7 @@ package com.simohypers.limusic.expect.ui
 import androidx.compose.ui.graphics.ImageBitmap
 import coil3.Image
 
-expect fun ImageBitmap.toByteArray(): ByteArray?
+expect fun ImageBitmap.toByteArray(quality: Int = 100): ByteArray?
 
 /**
  * PNG rather than the JPEG [toByteArray] produces.

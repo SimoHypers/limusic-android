@@ -19,15 +19,19 @@ import com.simohypers.limusic.common.DOWNLOAD_EXOPLAYER_FOLDER
 import com.simohypers.limusic.common.DownloadFolder
 import com.simohypers.limusic.common.EXOPLAYER_DB_NAME
 import com.simohypers.limusic.common.SETTINGS_FILENAME
+import com.simohypers.limusic.domain.manager.DataStoreManager
 import com.simohypers.limusic.domain.repository.CacheRepository
 import com.simohypers.limusic.domain.repository.CommonRepository
+import com.simohypers.limusic.friends.FriendsSession
 import com.simohypers.limusic.logger.Logger
 import com.simohypers.limusic.media3.di.stopService
 import com.simohypers.limusic.extension.bytesToMB
 import com.simohypers.limusic.extension.getSizeOfFile
 import com.simohypers.limusic.extension.zipInputStream
 import com.simohypers.limusic.extension.zipOutputStream
+import com.simohypers.limusic.utils.keepFriendsKey
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import multiplatform.network.cmptoast.ToastGravity
@@ -124,11 +128,11 @@ actual suspend fun restoreNative(
                 Logger.d("BackupRestore", "Processing entry: ${entry.name}")
                 when {
                     entry.name == "$SETTINGS_FILENAME.preferences_pb" -> {
-                        (application.filesDir / "datastore" / "$SETTINGS_FILENAME.preferences_pb")
-                            .outputStream()
-                            .use { outputStream ->
-                                inputStream.copyTo(outputStream)
-                            }
+                        val restored = application.cacheDir / "restored.preferences_pb"
+                        restored.outputStream().use { outputStream -> inputStream.copyTo(outputStream) }
+                        keepFriendsKey(restored, getKoin().get<DataStoreManager>().getString(FriendsSession.SETTING).first())
+                        restored.copyTo(application.filesDir / "datastore" / "$SETTINGS_FILENAME.preferences_pb", overwrite = true)
+                        restored.delete()
                     }
 
                     entry.name == DB_NAME -> {

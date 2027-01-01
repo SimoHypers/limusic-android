@@ -29,8 +29,8 @@ import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -74,6 +74,8 @@ import com.simohypers.limusic.extension.getStringBlocking
 import com.simohypers.limusic.ui.component.AlbumMenu
 import com.simohypers.limusic.ui.component.HomeItemContentPlaylist
 import com.simohypers.limusic.ui.component.LibrarySectionHeader
+import com.simohypers.limusic.ui.component.LimusicLoader
+import com.simohypers.limusic.ui.component.NamedIcon
 import com.simohypers.limusic.ui.component.SongFullWidthItems
 import com.simohypers.limusic.ui.component.rememberHolderPainter
 import com.simohypers.limusic.ui.component.selection.TrackSelection
@@ -92,12 +94,14 @@ import com.simohypers.limusic.viewModel.SearchScreenState
 import com.simohypers.limusic.viewModel.SearchType
 import com.simohypers.limusic.viewModel.SearchViewModel
 import com.simohypers.limusic.viewModel.SharedViewModel
+import com.simohypers.limusic.viewModel.hits
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import limusic.composeapp.generated.resources.Res
 import limusic.composeapp.generated.resources.albums
 import limusic.composeapp.generated.resources.artists
+import limusic.composeapp.generated.resources.comments_load_more
 import limusic.composeapp.generated.resources.in_search
 import limusic.composeapp.generated.resources.playlists
 import limusic.composeapp.generated.resources.songs
@@ -128,12 +132,7 @@ internal fun SearchScreenState.hasResults(): Boolean =
         SearchType.ALL ->
             top != null ||
                 listOf(searchSongsResult, searchVideosResult, searchAlbumsResult, searchArtistsResult, searchPlaylistsResult).any { it.isNotEmpty() }
-        SearchType.SONGS -> searchSongsResult.isNotEmpty()
-        SearchType.VIDEOS -> searchVideosResult.isNotEmpty()
-        SearchType.ALBUMS -> searchAlbumsResult.isNotEmpty()
-        SearchType.ARTISTS -> searchArtistsResult.isNotEmpty()
-        SearchType.PLAYLISTS -> searchPlaylistsResult.isNotEmpty()
-        SearchType.PODCASTS -> searchPodcastsResult.isNotEmpty()
+        else -> hits(searchType).isNotEmpty()
     }
 
 /** The songs on screen as rows, which select mode acts on. */
@@ -301,6 +300,18 @@ internal fun LazyGridScope.searchResults(
             else -> 0
         }
     if (hidden > 0) item(span = fullSpan) { AiFoldLine(hidden, onShowAi, Modifier.padding(top = 8.dp)) }
+    val paging = state.paging[state.searchType]
+    if (paging?.more != null) {
+        item(span = fullSpan) {
+            Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+                if (paging.failed) {
+                    FilledTonalButton(onClick = { viewModel.loadMore(state.searchType) }) { Text(stringResource(Res.string.comments_load_more)) }
+                } else {
+                    LimusicLoader(Modifier.size(28.dp))
+                }
+            }
+        }
+    }
 }
 
 // The collection pages' tighter rows, with the art at the headers' 16dp.
@@ -461,11 +472,11 @@ private fun TopResultCard(
                         .clickable(onClick = play),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(LimusicIcons.PlayArrow, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary)
+                    NamedIcon(LimusicIcons.PlayArrow, tint = MaterialTheme.colorScheme.onPrimary)
                 }
                 if (menu != null) {
                     IconButton(onClick = menu) {
-                        Icon(LimusicIcons.MoreVert, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        NamedIcon(LimusicIcons.MoreVert, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 } else {
                     Spacer(Modifier.width(12.dp))

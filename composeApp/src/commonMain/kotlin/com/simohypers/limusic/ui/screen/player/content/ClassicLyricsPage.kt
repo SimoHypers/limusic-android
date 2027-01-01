@@ -1,5 +1,7 @@
 package com.simohypers.limusic.ui.screen.player.content
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.simohypers.limusic.ui.component.credit
 import com.simohypers.limusic.ui.theme.rounded
 import androidx.compose.animation.core.RepeatMode
@@ -59,6 +61,11 @@ import com.simohypers.limusic.ui.icon.PushPin
 import com.simohypers.limusic.ui.icon.Search
 import com.simohypers.limusic.ui.icon.LimusicIcons
 import com.simohypers.limusic.ui.theme.typo
+import androidx.compose.ui.draw.alpha
+import com.simohypers.limusic.ui.component.lyrics.TranslationFailed
+import com.simohypers.limusic.ui.component.lyrics.TranslationToggle
+import com.simohypers.limusic.ui.icon.Translate
+import com.simohypers.limusic.viewModel.LyricsTranslationState
 import com.simohypers.limusic.viewModel.NowPlayingScreenData
 import com.simohypers.limusic.viewModel.SharedViewModel
 import com.simohypers.limusic.viewModel.UIEvent
@@ -87,12 +94,14 @@ private val TEXT_SIZES = listOf(0.85f, 1f, 1.15f, 1.3f, 1.5f)
 internal fun ClassicLyricsBody(
     sharedViewModel: SharedViewModel,
     onOpenLyricsSettings: () -> Unit,
+    onOpenTranslationSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val screenData by sharedViewModel.nowPlayingScreenData.collectAsStateWithLifecycle()
     val nowPlaying by sharedViewModel.nowPlayingState.collectAsStateWithLifecycle()
     val textScale by sharedViewModel.getLyricsTextSize().collectAsStateWithLifecycle(1f)
     val romanizedOn by sharedViewModel.getLyricsRomanized().collectAsStateWithLifecycle(true)
+    val translation by sharedViewModel.lyricsTranslation.collectAsStateWithLifecycle()
     val controls by sharedViewModel.controllerState.collectAsStateWithLifecycle()
     val videoId = nowPlaying?.songEntity?.videoId
     val lyricsData = screenData.lyricsData
@@ -104,34 +113,41 @@ internal fun ClassicLyricsBody(
     val canRomanize = rememberCanRomanize(lyricsData?.lyrics?.lines?.map { it.words })
 
     Column(modifier) {
-        Box(
-            Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                // Lines fade out at both edges instead of being cut by them.
-                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                .drawWithContent {
-                    drawContent()
-                    drawRect(
-                        Brush.verticalGradient(0f to Color.Transparent, 0.06f to Color.Black, 0.9f to Color.Black, 1f to Color.Transparent),
-                        blendMode = BlendMode.DstIn,
-                    )
-                }.padding(horizontal = 24.dp),
-        ) {
-            when {
-                lyricsData != null ->
-                    LyricsView(
-                        lyricsData = lyricsData,
-                        timeLine = sharedViewModel.timeline,
-                        onLineClick = { sharedViewModel.onUIEvent(UIEvent.UpdateProgress(it)) },
-                        modifier = Modifier.fillMaxSize(),
-                        textScale = textScale,
-                        showRomanized = romanizedOn,
-                        playing = controls.isPlaying,
-                    )
-                missing -> NothingFound { picker = true }
-                else -> Skeleton()
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    // Lines fade out at both edges instead of being cut by them.
+                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                    .drawWithContent {
+                        drawContent()
+                        drawRect(
+                            Brush.verticalGradient(0f to Color.Transparent, 0.06f to Color.Black, 0.9f to Color.Black, 1f to Color.Transparent),
+                            blendMode = BlendMode.DstIn,
+                        )
+                    }.padding(horizontal = 24.dp),
+            ) {
+                when {
+                    lyricsData != null ->
+                        LyricsView(
+                            lyricsData = lyricsData,
+                            timeLine = sharedViewModel.timeline,
+                            onLineClick = { sharedViewModel.onUIEvent(UIEvent.UpdateProgress(it)) },
+                            modifier = Modifier.fillMaxSize(),
+                            textScale = textScale,
+                            showRomanized = romanizedOn,
+                            playing = controls.isPlaying,
+                        )
+                    missing -> NothingFound { picker = true }
+                    else -> Skeleton()
+                }
             }
+            TranslationFailed(
+                translation,
+                onRetry = sharedViewModel::retryTranslation,
+                onOpenSettings = onOpenTranslationSettings,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 24.dp),
+            )
         }
 
         Footer(
@@ -139,9 +155,23 @@ internal fun ClassicLyricsBody(
             missing = missing,
             canRomanize = canRomanize,
             romanizedOn = romanizedOn,
+            // Two pills with their names would leave the source no room.
+            narrow = translation != LyricsTranslationState.None,
             textScale = textScale,
             onSource = { picker = true },
             onRomanized = { sharedViewModel.setLyricsRomanized(!romanizedOn) },
+            translate = {
+                TranslationToggle(translation, sharedViewModel, onOpenTranslationSettings) { onClick, lit, working, label ->
+                    Chip(onClick = onClick, active = lit, modifier = Modifier.alpha(if (working) 0.6f else 1f)) {
+                        Icon(
+                            LimusicIcons.Translate,
+                            contentDescription = label,
+                            modifier = Modifier.size(16.dp),
+                            tint = if (lit) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
+                        )
+                    }
+                }
+            },
             onTextScale = { sharedViewModel.setLyricsTextSize(it) },
         )
     }
@@ -159,16 +189,18 @@ internal fun ClassicLyricsBody(
     }
 }
 
-/** The source chip (the picker's way in), then romanization and text size when they apply. */
+/** The source chip (the picker's way in), then romanization, translation and text size when they apply. */
 @Composable
 private fun Footer(
     lyricsData: NowPlayingScreenData.LyricsData?,
     missing: Boolean,
     canRomanize: Boolean,
     romanizedOn: Boolean,
+    narrow: Boolean,
     textScale: Float,
     onSource: () -> Unit,
     onRomanized: () -> Unit,
+    translate: @Composable () -> Unit,
     onTextScale: (Float) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -213,12 +245,16 @@ private fun Footer(
             }
         }
         if (canRomanize) {
-            Chip(onClick = onRomanized, active = romanizedOn) {
+            val name = stringResource(Res.string.lyrics_romanize)
+            Chip(onClick = onRomanized, active = romanizedOn, modifier = Modifier.semantics { contentDescription = name }) {
                 Text("あ", style = typo().labelSmall.copy(fontWeight = FontWeight.Bold), color = if (romanizedOn) scheme.primary else scheme.onSurface.copy(alpha = 0.8f))
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(Res.string.lyrics_romanize), style = typo().labelSmall, color = if (romanizedOn) scheme.primary else scheme.onSurface.copy(alpha = 0.8f))
+                if (!narrow) {
+                    Spacer(Modifier.width(6.dp))
+                    Text(name, style = typo().labelSmall, color = if (romanizedOn) scheme.primary else scheme.onSurface.copy(alpha = 0.8f))
+                }
             }
         }
+        translate()
         if (lyricsData != null) {
             var open by remember { mutableStateOf(false) }
             Box {
@@ -253,11 +289,12 @@ private fun Footer(
 private fun Chip(
     onClick: () -> Unit,
     active: Boolean = false,
+    modifier: Modifier = Modifier,
     content: @Composable RowScope.() -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
     Row(
-        Modifier
+        modifier
             .height(32.dp)
             .clip(CircleShape)
             .background(if (active) scheme.primary.copy(alpha = 0.14f) else scheme.onSurface.copy(alpha = 0.08f))

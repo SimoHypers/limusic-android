@@ -13,6 +13,9 @@ interface AccountRepository {
     /** YouTube turned down a request sent with the cookie, so the jar may need re-minting. */
     val authRejected: Flow<Unit>
 
+    /** Who renews the sign-in for a playlist edit refused with the given cookie; true once requests carry the new one. */
+    fun renewSessionWith(renew: suspend (refused: String) -> Boolean)
+
     fun insertGoogleAccount(googleAccountEntity: GoogleAccountEntity): Flow<Long>
 
     fun getGoogleAccounts(): Flow<List<GoogleAccountEntity>?>

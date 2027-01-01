@@ -2,6 +2,7 @@ package com.simohypers.limusic.domain.repository
 
 import com.simohypers.limusic.domain.data.model.listentogether.LinkRemote
 import com.simohypers.limusic.domain.data.model.listentogether.ListenTogetherRoom
+import com.simohypers.limusic.domain.data.model.listentogether.RoomFace
 import com.simohypers.limusic.domain.data.model.listentogether.RoomTrack
 import kotlinx.coroutines.flow.StateFlow
 
@@ -18,7 +19,10 @@ interface ListenTogetherRepository {
 
     fun disconnect()
 
-    fun createRoom(username: String)
+    fun createRoom(
+        username: String,
+        forFriends: Boolean = false,
+    )
 
     fun joinRoom(
         roomCode: String,
@@ -29,6 +33,18 @@ interface ListenTogetherRepository {
     fun cancelJoin()
 
     fun leaveRoom()
+
+    /** Leaves with the process about to end: returns once the server has heard it. For the caller to bound. */
+    suspend fun leaveForGood()
+
+    /** What stands for this user in every room: the picture they picked, else the one friends know. */
+    val face: StateFlow<RoomFace>
+
+    /** Picks one, for this and every later room. */
+    suspend fun setFace(face: RoomFace)
+
+    /** The face friends know, for a user who picked none. */
+    fun lendFace(face: RoomFace)
 
     fun approveJoin(userId: String)
 

@@ -116,6 +116,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
+import com.simohypers.limusic.viewModel.FriendsViewModel
+import com.simohypers.limusic.data.friends.toFriendTrack
+import com.simohypers.limusic.domain.utils.toTrack
+import com.simohypers.limusic.ui.icon.Send
+import limusic.composeapp.generated.resources.friends_send_to_friend
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.CachePolicy
@@ -612,6 +617,10 @@ private fun NowPlayingBottomSheetContent(
     onShowComments: (() -> Unit)?,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val friends = koinInject<FriendsViewModel>()
+    val friendsView by friends.view.collectAsStateWithLifecycle()
+    // Without a song it is the menu of the one that played when it opened, as its title says.
+    val sendable = remember(song) { if (song != null) song.toTrack().toFriendTrack() else friends.playingNow() }
     val coroutineScope = rememberCoroutineScope()
     val modelBottomSheetState =
         rememberModalBottomSheetState(
@@ -890,6 +899,12 @@ private fun NowPlayingBottomSheetContent(
                             text = Res.string.share,
                         ) {
                             viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.Share)
+                        }
+                    }
+                    if (sendable != null && friendsView.on && friendsView.friends.isNotEmpty()) {
+                        ActionButton(icon = LimusicIcons.Send, text = Res.string.friends_send_to_friend) {
+                            hideModalBottomSheet()
+                            friends.send(sendable)
                         }
                     }
                     // The player's own rows.
@@ -1712,9 +1727,8 @@ fun AddToPlaylistModalBottomSheet(
                                         Spacer(modifier = Modifier.width(12.dp))
                                     } else {
                                         IconButton(onClick = { query = "" }) {
-                                            Icon(
+                                            NamedIcon(
                                                 imageVector = LimusicIcons.Close,
-                                                contentDescription = null,
                                                 tint = rememberSurfaceDarkColors().subtitle,
                                                 modifier = Modifier.size(20.dp),
                                             )
@@ -1762,7 +1776,7 @@ fun AddToPlaylistModalBottomSheet(
                                         .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Icon(LimusicIcons.Add, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                NamedIcon(LimusicIcons.Add, tint = MaterialTheme.colorScheme.primary)
                             }
                         }
 
@@ -2211,6 +2225,8 @@ fun CollectionDownloadSheet(
 @Composable
 internal fun MenuSheet(
     onDismiss: () -> Unit,
+    // A menu with a text field rides the keyboard ([rideKeyboard]).
+    modifier: Modifier = Modifier,
     content: @Composable ColumnScope.(run: (() -> Unit) -> Unit) -> Unit,
 ) {
     AppThemeContent {
@@ -2225,6 +2241,7 @@ internal fun MenuSheet(
         }
         ModalBottomSheet(
             onDismissRequest = onDismiss,
+            modifier = modifier,
             sheetState = sheetState,
             containerColor = Color.Transparent,
             contentColor = Color.Transparent,

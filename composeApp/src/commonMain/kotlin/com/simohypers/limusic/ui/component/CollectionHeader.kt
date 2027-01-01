@@ -434,6 +434,6 @@ fun CollectionSearchRow(
             onExpandedChange = {},
             windowInsets = WindowInsets(0, 0, 0, 0),
         ) {}
-        IconButton(onClick = onClear) { Icon(LimusicIcons.Close, null, tint = ink) }
+        IconButton(onClick = onClear) { NamedIcon(LimusicIcons.Close, tint = ink) }
     }
 }

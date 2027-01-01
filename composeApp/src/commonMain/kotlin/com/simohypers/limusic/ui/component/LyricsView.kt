@@ -2,6 +2,7 @@ package com.simohypers.limusic.ui.component
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Box
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,6 +32,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.BiasAbsoluteAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
@@ -38,6 +41,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -47,22 +51,29 @@ import com.simohypers.limusic.domain.data.model.metadata.Line
 import com.simohypers.limusic.domain.data.model.streams.TimeLine
 import com.simohypers.limusic.domain.manager.DataStoreManager
 import com.simohypers.limusic.domain.repository.LyricsRomanizerRepository
-import com.simohypers.limusic.extension.farLines
+import com.simohypers.limusic.domain.repository.LyricsTranslationRepository
+import com.simohypers.limusic.extension.LyricSide
+import com.simohypers.limusic.extension.lyricSides
 import com.simohypers.limusic.extension.parseRichSyncWords
 import com.simohypers.limusic.ui.component.lyrics.BREAK_NOTE
 import com.simohypers.limusic.ui.component.lyrics.BreakNote
 import com.simohypers.limusic.ui.component.lyrics.LyricsGlide
 import com.simohypers.limusic.ui.component.lyrics.SCROLL_LEAD_MS
 import com.simohypers.limusic.ui.component.lyrics.SungWords
+import com.simohypers.limusic.ui.component.lyrics.endOf
 import com.simohypers.limusic.ui.component.lyrics.LyricLevels
 import com.simohypers.limusic.ui.component.lyrics.rememberSweepPlayhead
+import com.simohypers.limusic.ui.component.lyrics.spread
 import com.simohypers.limusic.ui.screen.player.content.ClassicLyricsPage
 import com.simohypers.limusic.ui.screen.player.content.NowPlayingContentActions
 import com.simohypers.limusic.ui.screen.player.content.NowPlayingContentState
 import com.simohypers.limusic.ui.screen.player.content.stripRichSyncTimestamps
 import com.simohypers.limusic.ui.theme.typo
 import com.simohypers.limusic.viewModel.NowPlayingScreenData
+import com.simohypers.limusic.viewModel.SharedViewModel
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import kotlin.math.abs
@@ -127,6 +138,29 @@ internal fun List<TimedLineIndex>.activeIndexAt(nowMs: Long): Int {
     return if (ans >= 0) this[ans].index else -1
 }
 
+/** When each line's last word ends, its background vocals' included: 0 for a line nobody timed by the word. */
+internal fun sungUntil(
+    lines: List<Line>,
+    syncType: String?,
+): List<Long> =
+    lines.map { l ->
+        if (syncType != "RICH_SYNCED" || l.startTimeMs.toLongOrNull() == null) return@map 0L
+        listOfNotNull(l.words, l.background).maxOf { part ->
+            parseRichSyncWords(part, l.startTimeMs, l.endTimeMs)?.let { it.endOf(it.words.lastIndex) } ?: 0L
+        }
+    }
+
+/**
+ * The lines being sung at [nowMs], as desktop has it (#926). [active], the last one to start, is until
+ * the next one starts; a line before it is while it still has words to come, sung over the lines
+ * after it by another singer or as background vocals. [until] is [sungUntil].
+ */
+internal fun sungAt(
+    until: List<Long>,
+    active: Int,
+    nowMs: Long,
+): List<Int> = if (active < 0) emptyList() else (0 until active).filter { nowMs < until[it] } + active
+
 /**
  * Builds a [Map] from each ORIGINAL line index to its closest synced translated `words`
  * within [thresholdMs]. Two-pointer over both sorted lists; on ties an earlier translated
@@ -140,6 +174,12 @@ private fun buildSyncedTranslatedWordsByLineIndex(
     thresholdMs: Long = 1000L,
 ): Map<Int, String> {
     if (originalLines.isEmpty() || translatedLines.isEmpty()) return emptyMap()
+
+    // One translated line per original line, in order (what the translation overlay makes, with the
+    // lines' own timings): line `i` is line `i`'s, even where two lines share a start time.
+    if (translatedLines.size == originalLines.size) {
+        return translatedLines.mapIndexed { index, line -> index to line.words }.toMap()
+    }
 
     // Sort translated entries by start time. We keep the original list order as a
     // tie-breaker via stable sort: the FIRST translated line in the SORTED list wins
@@ -223,7 +263,14 @@ fun LyricsView(
     playing: Boolean = true,
     dataStoreManager: DataStoreManager = koinInject(),
     romanizer: LyricsRomanizerRepository = koinInject(),
+    sharedViewModel: SharedViewModel = koinInject(),
+    translation: LyricsTranslationRepository = koinInject(),
 ) {
+    // Lyrics are translated only while a view collects this; the lines arrive in [lyricsData].
+    sharedViewModel.lyricsTranslation.collectAsStateWithLifecycle()
+    val translationLit by remember { translation.settings.map { it.lit }.distinctUntilChanged() }.collectAsStateWithLifecycle(true)
+    // One that lands while its song is on screen fades in under the lines.
+    val translationShown = animateFloatAsState(if (lyricsData.translatedLyrics != null) 1f else 0f, tween(300), label = "translationShown")
     val listState = rememberLazyListState()
     val current by timeLine.collectAsStateWithLifecycle()
 
@@ -269,9 +316,9 @@ fun LyricsView(
     val syncType = lyricsData.lyrics.syncType
     val synced = syncType == "LINE_SYNCED" || syncType == "RICH_SYNCED"
 
-    // Limusic Lyrics' duets: the lines that sit on the far side. Empty for every other lyric.
-    val farLines = remember(displayLines) { farLines(displayLines) }
-    val duet = farLines.isNotEmpty()
+    // Where each line sits, by who sings it. Empty for a lyric that is all on one side.
+    val sides = remember(displayLines) { lyricSides(displayLines) }
+    val duet = LyricSide.FAR in sides
 
     val timedLineIndexes =
         remember(displayLines) {
@@ -295,6 +342,11 @@ fun LyricsView(
             val now = lyricsMs()
             if (now <= 0L) -1 else timedLineIndexes.activeIndexAt(now)
         }
+    }
+    val lineEnds = remember(displayLines, syncType) { sungUntil(displayLines, syncType) }
+    // Two singers at once are two lines lit, each until its own last word.
+    val sungLines by remember(timedLineIndexes, songLyricsOffsetMs, lineEnds) {
+        derivedStateOf { sungAt(lineEnds, currentLineIndex, lyricsMs()) }
     }
     // The page moves to a line before it is sung, so the line lands as the singer reaches it rather
     // than sliding in under the first word. Its highlight still waits for its cue.
@@ -338,12 +390,15 @@ fun LyricsView(
             items(displayLines.size) { index ->
                 val line = displayLines[index]
                 val words = line.words
+                // A line with nothing to translate draws no row.
                 val translatedWords =
-                    if (synced) {
-                        syncedTranslatedWordsByLineIndex[index]
-                    } else {
-                        lyricsData.translatedLyrics?.first?.lines?.getOrNull(index)?.words
-                    }
+                    (
+                        if (synced) {
+                            syncedTranslatedWordsByLineIndex[index]
+                        } else {
+                            lyricsData.translatedLyrics?.first?.lines?.getOrNull(index)?.words
+                        }
+                    )?.takeIf { it.isNotBlank() }
                 // Romanization is its own row under the original, so the reader follows the original
                 // script and still knows how to say it. Stripped of word stamps first, or the
                 // timestamps themselves would be transliterated.
@@ -358,12 +413,14 @@ fun LyricsView(
                 LyricLine(
                     words = words,
                     line = line,
-                    far = index in farLines,
+                    side = sides.getOrElse(index) { LyricSide.NEAR },
                     duet = duet,
                     syncType = syncType,
                     romanized = romanizedWords,
                     translated = translatedWords,
-                    isCurrent = index == currentLineIndex,
+                    translationLit = translationLit,
+                    translationShown = translationShown,
+                    isCurrent = index in sungLines,
                     isPast = currentLineIndex >= 0 && index < currentLineIndex,
                     plain = plain,
                     playhead = playhead,
@@ -396,12 +453,14 @@ fun LyricsView(
 private fun LyricLine(
     words: String,
     line: Line,
-    // A duet's other singer, on the far side; [duet] keeps both singers off each other's edge.
-    far: Boolean,
+    side: LyricSide,
+    // Two singers on opposite sides: each stays off the other's edge.
     duet: Boolean,
     syncType: String?,
     romanized: String?,
     translated: String?,
+    translationLit: Boolean,
+    translationShown: State<Float>,
     isCurrent: Boolean,
     isPast: Boolean,
     plain: Boolean,
@@ -440,6 +499,13 @@ private fun LyricLine(
         if (rich) remember(line.background, line.startTimeMs, line.endTimeMs) { line.background?.let { parseRichSyncWords(it, line.startTimeMs, line.endTimeMs) } } else null
     val text = remember(words, syncType) { if (syncType == "RICH_SYNCED") words.stripRichSyncTimestamps() else words }
     val lineDirection = rememberLyricLayoutDirection(text)
+    // Where the line hangs, from the page's left edge (0) to its right (1).
+    val edge =
+        when {
+            side == LyricSide.MIDDLE -> 0.5f
+            (lineDirection == LayoutDirection.Rtl) != (side == LyricSide.FAR) -> 1f
+            else -> 0f
+        }
     Column(
         modifier
             .fillMaxWidth()
@@ -448,27 +514,27 @@ private fun LyricLine(
                 alpha = if (isCurrent && (lead != null || background != null)) 1f else faded.value
                 scaleX = scale.value
                 scaleY = scale.value
-                transformOrigin = TransformOrigin(if (far) 1f else 0f, 0.5f)
+                transformOrigin = TransformOrigin(edge, 0.5f)
             }.then(if (onClick != null) Modifier.clickable(interactionSource = null, indication = null, onClick = onClick) else Modifier)
             .padding(vertical = if (plain) 4.dp else 9.dp)
-            .padding(start = if (duet && far) DUET_INSET else 0.dp, end = if (duet && !far) DUET_INSET else 0.dp),
+            .absolutePadding(left = if (duet && edge == 1f) DUET_INSET else 0.dp, right = if (duet && edge == 0f) DUET_INSET else 0.dp),
     ) {
         when {
-            text == BREAK_NOTE -> BreakNote(active = isCurrent, playing = playing, style = style, color = ink)
+            text == BREAK_NOTE -> BreakNote(active = isCurrent, playing = playing, style = style, color = ink, modifier = Modifier.align(BiasAbsoluteAlignment.Horizontal(edge * 2 - 1)))
             lead != null || background != null ->
                 // Word order follows the original; subtitles share its edge but keep their own direction.
                 CompositionLocalProvider(LocalLayoutDirection provides lineDirection) {
-                    if (lead != null) SungWords(lead, isCurrent, playhead, style, ink, levels.dark, { wake.value }, far = far)
+                    if (lead != null) SungWords(lead, isCurrent, playhead, style, ink, levels.dark, { wake.value }, side = side)
                     if (background != null) {
                         // Dimmed as a group (graphicsLayer alpha), never by a translucent colour, which
                         // composites glyph by glyph and brightens wherever two glyphs overlap.
                         val sub = size * BACKGROUND_VOCALS_SCALE
                         Box(Modifier.padding(top = 2.dp).graphicsLayer { alpha = BACKGROUND_VOCALS_ALPHA }) {
-                            SungWords(background, isCurrent, playhead, style.copy(fontSize = sub, lineHeight = sub * 1.3f), ink, glow = false, unsung = { wake.value }, far = far)
+                            SungWords(background, isCurrent, playhead, style.copy(fontSize = sub, lineHeight = sub * 1.3f), ink, glow = false, unsung = { wake.value }, side = side)
                         }
                     }
                 }
-            else -> LyricText(text = text, modifier = Modifier.fillMaxWidth(), style = style, color = ink, far = far)
+            else -> LyricText(text = text, modifier = Modifier.fillMaxWidth(), style = style, color = ink, side = side)
         }
         if (romanized != null) {
             val sub = max(size.value * 0.62f, 11f).sp
@@ -478,23 +544,49 @@ private fun LyricLine(
                 modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
                 style = style.copy(fontSize = sub, lineHeight = sub * 1.3f, fontWeight = FontWeight.SemiBold),
                 color = ink,
-                far = far,
+                side = side,
             )
         }
         if (translated != null) {
-            LyricText(
-                text = translated,
-                alignmentText = text,
-                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                style = typo().bodyMedium.copy(fontSize = 14.sp * textScale, fontStyle = FontStyle.Italic),
-                color = ink.copy(alpha = 0.8f),
-                far = far,
-            )
+            val translatedStyle = typo().bodyMedium.copy(fontSize = 14.sp * textScale, lineHeight = 20.sp * textScale, fontStyle = FontStyle.Italic)
+            // Switched off, or a line nobody timed by the word: the line's own strength, whole.
+            val sung = (lead ?: background).takeIf { translationLit }
+            val lit = remember(translated, sung) { sung?.let { spread(translated, it) } }
+            Box(Modifier.padding(top = 4.dp).graphicsLayer { alpha = 0.8f * translationShown.value }) {
+                if (lit != null) {
+                    // It reads its own way and sits on the lyric's edge, like [LyricText].
+                    val reading = rememberLyricLayoutDirection(translated)
+                    CompositionLocalProvider(LocalLayoutDirection provides reading) {
+                        SungWords(
+                            lit,
+                            isCurrent,
+                            playhead,
+                            translatedStyle,
+                            ink,
+                            glow = false,
+                            unsung = { wake.value },
+                            side =
+                                when {
+                                    side == LyricSide.MIDDLE || reading == lineDirection -> side
+                                    side == LyricSide.FAR -> LyricSide.NEAR
+                                    else -> LyricSide.FAR
+                                },
+                            calm = true,
+                        )
+                    }
+                } else {
+                    LyricText(text = translated, alignmentText = text, modifier = Modifier.fillMaxWidth(), style = translatedStyle, color = ink, side = side)
+                }
+            }
         }
     }
 }
 
-/** In a duet, how far each singer's lines stay off the other singer's edge. */
+/**
+ * In a duet, how far each singer's lines stay off the other singer's edge. What everyone sings has
+ * the page's whole width: on a phone the three places overlap anyway, so a long shared line is told
+ * by reaching across both sides, and one kept off both edges only wraps into a tall narrow block.
+ */
 private val DUET_INSET = 40.dp
 
 /** How much smaller and quieter background vocals are than the lead, after desktop (0.72em, 65%). */

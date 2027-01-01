@@ -30,7 +30,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -55,6 +54,7 @@ import com.simohypers.limusic.domain.mediaservice.handler.MediaPlayerHandler
 import com.simohypers.limusic.domain.mediaservice.handler.RepeatState
 import com.simohypers.limusic.expect.ui.DeviceVolumeController
 import com.simohypers.limusic.ui.component.DraggableItem
+import com.simohypers.limusic.ui.component.NamedIcon
 import com.simohypers.limusic.ui.component.QueueBackTo
 import com.simohypers.limusic.ui.component.QueueMenu
 import com.simohypers.limusic.ui.component.selection.TrackSelection
@@ -65,6 +65,7 @@ import com.simohypers.limusic.ui.component.detectLockedLongPress
 import com.simohypers.limusic.ui.component.ReorderHandle
 import com.simohypers.limusic.ui.component.SongFullWidthItems
 import com.simohypers.limusic.ui.component.SwipeToRemoveQueueRow
+import com.simohypers.limusic.ui.component.rememberAdders
 import com.simohypers.limusic.ui.component.rememberDragDropState
 import com.simohypers.limusic.ui.component.translucentLift
 import com.simohypers.limusic.ui.icon.Info
@@ -123,6 +124,7 @@ internal fun ImmersiveQueueView(
     // shuffle/display order", i.e. exactly artworkQueue's own order. `offset` converts a position
     // within this UPCOMING-ONLY sublist back to that absolute space.
     val offset = state.currentOrderIndex + 1
+    val adderOf = rememberAdders()
     // withIndex() BEFORE drop(), so every row carries the index it had in the full queue.
     //
     // This used to be a plain drop() with `offset + localIndex` added back at click time, and that
@@ -287,6 +289,7 @@ internal fun ImmersiveQueueView(
                                         track = track,
                                         isPlaying = false,
                                         suggested = track.suggested,
+                                        addedBy = adderOf(track.queuedBy),
                                         modifier = Modifier.fillMaxWidth(),
                                         onClickListener = { videoId ->
                                             if (videoId == track.videoId) actions.onSeekToQueueIndex(queueIndex)
@@ -438,9 +441,8 @@ private fun ImmersiveQueuePill(
         if (iconContent != null) {
             iconContent(tint)
         } else {
-            Icon(
+            NamedIcon(
                 imageVector = icon,
-                contentDescription = "",
                 tint = tint,
                 modifier = Modifier.size(20.dp),
             )

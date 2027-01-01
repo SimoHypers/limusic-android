@@ -52,6 +52,7 @@ import com.simohypers.limusic.expect.shareImage
 import com.simohypers.limusic.expect.ui.rememberSaveImagePermission
 import com.simohypers.limusic.expect.ui.toPngByteArray
 import com.simohypers.limusic.getPlatform
+import com.simohypers.limusic.ui.component.NamedIcon
 import com.simohypers.limusic.ui.component.capture.capturable
 import com.simohypers.limusic.ui.component.capture.rememberCaptureController
 import com.simohypers.limusic.ui.icon.Download
@@ -262,9 +263,8 @@ internal fun ShareLyricsSheetHeader(
             modifier = Modifier.size(44.dp).clip(CircleShape).clickable(onClick = onClose),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(
+            NamedIcon(
                 imageVector = LimusicIcons.KeyboardArrowDown,
-                contentDescription = null,
                 tint = content,
                 modifier = Modifier.size(26.dp),
             )

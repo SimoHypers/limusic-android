@@ -1,5 +1,16 @@
 package com.simohypers.limusic.ui.screen.home
 
+import com.simohypers.limusic.ui.icon.Headphones
+import limusic.composeapp.generated.resources.friends_invited
+import limusic.composeapp.generated.resources.friends_invite_friend
+import com.simohypers.limusic.viewModel.Call
+import com.simohypers.limusic.viewModel.FriendsViewModel
+import com.simohypers.limusic.ui.component.friends.Pick
+import com.simohypers.limusic.friends.Status
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyRow
+import com.simohypers.limusic.data.listentogether.serverOf
+import com.simohypers.limusic.data.listentogether.makeInvite
 import com.simohypers.limusic.ui.theme.rounded
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.AnimatedVisibility
@@ -80,6 +91,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -112,14 +124,18 @@ import com.simohypers.limusic.domain.data.model.listentogether.RoomMember
 import com.simohypers.limusic.expect.shareUrl
 import com.simohypers.limusic.ui.component.CodeInput
 import com.simohypers.limusic.ui.component.LimusicLoader
+import com.simohypers.limusic.ui.component.NamedIcon
+import com.simohypers.limusic.ui.component.PictureSheet
+import com.simohypers.limusic.ui.component.RoomFaceCircle
 import com.simohypers.limusic.ui.component.SettingSheet
+import com.simohypers.limusic.ui.component.friends.Marked
+import com.simohypers.limusic.ui.component.rememberAdders
 import com.simohypers.limusic.ui.component.codeOf
 import com.simohypers.limusic.ui.icon.Add
 import com.simohypers.limusic.ui.icon.ArrowForwardIos
 import com.simohypers.limusic.ui.icon.Check
 import com.simohypers.limusic.ui.icon.ContentCopy
 import com.simohypers.limusic.ui.icon.Edit
-import com.simohypers.limusic.ui.icon.Groups
 import com.simohypers.limusic.ui.icon.MoreVert
 import com.simohypers.limusic.ui.icon.PersonAdd
 import com.simohypers.limusic.ui.icon.Share
@@ -144,6 +160,7 @@ import limusic.composeapp.generated.resources.ltd_auto_admit
 import limusic.composeapp.generated.resources.ltd_auto_admit_hint
 import limusic.composeapp.generated.resources.ltd_connecting
 import limusic.composeapp.generated.resources.ltd_copied
+import limusic.composeapp.generated.resources.ltd_choose_picture
 import limusic.composeapp.generated.resources.ltd_copy
 import limusic.composeapp.generated.resources.ltd_decline
 import limusic.composeapp.generated.resources.ltd_err_enter_name
@@ -161,8 +178,8 @@ import limusic.composeapp.generated.resources.ltd_leave_room
 import limusic.composeapp.generated.resources.ltd_listening
 import limusic.composeapp.generated.resources.ltd_make_host
 import limusic.composeapp.generated.resources.ltd_make_host_hint
-import limusic.composeapp.generated.resources.ltd_offline
 import limusic.composeapp.generated.resources.ltd_people
+import limusic.composeapp.generated.resources.ltd_reconnecting
 import limusic.composeapp.generated.resources.ltd_remove_from_room
 import limusic.composeapp.generated.resources.ltd_remove_hint
 import limusic.composeapp.generated.resources.ltd_resync
@@ -234,7 +251,7 @@ fun ListenTogetherScreen(
             actions = {
                 if (!waiting && !state.isHost) {
                     IconButton(onClick = { menu = true }) {
-                        Icon(LimusicIcons.MoreVert, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        NamedIcon(LimusicIcons.MoreVert, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             },
@@ -342,7 +359,7 @@ private fun Start(
     }
 
     Column(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        HeaderIcon(LimusicIcons.Groups)
+        HeaderIcon(LimusicIcons.Headphones)
         Spacer(Modifier.height(14.dp))
         Text(
             stringResource(Res.string.ltd_subtitle),
@@ -381,12 +398,14 @@ private fun Start(
                         Modifier.fillMaxWidth().clickable { editName = true }.padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        OwnPicture(name, viewModel)
+                        Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(stringResource(Res.string.ltd_your_name), style = typo().labelMedium, color = MaterialTheme.colorScheme.onSurface)
                             Text(name, style = typo().bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         IconButton(onClick = { editName = true }) {
-                            Icon(LimusicIcons.Edit, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                            NamedIcon(LimusicIcons.Edit, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
                         }
                     }
                 }
@@ -459,7 +478,7 @@ private fun Start(
                 onInvite(scanned)
                 // A code on someone's own server waits for Join, with "On host" under the boxes:
                 // joining moves this phone onto that server, and a printed code can point anywhere.
-                if (ListenTogetherViewModel.serverOf(scanned).let { it == "" || it == serverUrl }) go(false, scanned)
+                if (serverOf(scanned).let { it == "" || it == serverUrl }) go(false, scanned)
             },
             onDismiss = { scanning = false },
         )
@@ -525,7 +544,7 @@ private fun ScanButton(
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(LimusicIcons.QrCodeScanner, contentDescription = null, tint = content, modifier = Modifier.size(22.dp))
+        NamedIcon(LimusicIcons.QrCodeScanner, tint = content, modifier = Modifier.size(22.dp))
     }
 }
 
@@ -539,7 +558,9 @@ private fun Room(
     viewModel: ListenTogetherViewModel,
 ) {
     var managing by remember { mutableStateOf<RoomMember?>(null) }
-    val others = state.members.filter { it.userId != state.selfUserId }
+    val people = state.roster
+    val others = people.filter { it.userId != state.selfUserId }
+    val adderOf = rememberAdders()
 
     Spacer(Modifier.height(8.dp))
     CodeCard(state, viewModel, alone = state.isHost && others.isEmpty() && state.joinRequests.isEmpty())
@@ -550,7 +571,7 @@ private fun Room(
             Column(Modifier.padding(vertical = 6.dp)) {
                 state.joinRequests.forEach { r ->
                     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Avatar(r.username, highlight = true)
+                        RoomFaceCircle(r.face, r.username, 36.dp)
                         Spacer(Modifier.width(12.dp))
                         Text(
                             r.username,
@@ -572,9 +593,12 @@ private fun Room(
         }
     }
 
+    if (state.isHost) InviteFriends()
+
     state.currentTrack?.let { track ->
         SettingLabel(stringResource(Res.string.now_playing))
         SettingCard {
+            val adder = adderOf(track.queuedBy)
             Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 AsyncImage(
                     model = track.thumbnail.ifBlank { null },
@@ -590,17 +614,26 @@ private fun Room(
                         .joinToString(" · "),
                     Modifier.weight(1f),
                 )
+                if (adder != null) {
+                    val said = adder.said
+                    Spacer(Modifier.width(12.dp))
+                    // Read out in full; seen, the face is enough next to the list below.
+                    Box(Modifier.semantics { contentDescription = said }) { RoomFaceCircle(adder.face, adder.name, 28.dp) }
+                    Spacer(Modifier.width(4.dp))
+                }
             }
         }
     }
 
-    SettingLabel(stringResource(Res.string.ltd_people, state.members.size))
+    // Whose connection dropped is not here, but may be back in a moment.
+    SettingLabel(stringResource(Res.string.ltd_people, people.count { it.isConnected }))
     SettingCard {
         Column(Modifier.padding(vertical = 6.dp)) {
-            state.members.forEach { u ->
+            people.forEach { u ->
                 Person(
                     u,
                     isSelf = u.userId == state.selfUserId,
+                    viewModel = viewModel,
                     onManage = { managing = u }.takeIf { state.isHost && u.userId != state.selfUserId },
                 )
             }
@@ -657,6 +690,26 @@ private fun Room(
     }
 }
 
+/** Friends who are here now, called into the room with one tap. They come in without being asked about. */
+@Composable
+private fun InviteFriends(viewModel: FriendsViewModel = koinInject()) {
+    val view by viewModel.view.collectAsStateWithLifecycle()
+    val calls by viewModel.calls.collectAsStateWithLifecycle()
+    // By name, as they come: a face must not move away from under the finger.
+    val friends = view.friends.filter { it.status != Status.Off && (calls[it.id] == Call.Can || calls[it.id] == Call.Called) }
+    if (friends.isEmpty()) return
+    SettingLabel(stringResource(Res.string.friends_invite_friend))
+    SettingCard {
+        LazyRow(contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)) {
+            items(friends, key = { it.id }) { friend ->
+                Pick(friend, picked = calls[friend.id] == Call.Called, word = stringResource(Res.string.friends_invited), modifier = Modifier.width(80.dp)) {
+                    viewModel.invite(friend)
+                }
+            }
+        }
+    }
+}
+
 /** The room's code, big enough to read out, with Share and Copy under it. */
 @Composable
 private fun CodeCard(
@@ -666,7 +719,7 @@ private fun CodeCard(
 ) {
     val serverUrl by viewModel.serverUrl.collectAsStateWithLifecycle()
     val code = state.roomCode.orEmpty()
-    val invite = ListenTogetherViewModel.makeInvite(serverUrl, code)
+    val invite = makeInvite(serverUrl, code)
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
     var copied by remember { mutableStateOf(false) }
@@ -715,10 +768,12 @@ private fun CodeCard(
             }
             Spacer(Modifier.height(18.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { shareUrl(shareTitle, shareText) }, modifier = Modifier.weight(1f).height(48.dp)) {
+                // Narrower sides than a button's own: the words fit at 360 dp with large text.
+                val sides = PaddingValues(horizontal = 16.dp)
+                Button(onClick = { shareUrl(shareTitle, shareText) }, modifier = Modifier.weight(1f).height(48.dp), contentPadding = sides) {
                     Icon(LimusicIcons.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(stringResource(Res.string.ltd_share_invite), color = LocalContentColor.current)
+                    Text(stringResource(Res.string.ltd_share_invite), color = LocalContentColor.current, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 FilledTonalButton(
                     onClick = {
@@ -730,16 +785,18 @@ private fun CodeCard(
                         }
                     },
                     modifier = Modifier.height(48.dp),
+                    contentPadding = sides,
                 ) {
                     Icon(if (copied) LimusicIcons.Check else LimusicIcons.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(stringResource(if (copied) Res.string.ltd_copied else Res.string.ltd_copy), color = LocalContentColor.current)
+                    Text(stringResource(if (copied) Res.string.ltd_copied else Res.string.ltd_copy), color = LocalContentColor.current, maxLines = 1)
                 }
             }
             Spacer(Modifier.height(8.dp))
             QrToggle(
                 link = ListenTogetherViewModel.makeLink(serverUrl, code),
-                code = code,
+                description = stringResource(Res.string.ltd_qr_description, code.chunked(4).joinToString(" ")),
+                hint = stringResource(Res.string.ltd_qr_hint),
                 live = state.connection is RoomConnection.Connected,
             )
             if (alone) {
@@ -756,15 +813,16 @@ private fun CodeCard(
 }
 
 /**
- * "Show QR code", which grows in place into the room's QR code on a white tile: the button stretches
+ * "Show QR code", which grows in place into [link]'s QR code on a white tile: the button stretches
  * into a square, then the code builds itself. Tapping the tile or Hide folds it back. While it
  * shows, the screen is at full brightness; while the connection is down the code dims behind a
  * loader, since a scan then finds nobody to let the guest in.
  */
 @Composable
-private fun QrToggle(
+internal fun QrToggle(
     link: String,
-    code: String,
+    description: String,
+    hint: String,
     live: Boolean,
 ) {
     val matrix = remember(link) { encodeQr(link) } ?: return
@@ -827,7 +885,7 @@ private fun QrToggle(
                     reveal = { reveal.value },
                     ink = ink,
                     eyeInk = eyeInk,
-                    description = stringResource(Res.string.ltd_qr_description, code.chunked(4).joinToString(" ")),
+                    description = description,
                     modifier = Modifier.fillMaxSize().graphicsLayer { alpha = dim },
                 )
             }
@@ -841,7 +899,7 @@ private fun QrToggle(
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    stringResource(Res.string.ltd_qr_hint),
+                    hint,
                     style = typo().bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
@@ -861,18 +919,23 @@ private val QR_SIDE = 272.dp
 private fun Person(
     u: RoomMember,
     isSelf: Boolean,
+    viewModel: ListenTogetherViewModel,
     onManage: (() -> Unit)?,
 ) {
     Row(
         Modifier.fillMaxWidth().padding(start = 16.dp, end = if (onManage != null) 4.dp else 16.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Avatar(u.username, highlight = u.isHost, modifier = Modifier.alpha(if (u.isConnected) 1f else 0.5f))
+        if (isSelf) {
+            OwnPicture(u.username, viewModel)
+        } else {
+            RoomFaceCircle(u.face, u.username, 36.dp, Modifier.alpha(if (u.isConnected) 1f else 0.5f))
+        }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(u.username, style = typo().labelMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (!u.isConnected) {
-                Text(stringResource(Res.string.ltd_offline), style = typo().bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(Res.string.ltd_reconnecting), style = typo().bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         val tags = listOfNotNull(stringResource(Res.string.ltd_host).takeIf { u.isHost }, stringResource(Res.string.ltd_you).takeIf { isSelf })
@@ -889,32 +952,39 @@ private fun Person(
         }
         if (onManage != null) {
             IconButton(onClick = onManage) {
-                Icon(LimusicIcons.MoreVert, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                NamedIcon(LimusicIcons.MoreVert, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
 }
 
-/** The first letter in a circle, tinted for the host or someone asking in. */
+/** The user's own picture, as the way to the others: a pencil on its corner. */
 @Composable
-private fun Avatar(
+private fun OwnPicture(
     name: String,
-    highlight: Boolean,
-    modifier: Modifier = Modifier,
+    viewModel: ListenTogetherViewModel,
 ) {
+    val face by viewModel.face.collectAsStateWithLifecycle()
+    var picking by rememberSaveable { mutableStateOf(false) }
+    val choose = stringResource(Res.string.ltd_choose_picture)
     Box(
-        modifier
-            .size(36.dp)
-            .clip(CircleShape)
-            .background(if (highlight) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceContainerHighest),
-        contentAlignment = Alignment.Center,
+        Modifier
+            // Not clipped: the pencil stands on the edge.
+            .clickable(interactionSource = null, indication = ripple(bounded = false, radius = 24.dp), role = Role.Button) { picking = true }
+            .semantics { contentDescription = choose },
     ) {
-        Text(
-            name.trim().firstOrNull()?.uppercase() ?: "?",
-            style = typo().labelMedium.copy(fontWeight = FontWeight.SemiBold),
-            color = if (highlight) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Marked(
+            size = 36.dp,
+            mark = { side ->
+                Box(Modifier.size(side).background(MaterialTheme.colorScheme.onSurface, CircleShape), contentAlignment = Alignment.Center) {
+                    NamedIcon(LimusicIcons.Edit, tint = MaterialTheme.colorScheme.surface, modifier = Modifier.size(side * .6f))
+                }
+            },
+            bell = false,
+            side = 15.dp,
+        ) { RoomFaceCircle(face, name, 36.dp) }
     }
+    if (picking) PictureSheet(face, name, onPick = viewModel::wear, onDismiss = { picking = false })
 }
 
 @Composable
@@ -930,9 +1000,9 @@ internal fun RoundIcon(icon: ImageVector) {
     }
 }
 
-/** A saved host preference: the whole row toggles. */
+/** A saved preference: the whole row toggles. Friends has one too. */
 @Composable
-private fun SwitchRow(
+internal fun SwitchRow(
     title: String,
     line: String,
     checked: Boolean,
@@ -945,7 +1015,7 @@ private fun SwitchRow(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        TitleAndLine(title, line, Modifier.weight(1f))
+        TitleAndLine(title, line, Modifier.weight(1f), titleLines = 2)
         Spacer(Modifier.width(12.dp))
         Switch(checked = checked, onCheckedChange = null)
     }
@@ -956,9 +1026,10 @@ private fun TitleAndLine(
     title: String,
     line: String,
     modifier: Modifier = Modifier,
+    titleLines: Int = 1,
 ) {
     Column(modifier) {
-        Text(title, style = typo().labelMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(title, style = typo().labelMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = titleLines, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(2.dp))
         Text(line, style = typo().bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
