@@ -104,4 +104,8 @@
     <string name="download_progress_short">%1$d из %2$d</string>
     <string name="downloads_paused_at">Загрузка приостановлена на %1$d из %2$d</string>
     <string name="downloads_blocked_at">Приостановлено со стороны YouTube на %1$d из %2$d</string>
+    <string name="radio">Радиостанция</string>
+    <string name="shuffle">Перемешать</string>
+    <string name="dynamic_shuffle">Динамическое перемешивание</string>
+    <string name="song">Песня</string>
 </resources>
