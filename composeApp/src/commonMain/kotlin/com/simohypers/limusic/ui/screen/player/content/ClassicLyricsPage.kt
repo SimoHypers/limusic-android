@@ -344,7 +344,7 @@ internal fun NothingFound(
         ) {
             Icon(LimusicIcons.Search, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(8.dp))
-            Text(stringResource(Res.string.lyrics_find))
+            Text(stringResource(Res.string.lyrics_find), color = ink)
         }
     }
 }
