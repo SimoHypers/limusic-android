@@ -56,7 +56,6 @@
     <string name="download_missing_rereads">Also gets songs added since</string>
     <string name="keep_updated">Keep updated</string>
     <string name="keep_updated_description">Songs added to it download too, checked once a day</string>
-    <string name="keep_updated_by_library">On while Keep library downloaded is on</string>
     <string name="download_missing">Download missing</string>
     <string name="downloading_progress">Downloading %1$d of %2$d</string>
     <string name="download_progress_short">%1$d of %2$d</string>
@@ -469,7 +468,6 @@
     <string name="opening_link">Opening link</string>
     <string name="continue_playing">Continue Playing</string>
     <string name="playback_speed_pitch"><![CDATA[Playback speed & pitch]]></string>
-    <string name="playback_speed_pitch_disabled"><![CDATA[Playback speed & pitch (disabled when crossfade is enabled)]]></string>
     <string name="playback_speed">Playback speed</string>
     <string name="pitch">Pitch</string>
     <string name="error_occurred">Error occurred</string>
@@ -677,7 +675,6 @@
     <string name="home_offline_subtitle">Check your internet connection and try again, or listen to your downloaded music.</string>
     <string name="listen_to_downloaded">Listen to downloaded music</string>
     <string name="playing_on_device">Playing on %1$s</string>
-    <string name="not_available_while_casting">Not available while casting</string>
     <string name="audio_output">Audio output</string>
     <string name="audio_output_playing_here">Playing here</string>
     <string name="audio_output_cast">Cast</string>

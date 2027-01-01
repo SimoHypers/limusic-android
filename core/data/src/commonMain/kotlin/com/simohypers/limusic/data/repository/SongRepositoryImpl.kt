@@ -18,7 +18,9 @@ import com.simohypers.limusic.domain.data.model.download.DownloadCount
 import com.simohypers.limusic.domain.data.model.library.HistoryDay
 import com.simohypers.limusic.domain.data.model.streams.YouTubeWatchEndpoint
 import com.simohypers.limusic.domain.manager.DataStoreManager
+import com.simohypers.limusic.domain.manager.DataStoreManager.Values.FALSE
 import com.simohypers.limusic.domain.manager.DataStoreManager.Values.TRUE
+import com.simohypers.limusic.domain.manager.keepUpdatedKey
 import com.simohypers.limusic.domain.mediaservice.handler.DownloadHandler
 import com.simohypers.limusic.domain.mediaservice.handler.MediaPlayerHandler
 import com.simohypers.limusic.domain.repository.SongRepository
@@ -306,7 +308,9 @@ internal class SongRepositoryImpl(
             } else {
                 librarySync.mark(key, likeStatus == 1)
             }
-            val downloadLikes = dataStoreManager.keepLibraryDownloaded.first() == TRUE || dataStoreManager.downloadLiked.first() == TRUE
+            // Liked Music's own Keep updated switch can take it out of Keep library downloaded.
+            val keepsLikes = dataStoreManager.keepLibraryDownloaded.first() == TRUE && dataStoreManager.getString(keepUpdatedKey("LM")).first() != FALSE
+            val downloadLikes = keepsLikes || dataStoreManager.downloadLiked.first() == TRUE
             if (likeStatus == 1 && song?.liked != true && downloadLikes) {
                 if (song != null && song.downloadState != DownloadState.STATE_DOWNLOADED) {
                     Logger.d(TAG, "Auto-downloading liked song: $videoId")

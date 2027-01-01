@@ -223,7 +223,7 @@ fun AppearanceSettings(
             title = stringResource(Res.string.appearance_mode),
             subtitle = stringResource(if (look.theme.alwaysDark) Res.string.appearance_mode_amoled else Res.string.appearance_mode_hint),
             smallSubtitle = true,
-            otherView = { ModePicker(themeMode, enabled = !look.theme.alwaysDark, onMode = sharedViewModel::setThemeMode) },
+            otherView = { ModePicker(themeMode, onMode = sharedViewModel::setThemeMode) },
         )
         if (linked) {
             SettingItem(
@@ -472,7 +472,6 @@ private fun MiniPhone(
 @Composable
 private fun ModePicker(
     themeMode: String,
-    enabled: Boolean,
     onMode: (String) -> Unit,
 ) {
     val modes =
@@ -487,7 +486,6 @@ private fun ModePicker(
                 selected = themeMode == mode,
                 onClick = { onMode(mode) },
                 shape = SegmentedButtonDefaults.itemShape(i, modes.size),
-                enabled = enabled,
                 label = { Text(label, maxLines = 1) },
             )
         }

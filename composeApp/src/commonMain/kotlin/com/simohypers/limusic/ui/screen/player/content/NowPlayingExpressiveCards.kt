@@ -1,5 +1,6 @@
 package com.simohypers.limusic.ui.screen.player.content
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.simohypers.limusic.ui.component.AiBadge
 import com.simohypers.limusic.ui.component.creditName
 import com.simohypers.limusic.ui.theme.rounded
@@ -89,6 +90,7 @@ import com.simohypers.limusic.ui.component.LimusicLoader
 import com.simohypers.limusic.ui.component.ExplicitBadge
 import com.simohypers.limusic.ui.component.HeartCheckBox
 import com.simohypers.limusic.ui.component.LyricsOffsetBar
+import com.simohypers.limusic.ui.component.LyricsSourceSheet
 import com.simohypers.limusic.ui.component.LyricsView
 import com.simohypers.limusic.ui.component.PlayPauseButton
 import com.simohypers.limusic.ui.component.hasTiming
@@ -109,8 +111,10 @@ import com.simohypers.limusic.ui.icon.ThumbsUpDown
 import com.simohypers.limusic.ui.theme.blackMoreOverlay
 import com.simohypers.limusic.ui.theme.overlay
 import com.simohypers.limusic.ui.theme.typo
+import com.simohypers.limusic.viewModel.SharedViewModel
 import com.simohypers.limusic.viewModel.UIEvent
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
 import limusic.composeapp.generated.resources.Res
 import limusic.composeapp.generated.resources.artists
 import limusic.composeapp.generated.resources.description
@@ -581,7 +585,30 @@ internal fun ExpressiveBelowTheFold(
     val uriHandler = LocalUriHandler.current
     var showShareLyricsSheet by rememberSaveable { mutableStateOf(false) }
     var showLyricsOffsetBar by rememberSaveable { mutableStateOf(false) }
+    val sharedViewModel = koinInject<SharedViewModel>()
+    val nowPlaying by sharedViewModel.nowPlayingState.collectAsStateWithLifecycle()
+    // A new song closes the picker, as in Classic.
+    var lyricsPicker by remember(nowPlaying?.songEntity?.videoId) { mutableStateOf(false) }
+    if (lyricsPicker) {
+        LyricsSourceSheet(
+            lyricsData = state.screenData.lyricsData,
+            sharedViewModel = sharedViewModel,
+            onOpenSettings = {
+                lyricsPicker = false
+                actions.onOpenLyricsSettings()
+            },
+            onDismiss = { lyricsPicker = false },
+        )
+    }
     Column(Modifier.padding(horizontal = 20.dp)) {
+        AnimatedVisibility(
+            visible = lyricsMissing(sharedViewModel),
+            modifier = Modifier.padding(top = 10.dp),
+        ) {
+            Surface(shape = ExpressiveCardShape, color = colorScheme.surfaceContainer) {
+                NothingFound(Modifier.fillMaxWidth().padding(vertical = 24.dp)) { lyricsPicker = true }
+            }
+        }
         // Lyrics card
         AnimatedVisibility(
             visible = state.screenData.lyricsData != null,

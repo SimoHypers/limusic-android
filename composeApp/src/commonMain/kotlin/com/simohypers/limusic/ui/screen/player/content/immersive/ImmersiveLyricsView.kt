@@ -42,8 +42,10 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.simohypers.limusic.expect.ui.DeviceVolumeController
 import com.simohypers.limusic.ui.component.LyricsOffsetFloatingControl
+import com.simohypers.limusic.ui.component.LyricsSourceSheet
 import com.simohypers.limusic.ui.component.LyricsView
 import com.simohypers.limusic.ui.component.hasTiming
 import com.simohypers.limusic.ui.component.lyrics.ShareLyricsSheet
@@ -54,8 +56,12 @@ import com.simohypers.limusic.ui.icon.LimusicIcons
 import com.simohypers.limusic.ui.icon.ThumbsUpDown
 import com.simohypers.limusic.ui.screen.player.content.NowPlayingContentActions
 import com.simohypers.limusic.ui.screen.player.content.NowPlayingContentState
+import com.simohypers.limusic.ui.screen.player.content.NothingFound
+import com.simohypers.limusic.ui.screen.player.content.Skeleton
 import com.simohypers.limusic.ui.screen.player.content.canVote
+import com.simohypers.limusic.ui.screen.player.content.lyricsMissing
 import com.simohypers.limusic.viewModel.NowPlayingScreenData
+import com.simohypers.limusic.viewModel.SharedViewModel
 import com.simohypers.limusic.viewModel.UIEvent
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
@@ -68,10 +74,11 @@ import limusic.composeapp.generated.resources.unsynced
  * The LYRICS body: compact header, the app's own [LyricsView] — the SAME renderer the other
  * styles' lyrics card embeds (owner's rule: reuse the existing component, never rebuild it) —
  * two floating action buttons, the sync-type and provider caption lines, and the shared bottom cluster.
- * The top-level composable falls back to MAIN when lyrics disappear mid-session.
+ * A song without lyrics gets Classic's "nothing found" with the source picker.
  */
 @Composable
 internal fun ImmersiveLyricsView(
+    sharedViewModel: SharedViewModel,
     state: NowPlayingContentState,
     actions: NowPlayingContentActions,
     typography: ImmersiveTypography,
@@ -92,6 +99,9 @@ internal fun ImmersiveLyricsView(
     // controls back into view.
     var showCluster by rememberSaveable { mutableStateOf(true) }
     var showShareSheet by rememberSaveable { mutableStateOf(false) }
+    val nowPlaying by sharedViewModel.nowPlayingState.collectAsStateWithLifecycle()
+    // A new song closes the picker, as in Classic.
+    var picker by remember(nowPlaying?.songEntity?.videoId) { mutableStateOf(false) }
     // Bumped on every interaction, and keyed into the timer below, so ANY touch restarts the
     // countdown. Without it a scroll while the cluster is already shown leaves showCluster
     // unchanged, the LaunchedEffect never restarts, and the controls vanish mid-gesture.
@@ -246,7 +256,23 @@ internal fun ImmersiveLyricsView(
                         ImmersiveFloatingCircleButton(icon = LimusicIcons.Share, onClick = { showShareSheet = true })
                     }
                 }
+            } else {
+                Box(Modifier.fillMaxSize().padding(horizontal = LYRICS_GUTTER)) {
+                    if (lyricsMissing(sharedViewModel)) NothingFound { picker = true } else Skeleton()
+                }
             }
+        }
+
+        if (picker) {
+            LyricsSourceSheet(
+                lyricsData = lyricsData,
+                sharedViewModel = sharedViewModel,
+                onOpenSettings = {
+                    picker = false
+                    actions.onOpenLyricsSettings()
+                },
+                onDismiss = { picker = false },
+            )
         }
 
         if (showShareSheet && lyricsData != null) {

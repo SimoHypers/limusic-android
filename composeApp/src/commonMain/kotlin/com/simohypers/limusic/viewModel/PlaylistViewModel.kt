@@ -19,6 +19,8 @@ import com.simohypers.limusic.domain.data.model.browse.playlist.PlaylistBrowse
 import com.simohypers.limusic.domain.data.model.browse.playlist.PlaylistState
 import com.simohypers.limusic.domain.extension.now
 import com.simohypers.limusic.domain.manager.DataStoreManager
+import com.simohypers.limusic.domain.manager.keepUpdatedKey
+import com.simohypers.limusic.domain.manager.keepsUpdated
 import com.simohypers.limusic.domain.mediaservice.handler.DownloadHandler
 import com.simohypers.limusic.domain.mediaservice.handler.PlaylistType
 import com.simohypers.limusic.domain.mediaservice.handler.QueueData
@@ -898,15 +900,14 @@ class PlaylistViewModel(
         }
     }
 
-    fun keepUpdated(id: String): Flow<Boolean> = dataStoreManager.getString(keepUpdatedKey(id)).map { it == DataStoreManager.TRUE }
-
-    val keepLibraryDownloaded: Flow<Boolean> = dataStoreManager.keepLibraryDownloaded.map { it == DataStoreManager.TRUE }
+    fun keepUpdated(id: String): Flow<Boolean> =
+        combine(dataStoreManager.getString(keepUpdatedKey(id)), dataStoreManager.keepLibraryDownloaded, ::keepsUpdated)
 
     fun setKeepUpdated(
         id: String,
         on: Boolean,
     ) {
-        viewModelScope.launch { dataStoreManager.putString(keepUpdatedKey(id), if (on) DataStoreManager.TRUE else "") }
+        viewModelScope.launch { dataStoreManager.putString(keepUpdatedKey(id), if (on) DataStoreManager.TRUE else DataStoreManager.FALSE) }
     }
 
     /**

@@ -200,7 +200,6 @@ import limusic.composeapp.generated.resources.liked_songs_count
 import limusic.composeapp.generated.resources.download_missing
 import limusic.composeapp.generated.resources.download_missing_rereads
 import limusic.composeapp.generated.resources.keep_updated
-import limusic.composeapp.generated.resources.keep_updated_by_library
 import limusic.composeapp.generated.resources.keep_updated_description
 import limusic.composeapp.generated.resources.download_progress_text
 import limusic.composeapp.generated.resources.download_refused
@@ -245,7 +244,6 @@ import limusic.composeapp.generated.resources.play
 import limusic.composeapp.generated.resources.play_next
 import limusic.composeapp.generated.resources.playback_speed
 import limusic.composeapp.generated.resources.playback_speed_pitch
-import limusic.composeapp.generated.resources.playback_speed_pitch_disabled
 import limusic.composeapp.generated.resources.processing
 import limusic.composeapp.generated.resources.queue
 import limusic.composeapp.generated.resources.radio
@@ -631,7 +629,6 @@ private fun NowPlayingBottomSheetContent(
     var sleepTimer by remember { mutableStateOf(false) }
     var isBottomSheetVisible by rememberSaveable { mutableStateOf(false) }
     var changePlaybackSpeedPitch by remember { mutableStateOf(false) }
-    val crossfadeEnabled by dataStoreManager.crossfadeEnabled.collectAsState(DataStoreManager.FALSE)
 
     LaunchedEffect(uiState) {
         if (uiState.songUIState.videoId.isNotEmpty() && !isBottomSheetVisible) {
@@ -927,13 +924,7 @@ private fun NowPlayingBottomSheetContent(
                         }
                         ActionButton(
                             icon = LimusicIcons.Speed,
-                            text =
-                                if (crossfadeEnabled != DataStoreManager.TRUE) {
-                                    Res.string.playback_speed_pitch
-                                } else {
-                                    Res.string.playback_speed_pitch_disabled
-                                },
-                            enable = crossfadeEnabled != DataStoreManager.TRUE,
+                            text = Res.string.playback_speed_pitch,
                         ) {
                             changePlaybackSpeedPitch = true
                         }
@@ -1420,11 +1411,6 @@ fun PlaybackSpeedPitchBottomSheet(
                             )
                         }
                     }
-                    // Shown on every platform. It used to be hidden on Desktop because LibVLC had no
-                    // independent pitch control, but that backend is long gone — mpv shifts pitch with
-                    // its rubberband filter. The control is still locked out while crossfade is on,
-                    // handled by the caller: crossfade owns mpv's filter chain and the two would fight
-                    // over it.
                     run {
                         Spacer(modifier = Modifier.height(4.dp))
                         Row(
@@ -2151,7 +2137,6 @@ fun CollectionDownloadSheet(
     onRemove: () -> Unit,
     onDismiss: () -> Unit,
     keepUpdated: Boolean? = null,
-    keepUpdatedByLibrary: Boolean = false,
     onKeepUpdated: (Boolean) -> Unit = {},
 ) {
     MenuSheet(onDismiss) { run ->
@@ -2177,13 +2162,11 @@ fun CollectionDownloadSheet(
                 ) { run(onDownloadMissing) }
             }
             if (keepUpdated != null) {
-                val on = keepUpdated || keepUpdatedByLibrary
                 ActionButton(
                     icon = LimusicIcons.Sync,
                     text = Res.string.keep_updated,
-                    enable = !keepUpdatedByLibrary,
-                    subtitle = stringResource(if (keepUpdatedByLibrary) Res.string.keep_updated_by_library else Res.string.keep_updated_description),
-                    trailing = { Switch(checked = on, onCheckedChange = null, enabled = !keepUpdatedByLibrary) },
+                    subtitle = stringResource(Res.string.keep_updated_description),
+                    trailing = { Switch(checked = keepUpdated, onCheckedChange = null) },
                 ) { onKeepUpdated(!keepUpdated) }
             }
             if (download.refusedSongs.isNotEmpty()) {
