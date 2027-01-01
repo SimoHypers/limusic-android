@@ -259,9 +259,6 @@
     <string name="sleep_minutes">分鐘</string>
     <string name="set">設定</string>
     <string name="sleep_timer_off_done">已停止睡眠定時器</string>
-    <string name="sleep_timer_set_error">請設定正確的時間格式</string>
-    <string name="sleep_timer_warning">要移除睡眠定時器嗎？</string>
-    <string name="yes">是</string>
     <string name="upload_your_listening_history_to_youtube_music_server_it_will_make_yt_music_recommendation_system_better_working_only_if_logged_in">您播放的歌曲會計入 YouTube Music 的觀看紀錄與推薦。僅在登入時有效。</string>
     <string name="send_back_listening_data_to_google">將收聽紀錄傳送至 YouTube</string>
     <string name="your_youtube_playlists">您的 YouTube 播放清單</string>
@@ -313,7 +310,6 @@
     <string name="less">較少</string>
     <string name="enable_animated_artwork">動態封面</string>
     <string name="animated_artwork_info">在「沉浸式」與「Material 3 Expressive」樣式中播放專輯的動態封面，並在演出者頁面播放演出者影片。資料取自 Apple Music，無需帳號。</string>
-    <string name="no_album">無專輯</string>
     <string name="delete">刪除</string>
     <string name="new_singles">新單曲</string>
     <string name="new_albums">新專輯</string>
@@ -386,7 +382,6 @@
     <string name="focus">專注</string>
     <string name="updated">已更新</string>
     <string name="updated_to_youtube_playlist">已更新至 YouTube 播放清單</string>
-    <string name="can_t_add_to_youtube_playlist">無法新增至 YouTube 播放清單</string>
     <string name="can_t_delete_from_youtube_playlist">無法從 YouTube 播放清單中刪除歌曲</string>
     <string name="loading">載入中</string>
     <string name="loading_playlist">正在載入播放清單</string>
@@ -434,7 +429,6 @@
     <string name="sticky_shuffle_hint">關閉時，隨機播放只會套用到目前播放的內容：之後開啟的專輯或播放清單會依序播放。</string>
     <string name="shuffle_whole_queue">隨機播放整個待播清單</string>
     <string name="shuffle_whole_queue_hint">隨機播放時，會將您以「加入待播清單」新增的歌曲與播放清單混在一起。關閉時，這些歌曲會依您加入的順序接在播放清單之後播放。「接著播放」的歌曲一律會下一首播放。</string>
-    <string name="continue_playing">繼續播放</string>
     <string name="playback_speed_pitch"><![CDATA[播放速度與音調]]></string>
     <string name="playback_speed_pitch_disabled"><![CDATA[播放速度與音調（開啟交叉淡入淡出時停用）]]></string>
     <string name="playback_speed">播放速度</string>
@@ -475,7 +469,6 @@
     <string name="weekly">每週</string>
     <string name="monthly">每月</string>
     <string name="keep_backups">保留備份數量</string>
-    <string name="keep_backups_format">保留最近 %1$s 份備份</string>
     <string name="last_backup">上次備份</string>
     <string name="never">從未</string>
     <string name="list_all_cookies_of_this_page">列出此頁面的所有 Cookie</string>
@@ -988,7 +981,6 @@
     <string name="stats_top_songs">最常聽的歌曲</string>
     <string name="stats_top_artists">最常聽的演出者</string>
     <string name="stats_top_albums">最常聽的專輯</string>
-    <string name="stats_share">在您的收聽中佔了 %1$s</string>
     <string name="stats_when">收聽時段</string>
     <string name="stats_daypart_morning">早上</string>
     <string name="stats_daypart_afternoon">午後</string>
@@ -1171,7 +1163,6 @@
     <string name="comments_delete_desc">此動作無法復原，所有回覆也會一併刪除。</string>
     <string name="comments_held">「%1$s」的留言</string>
     <string name="comments_follow_current">顯示目前曲目</string>
-    <string name="comments_jump_to">跳至 %1$s</string>
     <string name="could_not_load_comments">無法載入留言</string>
     <string name="comment_action_rejected">由於 YouTube 不接受此請求，因此您的投票沒有改變。</string>
     <string name="comment_action_failed">無法更新您的投票。請再試一次。</string>

@@ -266,9 +266,6 @@
     <string name="sleep_minutes">Minutes</string>
     <string name="set">Définir</string>
     <string name="sleep_timer_off_done">Minuteur de mise en veille arrêté</string>
-    <string name="sleep_timer_set_error">Veuillez régler le format d'heure approprié</string>
-    <string name="sleep_timer_warning">Supprimer le minuteur de mise en veille ?</string>
-    <string name="yes">Oui</string>
     <string name="upload_your_listening_history_to_youtube_music_server_it_will_make_yt_music_recommendation_system_better_working_only_if_logged_in">Les titres lus sont ajoutés à votre historique et à vos recommandations YouTube Music, uniquement si vous êtes connecté.</string>
     <string name="send_back_listening_data_to_google">Envoyer l'historique d'écoute à YouTube</string>
     <string name="your_youtube_playlists">Vos playlists YouTube</string>
@@ -320,7 +317,6 @@
     <string name="less">Moins</string>
     <string name="enable_animated_artwork">Pochette animée</string>
     <string name="animated_artwork_info">Lire la pochette animée de l'album dans les styles Immersif et Material 3 Expressive, ainsi que la vidéo de l'artiste sur les pages d'artiste. Recherche sur Apple Music sans compte requis.</string>
-    <string name="no_album">Aucun album</string>
     <string name="delete">Supprimer</string>
     <string name="new_singles">Nouveaux singles</string>
     <string name="new_albums">Nouveaux albums</string>
@@ -393,7 +389,6 @@
     <string name="focus">Concentration</string>
     <string name="updated">Mis à jour</string>
     <string name="updated_to_youtube_playlist">Ajouté à la playlist YouTube</string>
-    <string name="can_t_add_to_youtube_playlist">Impossible d'ajouter à la playlist YouTube</string>
     <string name="can_t_delete_from_youtube_playlist">Impossible de supprimer le morceau de la playlist YouTube</string>
     <string name="loading">Chargement</string>
     <string name="loading_playlist">Chargement de la playlist</string>
@@ -441,7 +436,6 @@
     <string name="sticky_shuffle_hint">Désactivée, la lecture aléatoire ne s'applique qu'à ce qui est en cours de lecture : ouvrir un album ou une playlist ensuite le lit dans l'ordre.</string>
     <string name="shuffle_whole_queue">Mélanger toute la file d'attente</string>
     <string name="shuffle_whole_queue_hint">Mélange les morceaux ajoutés avec Ajouter à la file d'attente avec le reste de la playlist. Désactivé, ils sont lus après, dans l'ordre d'ajout. Lire ensuite passe toujours en prochain.</string>
-    <string name="continue_playing">Continuer la lecture</string>
     <string name="playback_speed_pitch"><![CDATA[Vitesse de lecture et hauteur tonale]]></string>
     <string name="playback_speed_pitch_disabled"><![CDATA[Vitesse de lecture et hauteur tonale (désactivées lorsque le fondu enchaîné est activé)]]></string>
     <string name="playback_speed">Vitesse de lecture</string>
@@ -482,7 +476,6 @@
     <string name="weekly">Hebdomadaire</string>
     <string name="monthly">Mensuelle</string>
     <string name="keep_backups">Conserver les sauvegardes</string>
-    <string name="keep_backups_format">Conserver les %1$s dernières sauvegardes</string>
     <string name="last_backup">Dernière sauvegarde</string>
     <string name="never">Jamais</string>
     <string name="list_all_cookies_of_this_page">Lister tous les cookies de cette page</string>
@@ -998,7 +991,6 @@
     <string name="stats_top_songs">Morceaux les plus écoutés</string>
     <string name="stats_top_artists">Artistes les plus écoutés</string>
     <string name="stats_top_albums">Albums les plus écoutés</string>
-    <string name="stats_share">%1$s de votre écoute</string>
     <string name="stats_when">Quand vous écoutez</string>
     <string name="stats_daypart_morning">Matin</string>
     <string name="stats_daypart_afternoon">Après-midi</string>
@@ -1194,7 +1186,6 @@
     <string name="comments_delete_desc">Cette action est irréversible. Les réponses associées seront également supprimées.</string>
     <string name="comments_held">Commentaires sur %1$s</string>
     <string name="comments_follow_current">Afficher la piste actuelle</string>
-    <string name="comments_jump_to">Aller à %1$s</string>
     <string name="could_not_load_comments">Impossible de charger les commentaires</string>
     <string name="comment_action_rejected">YouTube a refusé cette action. Votre vote n'a pas été modifié.</string>
     <string name="comment_action_failed">Impossible de mettre à jour votre vote. Réessayez.</string>

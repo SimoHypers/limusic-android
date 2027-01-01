@@ -273,9 +273,6 @@
     <string name="sleep_minutes">Minuty</string>
     <string name="set">Ustaw</string>
     <string name="sleep_timer_off_done">Zatrzymaj timer snu</string>
-    <string name="sleep_timer_set_error">Ustaw poprawny format czasu</string>
-    <string name="sleep_timer_warning">Usuń timer snu?</string>
-    <string name="yes">Tak</string>
     <string name="upload_your_listening_history_to_youtube_music_server_it_will_make_yt_music_recommendation_system_better_working_only_if_logged_in">Odtwarzane utwory wliczają się do historii i rekomendacji w YouTube Music. Tylko po zalogowaniu.</string>
     <string name="send_back_listening_data_to_google">Wysyłaj historię słuchania do YouTube</string>
     <string name="your_youtube_playlists">Twoje playlisty YouTube</string>

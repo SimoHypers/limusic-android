@@ -244,9 +244,6 @@
     <string name="sleep_minutes">Minuti</string>
     <string name="set">Imposta</string>
     <string name="sleep_timer_off_done">Timer di spegnimento fermato</string>
-    <string name="sleep_timer_set_error">Inserisci l'ora nel formato corretto</string>
-    <string name="sleep_timer_warning">Rimuovere il timer di spegnimento?</string>
-    <string name="yes">Sì</string>
     <string name="upload_your_listening_history_to_youtube_music_server_it_will_make_yt_music_recommendation_system_better_working_only_if_logged_in">I brani che riproduci contano nella cronologia e nei consigli di YouTube Music. Solo con l'accesso.</string>
     <string name="send_back_listening_data_to_google">Invia la cronologia di ascolto a YouTube</string>
     <string name="your_youtube_playlists">Le tue playlist di YouTube</string>
@@ -298,7 +295,6 @@
     <string name="less">Meno</string>
     <string name="enable_animated_artwork">Copertine animate</string>
     <string name="animated_artwork_info">Riproduci la copertina animata dell'album negli stili Immersivo e Material 3 Expressive, e il video dell'artista nelle pagine degli artisti. Le cerca su Apple Music. Non serve un account.</string>
-    <string name="no_album">Nessun album</string>
     <string name="delete">Elimina</string>
     <string name="new_singles">Nuovi singoli</string>
     <string name="new_albums">Nuovi album</string>
@@ -371,7 +367,6 @@
     <string name="focus">Concentrazione</string>
     <string name="updated">Aggiornato</string>
     <string name="updated_to_youtube_playlist">Aggiornato nella playlist di YouTube</string>
-    <string name="can_t_add_to_youtube_playlist">Impossibile aggiungere alla playlist di YouTube</string>
     <string name="can_t_delete_from_youtube_playlist">Impossibile eliminare il brano dalla playlist di YouTube</string>
     <string name="loading">Caricamento</string>
     <string name="loading_playlist">Caricamento della playlist</string>
@@ -419,7 +414,6 @@
     <string name="sticky_shuffle_hint">Disattivata, la casuale vale solo per ciò che sta suonando: aprire dopo un album o una playlist la riproduce in ordine.</string>
     <string name="shuffle_whole_queue">Mescola tutta la coda</string>
     <string name="shuffle_whole_queue_hint">Mescola unisce i brani aggiunti con Aggiungi alla coda alla playlist. Disattivata, suonano dopo di essa, nell'ordine in cui li hai aggiunti. Riproduci dopo suona sempre subito dopo.</string>
-    <string name="continue_playing">Continua a riprodurre</string>
     <string name="playback_speed_pitch"><![CDATA[Velocità di riproduzione e intonazione]]></string>
     <string name="playback_speed_pitch_disabled"><![CDATA[Velocità di riproduzione e intonazione (disattivate quando il crossfade è attivo)]]></string>
     <string name="playback_speed">Velocità di riproduzione</string>
@@ -460,7 +454,6 @@
     <string name="weekly">Ogni settimana</string>
     <string name="monthly">Ogni mese</string>
     <string name="keep_backups">Conserva i backup</string>
-    <string name="keep_backups_format">Conserva gli ultimi %1$s backup</string>
     <string name="last_backup">Ultimo backup</string>
     <string name="never">Mai</string>
     <string name="list_all_cookies_of_this_page">Elenca tutti i cookie di questa pagina</string>
@@ -1139,7 +1132,6 @@
     <string name="stats_top_songs">Brani più ascoltati</string>
     <string name="stats_top_artists">Artisti più ascoltati</string>
     <string name="stats_top_albums">Album più ascoltati</string>
-    <string name="stats_share">%1$s dei tuoi ascolti</string>
     <string name="stats_when">Quando ascolti</string>
     <string name="stats_daypart_morning">Mattina</string>
     <string name="stats_daypart_afternoon">Pomeriggio</string>
@@ -1194,7 +1186,6 @@
     <string name="comments_delete_desc">Questa operazione non può essere annullata. Verranno eliminate anche tutte le relative risposte.</string>
     <string name="comments_held">Commenti per %1$s</string>
     <string name="comments_follow_current">Mostra brano corrente</string>
-    <string name="comments_jump_to">Vai a %1$s</string>
     <string name="could_not_load_comments">Impossibile caricare i commenti</string>
     <string name="comment_action_rejected">YouTube non ha accettato l'operazione. Il tuo voto non è stato modificato.</string>
     <string name="comment_action_failed">Impossibile aggiornare il tuo voto. Riprova.</string>

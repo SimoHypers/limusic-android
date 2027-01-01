@@ -259,9 +259,6 @@
     <string name="sleep_minutes">Minutos</string>
     <string name="set">Establecer</string>
     <string name="sleep_timer_off_done">Temporizador de sueño detenido</string>
-    <string name="sleep_timer_set_error">Por favor establece el formato de tiempo correcto</string>
-    <string name="sleep_timer_warning">¿Quitar el temporizador de sueño?</string>
-    <string name="yes">Si</string>
     <string name="upload_your_listening_history_to_youtube_music_server_it_will_make_yt_music_recommendation_system_better_working_only_if_logged_in">Las canciones que reproduces cuentan para tu historial y recomendaciones de YouTube Music. Solo cuando has iniciado sesión.</string>
     <string name="send_back_listening_data_to_google">Enviar historial de reproducción a YouTube</string>
     <string name="your_youtube_playlists">Tus playlists de YouTube</string>
@@ -313,7 +310,6 @@
     <string name="less">Menos</string>
     <string name="enable_animated_artwork">Carátula animada</string>
     <string name="animated_artwork_info">Reproduce la carátula animada del álbum en los estilos Immersive y Material 3 Expressive, y el video del artista en las páginas de artista. Los busca en Apple Music. No requiere cuenta.</string>
-    <string name="no_album">Sin álbum</string>
     <string name="delete">Eliminar</string>
     <string name="new_singles">Sencillos nuevos</string>
     <string name="new_albums">Álbumes nuevos</string>
@@ -386,7 +382,6 @@
     <string name="focus">Concentración</string>
     <string name="updated">Actualizado</string>
     <string name="updated_to_youtube_playlist">Actualizado a la playlist de YouTube</string>
-    <string name="can_t_add_to_youtube_playlist">No se pudo añadir a la playlist de YouTube</string>
     <string name="can_t_delete_from_youtube_playlist">No se pudo quitar la canción de la playlist de YouTube</string>
     <string name="loading">Cargando</string>
     <string name="loading_playlist">Cargando playlist</string>
@@ -434,7 +429,6 @@
     <string name="sticky_shuffle_hint">Al desactivar, el modo aleatorio solo aplica a lo que se está reproduciendo: abrir un álbum o lista después lo reproduce en orden.</string>
     <string name="shuffle_whole_queue">Mezclar toda la cola</string>
     <string name="shuffle_whole_queue_hint">"Aleatorio" mezcla las canciones agregadas con "Agregar a la cola" junto con la lista actual. Si la desactivas, se reproducirán al final en el orden en que las añadiste. "Agregar a continuación" siempre se reproduce justo después.</string>
-    <string name="continue_playing">Continuar reproduciendo</string>
     <string name="playback_speed_pitch"><![CDATA[Tempo y tono de reproducción]]></string>
     <string name="playback_speed_pitch_disabled"><![CDATA[Tempo y tono de reproducción (desactivado cuando el crossfade esta activado)]]></string>
     <string name="playback_speed">Velocidad de reproducción</string>
@@ -475,7 +469,6 @@
     <string name="weekly">Semanal</string>
     <string name="monthly">Mensual</string>
     <string name="keep_backups">Conservar los respaldos</string>
-    <string name="keep_backups_format">Mantener los últimos %1$s respaldos</string>
     <string name="last_backup">Último respaldo</string>
     <string name="never">Nunca</string>
     <string name="list_all_cookies_of_this_page">Enlistar todas las cookies de esta pagina</string>
@@ -1133,7 +1126,6 @@
     <string name="comments_delete_desc">Esto no se puede deshacer. Se eliminarán también todas sus respuestas.</string>
     <string name="comments_held">Comentarios en %1$s</string>
     <string name="comments_follow_current">Mostrar pista actual</string>
-    <string name="comments_jump_to">Brincar a %1$s</string>
     <string name="could_not_load_comments">No se pudo cargar comentarios</string>
     <string name="comment_action_rejected">YouTube no aceptó eso. Tu voto no se cambió.</string>
     <string name="comment_action_failed">No se pudo actualizar tu voto. Intenta otra vez.</string>
@@ -1185,7 +1177,6 @@
     <string name="stats_top_songs">Canciones más escuchadas</string>
     <string name="stats_top_artists">Artistas más escuchados</string>
     <string name="stats_top_albums">Álbumes más escuchados</string>
-    <string name="stats_share">%1$s de tus reproducciones</string>
     <string name="stats_when">Cuándo escuchas</string>
     <string name="stats_daypart_morning">Mañana</string>
     <string name="stats_daypart_afternoon">Tarde</string>

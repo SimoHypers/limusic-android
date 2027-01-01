@@ -266,9 +266,6 @@
     <string name="sleep_minutes">Minutos</string>
     <string name="set">Definir</string>
     <string name="sleep_timer_off_done">Temporizador de sono desativado</string>
-    <string name="sleep_timer_set_error">Use o formato de hora correto</string>
-    <string name="sleep_timer_warning">Remover temporizador de sono?</string>
-    <string name="yes">Sim</string>
     <string name="upload_your_listening_history_to_youtube_music_server_it_will_make_yt_music_recommendation_system_better_working_only_if_logged_in">As músicas que você ouve entram no seu histórico e influenciam as recomendações do YouTube Music. Só funciona com a conta conectada.</string>
     <string name="send_back_listening_data_to_google">Enviar histórico de reprodução ao YouTube</string>
     <string name="your_youtube_playlists">Suas playlists do YouTube</string>
@@ -320,7 +317,6 @@
     <string name="less">Menos</string>
     <string name="enable_animated_artwork">Capas animadas</string>
     <string name="animated_artwork_info">Exibe a capa animada do álbum nos estilos Imersivo e Material 3 Expressive e o vídeo do artista na página dele. O conteúdo vem do Apple Music. Não é preciso ter conta.</string>
-    <string name="no_album">Sem álbum</string>
     <string name="delete">Excluir</string>
     <string name="new_singles">Novos singles</string>
     <string name="new_albums">Novos álbuns</string>
@@ -393,7 +389,6 @@
     <string name="focus">Foco</string>
     <string name="updated">Atualizado</string>
     <string name="updated_to_youtube_playlist">Playlist do YouTube atualizada</string>
-    <string name="can_t_add_to_youtube_playlist">Não foi possível adicionar à playlist do YouTube</string>
     <string name="can_t_delete_from_youtube_playlist">Não foi possível remover a música da playlist do YouTube</string>
     <string name="loading">Carregando</string>
     <string name="loading_playlist">Carregando playlist</string>
@@ -448,7 +443,6 @@
     <string name="remember_my_choice">Lembrar minha escolha</string>
     <string name="could_not_load_song_info">Erro ao carregar dados da música</string>
     <string name="opening_link">Abrindo link</string>
-    <string name="continue_playing">Continuar tocando</string>
     <string name="playback_speed_pitch"><![CDATA[Velocidade e tom]]></string>
     <string name="playback_speed_pitch_disabled"><![CDATA[Velocidade e tom (indisponíveis com o crossfade ativado)]]></string>
     <string name="playback_speed">Velocidade de reprodução</string>
@@ -489,7 +483,6 @@
     <string name="weekly">Semanal</string>
     <string name="monthly">Mensal</string>
     <string name="keep_backups">Manter backups</string>
-    <string name="keep_backups_format">Manter os últimos %1$s backups</string>
     <string name="last_backup">Último backup</string>
     <string name="never">Nunca</string>
     <string name="list_all_cookies_of_this_page">Listar todos os cookies desta página</string>
@@ -1024,7 +1017,6 @@
     <string name="stats_top_songs">Músicas mais ouvidas</string>
     <string name="stats_top_artists">Artistas mais ouvidos</string>
     <string name="stats_top_albums">Álbuns mais ouvidos</string>
-    <string name="stats_share">%1$s das suas reproduções</string>
     <string name="stats_when">Quando você ouve</string>
     <string name="stats_daypart_morning">Manhã</string>
     <string name="stats_daypart_afternoon">Tarde</string>
@@ -1248,7 +1240,6 @@
     <string name="comments_delete_desc">Isso não pode ser desfeito. Qualquer resposta a ele também será excluída.</string>
     <string name="comments_held">Comentários em %1$s</string>
     <string name="comments_follow_current">Mostrar faixa atual</string>
-    <string name="comments_jump_to">Pular para %1$s</string>
     <string name="could_not_load_comments">Não foi possível carregar os comentários</string>
     <string name="comment_action_rejected">O YouTube não aceitou isso. Seu voto não foi alterado.</string>
     <string name="comment_action_failed">Não foi possível atualizar seu voto. Tente novamente.</string>

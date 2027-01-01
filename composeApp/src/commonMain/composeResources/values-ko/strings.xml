@@ -259,9 +259,6 @@
     <string name="sleep_minutes">분</string>
     <string name="set">설정</string>
     <string name="sleep_timer_off_done">취침 타이머가 해제되었습니다</string>
-    <string name="sleep_timer_set_error">올바른 시간 형식을 입력해 주세요</string>
-    <string name="sleep_timer_warning">취침 타이머를 삭제할까요?</string>
-    <string name="yes">예</string>
     <string name="upload_your_listening_history_to_youtube_music_server_it_will_make_yt_music_recommendation_system_better_working_only_if_logged_in">재생한 곡이 YouTube Music 시청 기록 및 맞춤 추천에 반영됩니다. 로그인한 경우에만 작동합니다.</string>
     <string name="send_back_listening_data_to_google">YouTube로 재생 기록 전송</string>
     <string name="your_youtube_playlists">내 YouTube 재생목록</string>
@@ -313,7 +310,6 @@
     <string name="less">간략히</string>
     <string name="enable_animated_artwork">움직이는 아트워크</string>
     <string name="animated_artwork_info">몰입형 및 Material 3 Expressive 스타일에서 움직이는 앨범 표지를 재생하고, 아티스트 페이지에서 아티스트 동영상을 재생합니다. Apple Music에서 조회하며 계정은 필요하지 않습니다.</string>
-    <string name="no_album">앨범 없음</string>
     <string name="delete">삭제</string>
     <string name="new_singles">새 싱글</string>
     <string name="new_albums">새 앨범</string>
@@ -386,7 +382,6 @@
     <string name="focus">집중</string>
     <string name="updated">업데이트됨</string>
     <string name="updated_to_youtube_playlist">YouTube 재생목록에 업데이트됨</string>
-    <string name="can_t_add_to_youtube_playlist">YouTube 재생목록에 추가할 수 없음</string>
     <string name="can_t_delete_from_youtube_playlist">YouTube 재생목록에서 곡을 삭제할 수 없음</string>
     <string name="loading">불러오는 중</string>
     <string name="loading_playlist">재생목록 불러오는 중</string>
@@ -441,7 +436,6 @@
     <string name="remember_my_choice">내 선택 기억</string>
     <string name="could_not_load_song_info">곡 정보를 불러올 수 없습니다</string>
     <string name="opening_link">링크 여는 중</string>
-    <string name="continue_playing">계속 재생</string>
     <string name="playback_speed_pitch"><![CDATA[재생 속도 및 음높이]]></string>
     <string name="playback_speed_pitch_disabled"><![CDATA[재생 속도 및 음높이(크로스페이드 사용 시 비활성화됨)]]></string>
     <string name="playback_speed">재생 속도</string>
@@ -482,7 +476,6 @@
     <string name="weekly">매주</string>
     <string name="monthly">매월</string>
     <string name="keep_backups">백업 보관 개수</string>
-    <string name="keep_backups_format">최근 백업 %1$s개 보관</string>
     <string name="last_backup">마지막 백업</string>
     <string name="never">안 함</string>
     <string name="list_all_cookies_of_this_page">이 페이지의 모든 쿠키 표시</string>
@@ -1014,7 +1007,6 @@
     <string name="stats_top_songs">인기 곡</string>
     <string name="stats_top_artists">인기 아티스트</string>
     <string name="stats_top_albums">인기 앨범</string>
-    <string name="stats_share">전체 감상의 %1$s</string>
     <string name="stats_when">주로 감상하는 시간대</string>
     <string name="stats_daypart_morning">오전</string>
     <string name="stats_daypart_afternoon">오후</string>
@@ -1224,7 +1216,6 @@
     <string name="comments_delete_desc">이 작업은 되돌릴 수 없으며 달린 답글도 함께 삭제됩니다.</string>
     <string name="comments_held">%1$s의 댓글</string>
     <string name="comments_follow_current">현재 트랙 표시</string>
-    <string name="comments_jump_to">%1$s(으)로 이동</string>
     <string name="could_not_load_comments">댓글을 불러올 수 없습니다</string>
     <string name="comment_action_rejected">YouTube에서 요청을 수락하지 않았습니다. 평가가 변경되지 않았습니다.</string>
     <string name="comment_action_failed">평가를 업데이트할 수 없습니다. 다시 시도해 주세요.</string>
