@@ -603,7 +603,7 @@
     <string name="lastfm_field_artist">Artiste</string>
     <string name="lastfm_field_album">Album</string>
     <string name="lastfm_find">Rechercher</string>
-    <string name="lastfm_find_hint">Une expression régulière, insensible à la casse. Nommez un groupe (?…), (?…) ou (?…) pour déplacer la correspondance dans ce champ.</string>
+    <string name="lastfm_find_hint">Une expression régulière, insensible à la casse. Nommez un groupe (?&lt;artist&gt;…), (?&lt;title&gt;…) ou (?&lt;album&gt;…) pour déplacer la correspondance dans ce champ.</string>
     <string name="lastfm_replace">Remplacer par</string>
     <string name="lastfm_replace_nothing">supprimé</string>
     <string name="lastfm_rule_applied">Modifie cette piste</string>
