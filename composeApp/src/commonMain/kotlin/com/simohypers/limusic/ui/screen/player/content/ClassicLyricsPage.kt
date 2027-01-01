@@ -1,5 +1,7 @@
 package com.simohypers.limusic.ui.screen.player.content
 
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.simohypers.limusic.ui.component.credit
@@ -332,7 +334,14 @@ internal fun NothingFound(
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 6.dp, start = 24.dp, end = 24.dp),
         )
-        OutlinedButton(onClick = onFind, modifier = Modifier.padding(top = 16.dp)) {
+        // Over a cover's colours the button's own outline and grey label all but disappear.
+        val ink = MaterialTheme.colorScheme.onSurface
+        OutlinedButton(
+            onClick = onFind,
+            modifier = Modifier.padding(top = 16.dp),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = ink),
+            border = BorderStroke(1.dp, ink.copy(alpha = 0.4f)),
+        ) {
             Icon(LimusicIcons.Search, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(8.dp))
             Text(stringResource(Res.string.lyrics_find))
