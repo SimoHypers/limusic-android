@@ -114,8 +114,11 @@ internal fun ImmersiveLyricsView(
     // unchanged, the LaunchedEffect never restarts, and the controls vanish mid-gesture.
     var interactionTick by remember { mutableIntStateOf(0) }
     var offering by remember { mutableStateOf(false) }
-    LaunchedEffect(showCluster, interactionTick, offering) {
-        if (showCluster && !offering) {
+    // No lyrics, nothing to make room for: the controls come back and stay.
+    val missing = lyricsMissing(sharedViewModel)
+    LaunchedEffect(missing) { if (missing) showCluster = true }
+    LaunchedEffect(showCluster, interactionTick, offering, missing) {
+        if (showCluster && !offering && !missing) {
             delay(CLUSTER_AUTO_HIDE_MS)
             showCluster = false
         }
@@ -289,7 +292,7 @@ internal fun ImmersiveLyricsView(
                 )
             } else {
                 Box(Modifier.fillMaxSize().padding(horizontal = LYRICS_GUTTER)) {
-                    if (lyricsMissing(sharedViewModel)) NothingFound { picker = true } else Skeleton()
+                    if (missing) NothingFound { picker = true } else Skeleton()
                 }
             }
         }
