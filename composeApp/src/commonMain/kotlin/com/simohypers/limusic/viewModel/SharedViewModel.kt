@@ -68,6 +68,8 @@ import com.simohypers.limusic.domain.utils.toLyrics
 import com.simohypers.limusic.logger.Logger
 import com.simohypers.limusic.utils.VersionManager
 import com.simohypers.limusic.viewModel.base.BaseViewModel
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -592,8 +594,9 @@ class SharedViewModel(
      */
     fun connectLastfm(openUrl: (String) -> Unit) {
         lastfmAuthJob?.cancel()
+        // Not in this one's scope: the user is in the browser meanwhile, and the app may start over.
         lastfmAuthJob =
-            viewModelScope.launch {
+            CoroutineScope(Dispatchers.Main).launch {
                 _lastfmConnecting.value = true
                 try {
                     val token = requestToken()

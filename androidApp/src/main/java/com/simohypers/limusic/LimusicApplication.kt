@@ -23,7 +23,7 @@ import com.simohypers.limusic.ktorext.dropIdleConnections
 import com.simohypers.limusic.data.di.loader.loadAllModules
 import com.simohypers.limusic.domain.manager.DataStoreManager
 import com.simohypers.limusic.logger.Logger
-import com.simohypers.limusic.di.sharedLinkModule
+import com.simohypers.limusic.di.processModule
 import com.simohypers.limusic.di.viewModelModule
 import com.simohypers.limusic.link.linkModule
 import com.simohypers.limusic.service.backup.AutoBackupScheduler
@@ -98,7 +98,7 @@ class LimusicApplication :
                     friendsServer = if (BuildConfig.DEBUG) BuildKonfig.friendsServer else "",
                 ),
             )
-            loadKoinModules(listOf(linkModule, sharedLinkModule, viewModelModule))
+            loadKoinModules(listOf(linkModule, processModule, viewModelModule))
         }
         // provide custom configuration
         val workConfig =
