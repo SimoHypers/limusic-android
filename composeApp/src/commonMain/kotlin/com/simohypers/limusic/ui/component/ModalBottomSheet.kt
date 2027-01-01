@@ -2139,7 +2139,7 @@ fun ArtistBottomSheet(
  * A downloaded playlist or album, from its download button: how far it got, Download missing, the
  * songs YouTube refused (opened in place) and Remove download, which takes a second tap: a big
  * playlist is a lookup per song to fetch again. [keepUpdated] null hides the Keep updated switch
- * (albums and phone playlists don't change on YouTube); [keepUpdatedByLibrary] shows it on and locked.
+ * (albums and phone playlists don't change on YouTube).
  */
 @Composable
 fun CollectionDownloadSheet(
