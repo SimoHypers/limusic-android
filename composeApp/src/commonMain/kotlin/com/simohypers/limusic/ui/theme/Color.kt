@@ -14,6 +14,9 @@ val seed = Color(0xFFA50036)
 // Converted from the desktop app's default theme tokens (ui/src/routes/layout.css, oklch with the
 // neutral hue 326). The neutrals carry a faint magenta tint; the accent is a crimson.
 
+/** The parts SponsorBlock will skip, on a seek bar: the desktop's warning colour, on any cover and in both themes. */
+val SkipPartColor = Color(0xFFF59E0B)
+
 internal object LimusicDark {
     val background = Color(0xFF0C090C)
     val foreground = Color(0xFFFAFAFA)

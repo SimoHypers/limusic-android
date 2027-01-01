@@ -1,5 +1,6 @@
 package com.simohypers.limusic
 
+import com.simohypers.limusic.ui.component.SkippedPill
 import com.simohypers.limusic.ui.navigation.destination.home.FriendsSettingsDestination
 import com.simohypers.limusic.data.spotify.LinkKind
 import com.simohypers.limusic.data.spotify.SpotifyReader
@@ -585,6 +586,11 @@ fun App(
                             }
                         }
                     }
+                    SkippedPill(
+                        Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = innerPadding.calculateBottomPadding() + 12.dp),
+                    )
                     BusyPill(
                         Modifier
                             .align(Alignment.BottomCenter)

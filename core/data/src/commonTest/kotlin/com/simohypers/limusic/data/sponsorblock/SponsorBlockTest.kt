@@ -1,6 +1,7 @@
-package com.simohypers.limusic.data.offtopic
+package com.simohypers.limusic.data.sponsorblock
 
-import com.simohypers.limusic.domain.mediaservice.Offtopic.Part
+import com.simohypers.limusic.domain.mediaservice.SkipKind
+import com.simohypers.limusic.domain.mediaservice.Skips.Part
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
@@ -40,25 +41,20 @@ class SponsorBlockTest {
     }
 
     @Test
-    fun otherKindsAreDroppedAndOverlapsAreOne() {
+    fun whatIsNotToSkipIsDroppedAndTheRestIsInOrder() {
         val parts =
             parse(
                 segment(50.0, 60.0),
-                segment(0.0, 8.0),
-                segment(8.5, 12.0),
-                segment(55.0, 58.0),
-                segment(20.0, 30.0, category = "sponsor"),
-                segment(31.0, 40.0, action = "mute"),
+                segment(8.5, 12.0, category = "sponsor"),
+                segment(0.0, 8.0, category = "intro"),
+                segment(70.0, 75.0, category = "interaction"),
+                segment(20.0, 30.0, category = "filler"),
+                segment(31.0, 40.0, category = "sponsor", action = "mute"),
                 segment(0.0, 0.0, action = "full"),
                 segment(45.0, 44.0),
             )
-        assertEquals(listOf(Part(0.0, 12.0), Part(50.0, 60.0)), parts)
+        val kinds = listOf(SkipKind.INTRO, SkipKind.SPONSOR, SkipKind.OFFTOPIC, SkipKind.PROMO)
+        assertEquals(kinds, parts.map { it.kind })
+        assertEquals(listOf(0.0, 8.5, 50.0, 70.0), parts.map { it.start })
     }
-
-    @Test
-    fun onePartLendsItsEndToNoneFromAnotherCut() =
-        assertEquals(
-            listOf(Part(0.0, 10.0, 240.0), Part(8.0, 50.0, 300.0)),
-            parse(segment(0.0, 10.0, of = 240.0), segment(8.0, 50.0, of = 300.0)),
-        )
 }

@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.simohypers.limusic.ui.component.skipParts
 import com.simohypers.limusic.ui.theme.LocalFlatProgressBar
 import kotlin.math.roundToInt
 import limusic.composeapp.generated.resources.Res
@@ -148,7 +149,8 @@ fun WavySeekBar(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .align(Alignment.Center),
+                    .align(Alignment.Center)
+                    .skipParts(displayedFraction, 4.dp),
         )
         // Thumb: Ø14dp circle morphing to a 6×22dp rounded bar while dragging.
         val thumbWidthDp = (14f + (6f - 14f) * thumbMorph).dp

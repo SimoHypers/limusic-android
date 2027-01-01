@@ -1,7 +1,8 @@
-package com.simohypers.limusic.data.offtopic
+package com.simohypers.limusic.data.sponsorblock
 
-import com.simohypers.limusic.domain.mediaservice.Offtopic
-import com.simohypers.limusic.domain.mediaservice.Offtopic.Part
+import com.simohypers.limusic.domain.mediaservice.SkipKind
+import com.simohypers.limusic.domain.mediaservice.Skips
+import com.simohypers.limusic.domain.mediaservice.Skips.Part
 import com.simohypers.limusic.kotlinytmusicscraper.extension.sha256
 import com.simohypers.limusic.ktorext.getEngine
 import com.simohypers.limusic.logger.Logger
@@ -20,17 +21,29 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import kotlin.math.abs
 
 /**
- * The marks [Offtopic] goes by, from SponsorBlock (sponsor.ajay.app). Only its `music_offtopic`
- * category, and only read: no votes, no submissions. It is asked by hash prefix, so it learns five
+ * The marks [Skips] goes by, from SponsorBlock (sponsor.ajay.app). Only read: no votes, no
+ * submissions. It is asked by hash prefix, so it learns five
  * characters many videos share and never which one plays. The data is CC BY-NC-SA 4.0, credited in
  * the setting's text.
  */
 internal object SponsorBlock {
     private const val API = "https://sponsor.ajay.app/api/skipSegments"
-    private const val CATEGORY = "music_offtopic"
+
+    /**
+     * The categories that are asked for, and the kind each is here. All of them every time: what is
+     * asked tells nothing of the settings, and a switch needs no second request.
+     */
+    private val categories =
+        mapOf(
+            "music_offtopic" to SkipKind.OFFTOPIC,
+            "sponsor" to SkipKind.SPONSOR,
+            "selfpromo" to SkipKind.PROMO,
+            "interaction" to SkipKind.PROMO,
+            "intro" to SkipKind.INTRO,
+            "outro" to SkipKind.INTRO,
+        )
 
     /** Past this the video plays as it is: a jump this late is worse than the talk. */
     private const val TIMEOUT_MS = 3_000L
@@ -50,7 +63,7 @@ internal object SponsorBlock {
             try {
                 val answer =
                     http.get("$API/${prefix(id)}") {
-                        parameter("category", CATEGORY)
+                        categories.keys.forEach { parameter("category", it) }
                         parameter("actionType", "skip")
                         header(HttpHeaders.UserAgent, "Limusic Android")
                     }
@@ -63,7 +76,7 @@ internal object SponsorBlock {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Logger.d("SponsorBlock", "no answer about the parts that are not music: ${e::class.simpleName}")
+                Logger.d("SponsorBlock", "no answer about the parts to skip: ${e::class.simpleName}")
                 null
             }
         }
@@ -85,10 +98,7 @@ internal object SponsorBlock {
         val videoDuration: Double = 0.0,
     )
 
-    /**
-     * The parts of [id] in an answer, which holds every video under the same prefix. In order, and
-     * those that touch or overlap as one, if they were marked on the same cut.
-     */
+    /** The marks on [id] in an answer, which holds every video under the same prefix. In order. */
     fun parse(
         body: String,
         id: String,
@@ -97,17 +107,8 @@ internal object SponsorBlock {
             .decodeFromString<List<Video>>(body)
             .filter { it.id == id }
             .flatMap { it.segments }
-            .filter { it.category == CATEGORY && it.actionType == "skip" && it.segment.size == 2 }
-            .map { Part(maxOf(it.segment[0], 0.0), it.segment[1], it.videoDuration) }
+            .filter { it.actionType == "skip" && it.segment.size == 2 }
+            .mapNotNull { s -> categories[s.category]?.let { Part(maxOf(s.segment[0], 0.0), s.segment[1], s.videoDuration, it) } }
             .filter { it.end > it.start }
             .sortedBy { it.start }
-            .fold(mutableListOf()) { parts, p ->
-                val last = parts.lastOrNull()
-                if (last != null && p.start < last.end + Offtopic.LEAST && abs(p.of - last.of) <= Offtopic.SAME_CUT) {
-                    parts[parts.lastIndex] = last.copy(end = maxOf(last.end, p.end))
-                } else {
-                    parts += p
-                }
-                parts
-            }
 }

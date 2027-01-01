@@ -356,7 +356,8 @@ fun LimusicMiniPlayer(
             Modifier
                 .fillMaxWidth()
                 .height(2.dp)
-                .background(onBackground.copy(alpha = 0.12f)),
+                .background(onBackground.copy(alpha = 0.12f))
+                .skipParts(progress),
         ) {
             Box(
                 Modifier
