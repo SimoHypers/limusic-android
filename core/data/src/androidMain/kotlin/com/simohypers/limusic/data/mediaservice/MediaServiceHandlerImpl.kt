@@ -74,6 +74,7 @@ import com.simohypers.limusic.domain.mediaservice.queue.prevIndex
 import com.simohypers.limusic.domain.mediaservice.queue.prevTrackTitle
 import com.simohypers.limusic.domain.mediaservice.queue.removeAll
 import com.simohypers.limusic.domain.mediaservice.queue.removeAt
+import com.simohypers.limusic.domain.mediaservice.queue.repeatOwn
 import com.simohypers.limusic.domain.mediaservice.queue.retainUpcoming
 import com.simohypers.limusic.domain.mediaservice.queue.spliceRadio
 import com.simohypers.limusic.domain.mediaservice.queue.startSong
@@ -1458,7 +1459,7 @@ internal class MediaServiceHandlerImpl(
      * no radio for it, unless the queue came from a playlist that has one.
      */
     private suspend fun extendQueueRadio(gen: Long = generation): Int {
-        if (extending || !autoplayOn() || q.hydrating == gen || player.repeatMode != PlayerConstants.REPEAT_MODE_OFF) return 0
+        if (extending || !topsUp() || q.hydrating == gen) return 0
         if (q.items.size - q.current > 2) return 0
         val last = q.items.lastOrNull { q.radioSeed == null || !it.videoId.isLocalSong() }?.takeIf { !it.videoId.isLocalSong() } ?: return 0
         val seed = q.radioSeed ?: "RDAMVM${last.videoId}"
@@ -1469,12 +1470,22 @@ internal class MediaServiceHandlerImpl(
             // A radio window can come back all blocked or AI (or nothing but the anchor), and the same seed
             // from the same anchor answers the same page, so once: the last song's own radio. Only for
             // a listener who blocked anyone or hides AI, never past a bot check, never for a queue that moved on.
-            if (added > 0 || seed == own || generation != gen || !autoplayOn()) return added
+            if (added > 0 || seed == own || generation != gen || !topsUp()) return added
             if (PlaybackRefusals.blocked.value != null || dataStoreManager.pickFilter().isEmpty()) return 0
             return absorbRadio(gen, last.videoId, own)
         } finally {
             extending = false
         }
+    }
+
+    private fun topsUp() = autoplayOn() && player.repeatMode == PlayerConstants.REPEAT_MODE_OFF
+
+    /**
+     * Under Repeat all the list starts over after its own last song, not after autoplay's. Asked at each
+     * track too: once the list has started over, autoplay's tracks that did play are ahead again.
+     */
+    private fun dropAutoplayUnderRepeat() {
+        if (player.repeatMode == PlayerConstants.REPEAT_MODE_ALL && !followingRoom && q.repeatOwn()) sync()
     }
 
     /** One radio page into autoplay's tail. 0 when it failed, added nothing, or the queue moved on. */
@@ -1484,8 +1495,8 @@ internal class MediaServiceHandlerImpl(
         seed: String,
     ): Int {
         val page = radioPage(videoId, seed)?.let { freshened(it) }
-        // Switched off, or another queue started, while it was fetched.
-        if (page == null || generation != gen || !autoplayOn()) return 0
+        // Switched off, repeat turned on, or another queue started, while it was fetched.
+        if (page == null || generation != gen || !topsUp()) return 0
         val added = q.absorbAutoplay(page)
         if (added > 0) sync()
         return added
@@ -2156,6 +2167,7 @@ internal class MediaServiceHandlerImpl(
         // Autoplay's early trigger: tops the queue up while two or fewer tracks are left. Dynamic
         // shuffle's top-up rides along, at the same near-zero cost.
         coroutineScope.launch {
+            dropAutoplayUnderRepeat()
             extendQueueRadio()
             topUpSuggestions()
         }
@@ -2291,7 +2303,10 @@ internal class MediaServiceHandlerImpl(
         }
         publish()
         // Repeat off again with the end in sight: autoplay may have something to add now.
-        coroutineScope.launch { extendQueueRadio() }
+        coroutineScope.launch {
+            dropAutoplayUnderRepeat()
+            extendQueueRadio()
+        }
     }
 
     /**

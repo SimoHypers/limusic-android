@@ -586,14 +586,18 @@ fun QueueState.setShuffle(
 
 /**
  * Autoplay's batch at the tail, marked, deduped against the queue as it is now. Returns how many
- * landed. Trims the played history too, except while shuffled: the snapshot would need rebasing.
+ * landed. Trims autoplay's played history too, except while shuffled: the snapshot would need
+ * rebasing. The list in front of it stays whole, for Repeat all to start over.
  */
 fun QueueState.absorbAutoplay(
     fresh: List<Track>,
     cap: Int = AUTOPLAY_BATCH,
 ): Int {
     val added = mergeRadio(items, fresh, items.mapTo(HashSet()) { it.videoId }, cap)
-    if (added > 0 && !shuffled) current -= trimPlayed(items, current, KEEP_PLAYED)
+    if (added > 0 && !shuffled) {
+        val own = items.indexOfFirst { it.autoplay }
+        current -= trimPlayed(items.subList(own, items.size), current - own, KEEP_PLAYED)
+    }
     return added
 }
 
@@ -702,6 +706,12 @@ fun QueueState.retainUpcoming(keep: (Track) -> Boolean): Boolean {
     }
     return true
 }
+
+/**
+ * Repeat all starts the list over, so what autoplay has lined up behind it goes. A song on its own
+ * keeps that: there is nothing else to repeat.
+ */
+fun QueueState.repeatOwn(): Boolean = (sourceId != null || items.count { !it.autoplay } > 1) && retainUpcoming { !it.autoplay }
 
 /**
  * Autoplay's seed for a queue source: `RDAMPL<id>` for a YouTube playlist or album's audio
