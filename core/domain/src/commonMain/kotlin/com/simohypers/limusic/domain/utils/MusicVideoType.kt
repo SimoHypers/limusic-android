@@ -48,5 +48,9 @@ object MusicVideoType {
     /** Podcast episodes carry their own variants, e.g. `MUSIC_VIDEO_TYPE_PODCAST_EPISODE`. */
     fun isPodcast(musicVideoType: String?): Boolean = normalize(musicVideoType)?.contains("PODCAST") == true
 
+    /** A video anyone can watch and that holds a song: not an episode, nor somebody's own upload. */
+    fun isMusicVideo(musicVideoType: String?): Boolean =
+        isVideoSong(musicVideoType) && !isPodcast(musicVideoType) && normalize(musicVideoType)?.contains("PRIVATELY_OWNED") != true
+
     private const val PREFIX = "MUSIC_VIDEO_TYPE_"
 }

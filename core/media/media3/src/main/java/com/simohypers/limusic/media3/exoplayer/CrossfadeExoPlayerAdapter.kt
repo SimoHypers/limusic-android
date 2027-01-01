@@ -1092,6 +1092,13 @@ internal class CrossfadeExoPlayerAdapter(
         }
     }
 
+    override fun seekOn(positionMs: Long) {
+        if (isCastActive) return seekTo(positionMs)
+        val player = currentPlayer?.takeUnless { isCurrentTrackLive() } ?: return
+        cachedPosition = positionMs
+        player.seekTo(positionMs)
+    }
+
     override fun seekTo(
         mediaItemIndex: Int,
         positionMs: Long,

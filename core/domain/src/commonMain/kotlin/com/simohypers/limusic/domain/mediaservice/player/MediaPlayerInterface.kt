@@ -19,6 +19,9 @@ interface MediaPlayerInterface {
 
     fun seekTo(positionMs: Long)
 
+    /** [seekTo] at once and not by the listener's hand: a fade into this track goes on over it. */
+    fun seekOn(positionMs: Long) = seekTo(positionMs)
+
     fun seekTo(
         mediaItemIndex: Int,
         positionMs: Long,

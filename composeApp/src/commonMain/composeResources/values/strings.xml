@@ -563,6 +563,10 @@
     <string name="radio_audio_only">Audio versions in radio</string>
     <!-- Settings > Playback. Explanation under "Audio versions in radio". -->
     <string name="radio_audio_only_description">Radio plays a song's audio version instead of its music video, and skips remixes and mashups that only exist as videos. Playlists and albums are not affected.</string>
+    <!-- Settings > Playback. Name of a setting. Switch. -->
+    <string name="skip_offtopic">Skip parts that are not music</string>
+    <!-- Settings > Playback. Explanation under "Skip parts that are not music". SponsorBlock is a website where people mark these parts: leave its name and address as they are. -->
+    <string name="skip_offtopic_hint">Jumps over talk and scenes in music videos. The parts come from SponsorBlock (sponsor.ajay.app), which is sent a short code that many videos share, not the video itself.</string>
     <!-- Settings > Playback. Name of a setting. -->
     <string name="video_quality">Video quality</string>
     <!-- Rows of songs and playlists. Item in a menu. Puts the song at the end of the queue. Verb. -->
