@@ -1195,7 +1195,6 @@ fun SettingScreen(
                                 switch = (radioAudioOnly to { viewModel.setRadioAudioOnly(it) }),
                             )
                         }
-                        SponsorBlockGroup(viewModel)
                         // Desktop's AI-generated music, between Videos and Blocked artists. Off by default; a
                         // correction row goes back to what the lists say on tap.
                         val aiOn by viewModel.aiFilterOn.collectAsStateWithLifecycle()
@@ -1248,6 +1247,8 @@ fun SettingScreen(
                                 )
                             }
                         }
+                        // Under the two cards without a heading: above them, they read as part of it.
+                        SponsorBlockGroup(viewModel)
                         if (getPlatform() == Platform.Android) {
                             SettingGroup(title = stringResource(Res.string.audio)) {
                                 SettingItem(
