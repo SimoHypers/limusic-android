@@ -260,6 +260,9 @@ internal class MediaServiceHandlerImpl(
 
     private var sleepTimerJob: Job? = null
 
+    /** The play an "end of this song" timer waits out. */
+    private var sleepPlay: Listen? = null
+
     /** How long the sleep timer spends ramping the volume down before it stops playback. */
     private val sleepFadeDurationMs = 5_000L
 
@@ -1015,6 +1018,7 @@ internal class MediaServiceHandlerImpl(
 
     override fun sleepStart(minutes: Int) {
         sleepTimerJob?.cancel()
+        sleepPlay = listen
         sleepTimerJob =
             coroutineScope.launch(Dispatchers.Main) {
                 var stoppedPlayback = false
@@ -1030,7 +1034,7 @@ internal class MediaServiceHandlerImpl(
                             delay(500)
                             duration = player.duration
                         }
-                        val remaining = (duration - player.currentPosition).coerceAtLeast(0L)
+                        val remaining = (duration - (player.livePosition ?: player.currentPosition)).coerceAtLeast(0L)
                         // Fade over the tail of the track rather than after it, so the song is
                         // already silent by the time it ends. A track with less time left than the
                         // fade gets a shorter one instead of bleeding into whatever plays next.
@@ -2033,7 +2037,11 @@ internal class MediaServiceHandlerImpl(
     override fun onSeeked(positionMs: Long) {
         discord.setPosition(positionMs)
         // A track being loaded (buffering) seeks to where it starts: nobody went there by hand.
-        if (player.playbackState != PlayerConstants.STATE_BUFFERING) offtopic.wentTo(positionMs / 1000.0)
+        if (player.playbackState != PlayerConstants.STATE_BUFFERING) {
+            offtopic.wentTo(positionMs / 1000.0)
+            // "End of this song" is a wait counted from where the song was: count again, or it stops the next one.
+            if (_sleepTimerState.value.timeRemaining == -1 && sleepPlay === listen) sleepStart(Int.MAX_VALUE)
+        }
         if (!player.isPlaying) {
             // Paused, the progress ticker is stopped, so nothing else tells the UI the position
             // moved: every seek bar, clock and lyric line would wait for play to catch up (#2480).
