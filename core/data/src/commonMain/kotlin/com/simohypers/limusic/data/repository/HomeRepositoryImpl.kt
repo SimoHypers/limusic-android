@@ -25,6 +25,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlin.time.Clock
@@ -265,10 +267,13 @@ internal class HomeRepositoryImpl(
             }
         }.flowOn(Dispatchers.IO)
 
+    // A page's tiles are looked up side by side, and each adds its cover to the one list: read again in
+    // here, or the last to finish saves it without the others'.
+    private val moodArtworkLock = Mutex()
+
     override fun getMoodCategoryArtwork(params: String): Flow<String?> =
         flow {
-            val cache = readMoodArtworkCache()
-            val hit = cache[params]
+            val hit = readMoodArtworkCache()[params]
             if (hit != null && !hit.isStale()) {
                 emit(hit.url)
                 return@flow
@@ -287,11 +292,13 @@ internal class HomeRepositoryImpl(
                     }
             emit(resolved)
             if (resolved != null) {
-                dataStoreManager.setMoodArtworkCache(
-                    moodJson.encodeToString(
-                        cache + (params to MoodArtwork(resolved, Clock.System.now().toEpochMilliseconds())),
-                    ),
-                )
+                moodArtworkLock.withLock {
+                    dataStoreManager.setMoodArtworkCache(
+                        moodJson.encodeToString(
+                            readMoodArtworkCache() + (params to MoodArtwork(resolved, Clock.System.now().toEpochMilliseconds())),
+                        ),
+                    )
+                }
             }
         }.flowOn(Dispatchers.IO)
 
