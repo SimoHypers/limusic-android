@@ -1998,6 +1998,9 @@ internal class CrossfadeExoPlayerAdapter(
             coroutineScope.launch {
                 try {
                     transitionToState(InternalState.PREPARING)
+                    // Again, now that the poll rests: one that ran before this did put the old position
+                    // back, and the same track started over was then not taken for a new play.
+                    cachedPosition = startPositionMs
 
                     // Notify media item transition
                     listeners.forEach {
