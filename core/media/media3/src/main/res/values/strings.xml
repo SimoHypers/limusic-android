@@ -1,62 +1,104 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Playback notification. The heart button when the song is already liked: a state. Read out by screen readers. -->
     <string name="liked">Liked</string>
+    <!-- Playback notification. The heart button when the song isn't liked yet: an action. Verb. Read out by screen readers. -->
     <string name="like">Like</string>
+    <!-- Playback notification. The button that starts an endless mix based on this song. Not a radio station. -->
     <string name="radio">Radio</string>
+    <!-- Playback notification. The repeat button: the same song again and again. -->
     <string name="repeat_one">Repeat One</string>
+    <!-- Playback notification. The repeat button: the whole queue again and again. -->
     <string name="repeat_all">Repeat All</string>
+    <!-- Playback notification. The repeat button: nothing repeats. -->
     <string name="repeat_off">Repeat Off</string>
+    <!-- Playback notification. The button for random order. -->
     <string name="shuffle">Shuffle</string>
+    <!-- Playback notification. The shuffle button in the mode that mixes in new songs. -->
     <string name="dynamic_shuffle">Dynamic shuffle</string>
     <string name="notification_channel_name" translatable="false">Playback</string>
+    <!-- Android Auto (the app on a car's screen). Name of a tab: the start page. -->
     <string name="home">Home</string>
+    <!-- Android Auto (the app on a car's screen). Name of a tab. -->
     <string name="search">Search</string>
+    <!-- Android Auto (the app on a car's screen). Name of a tab: your saved music. -->
     <string name="library">Library</string>
+    <!-- Android Auto (the app on a car's screen). Name of a list: songs that need a connection. -->
     <string name="available_online">Available online</string>
+    <!-- Android Auto (the app on a car's screen). Name of a list. -->
     <string name="songs">Songs</string>
+    <!-- Android Auto (the app on a car's screen). Name of a list: songs you like. -->
     <string name="favorites">Favorites</string>
+    <!-- Android Auto (the app on a car's screen). Name of a list. -->
     <string name="playlists">Playlists</string>
+    <!-- Android Auto (the app on a car's screen). After a number, for how many songs a playlist has: "12 track(s)". -->
     <string name="track">track(s)</string>
+    <!-- Download notification. Name of this kind of notification in Android's settings. Noun. -->
     <string name="download">Download</string>
+    <!-- Android Auto (the app on a car's screen). Name of a list: downloaded songs. Adjective. -->
     <string name="downloaded">Downloaded</string>
+    <!-- Android Auto (the app on a car's screen). How often a video was watched. %1$s is a number, like 1.2M. -->
     <string name="view_count">%1$s views</string>
+    <!-- Android Auto (the app on a car's screen). What a row is: a song. -->
     <string name="song">Song</string>
+    <!-- Android Auto (the app on a car's screen). Number of songs. %d is the number. -->
     <plurals name="n_song">
         <item quantity="one">%d song</item>
         <item quantity="other">%d songs</item>
     </plurals>
+    <!-- Download notification. Title when it is done. %d is the number. -->
     <plurals name="downloads_finished">
         <item quantity="one">%d song downloaded</item>
         <item quantity="other">%d songs downloaded</item>
     </plurals>
+    <!-- Download notification. Songs that failed. "Couldn't download" is about the songs. Write ' as \'. %d is the number. -->
     <plurals name="downloads_failed">
         <item quantity="one">%d couldn\'t download</item>
         <item quantity="other">%d couldn\'t download</item>
     </plurals>
+    <!-- Download notification. Title. -->
     <string name="downloads_paused_title">Downloads paused</string>
+    <!-- Download notification. Title. %1$s is the song's title. Write ' as \'. -->
     <string name="download_failed_song">Couldn\'t download %1$s</string>
+    <!-- Download notification. After the names of songs that failed. %d is the number. -->
     <plurals name="downloads_failed_more">
         <item quantity="one">and %d more</item>
         <item quantity="other">and %d more</item>
     </plurals>
+    <!-- Download notification. Why a song failed. %1$s is YouTube's own words. -->
     <string name="download_error_youtube">YouTube said: %1$s</string>
+    <!-- Download notification. Why a song failed: the internet connection was lost. -->
     <string name="download_error_network">The connection dropped</string>
+    <!-- Download notification. Why a song failed. A stream is the audio itself, "it" is the song. -->
     <string name="download_error_no_stream">YouTube gave no stream for it</string>
+    <!-- Download notification. Why a song failed. %1$d is an error number, like 403. -->
     <string name="download_error_http">The server answered %1$d</string>
+    <!-- Download notification. Why a song failed. -->
     <string name="download_error_storage">The phone is out of storage</string>
+    <!-- Download notification. Why a song failed. -->
     <string name="download_error_unknown">Unknown error</string>
+    <!-- Download notification. %1$d is the song it is at, %2$d is the total. -->
     <string name="downloads_progress">Downloading %1$d of %2$d</string>
+    <!-- Download notification. Title. -->
     <string name="downloads_waiting_wifi">Waiting for Wi-Fi</string>
+    <!-- Download notification. Title. An internet connection. -->
     <string name="downloads_waiting_network">Waiting for a connection</string>
+    <!-- Playback notification. The music plays on another device. %1$s is its name. -->
     <string name="link_playing_on">Playing on %1$s</string>
-    <!-- Home-screen widget (androidApp). Kept here, with the other media surfaces' strings, because the
-         widget's manifest label and picker description have to be Android resources. -->
+    <!-- Home-screen widget. Name of the widget in Android's list of widgets. -->
     <string name="widget_name">Now playing</string>
+    <!-- Home-screen widget. Under the name in Android's list of widgets. -->
     <string name="widget_description">Play, pause and skip from the home screen</string>
+    <!-- Home-screen widget. Shown when there is no music. -->
     <string name="widget_nothing_playing">Nothing playing</string>
+    <!-- Home-screen widget. Under "Nothing playing". Opens the app. -->
     <string name="widget_pick_something">Tap to find something to play</string>
+    <!-- Home-screen widget. Not visible, read out by screen readers. Verb. -->
     <string name="widget_play">Play</string>
+    <!-- Home-screen widget. Not visible, read out by screen readers. Verb. -->
     <string name="widget_pause">Pause</string>
+    <!-- Home-screen widget. Not visible, read out by screen readers. The next song. -->
     <string name="widget_next">Next</string>
+    <!-- Home-screen widget. Not visible, read out by screen readers. The song before. -->
     <string name="widget_previous">Previous</string>
 </resources>

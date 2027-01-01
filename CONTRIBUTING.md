@@ -94,6 +94,9 @@ truth; Weblate opens the pull request for the other languages.
 
 - **No text in code.** Every string the user sees is a key in `strings.xml`,
   read with `stringResource`.
+- **Every string has a note for translators.** Weblate shows them the comment right
+  above it in `strings.xml`: where it shows, what it is (button, title, message)
+  and what each `%1$s` stands for.
 - **Colours come from the theme.** The accent is `MaterialTheme.colorScheme.primary`;
   no hardcoded colours. The app has light and dark themes and Material You.
 - **Three player styles.** Classic, M3 Expressive and Apple Music, plus the mini
