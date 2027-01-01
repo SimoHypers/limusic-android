@@ -7,6 +7,7 @@ import com.simohypers.limusic.domain.data.player.PlaybackRefusals
 import com.simohypers.limusic.domain.manager.DataStoreManager
 import com.simohypers.limusic.domain.manager.keepUpdatedKey
 import com.simohypers.limusic.domain.mediaservice.handler.DownloadHandler
+import com.simohypers.limusic.domain.repository.AccountRepository
 import com.simohypers.limusic.domain.repository.AlbumRepository
 import com.simohypers.limusic.domain.repository.LocalPlaylistRepository
 import com.simohypers.limusic.domain.repository.PlaylistRepository
@@ -39,6 +40,7 @@ import kotlin.time.Clock
  */
 internal class LibraryDownloader : KoinComponent {
     private val dataStoreManager: DataStoreManager by inject()
+    private val accountRepository: AccountRepository by inject()
     private val playlistRepository: PlaylistRepository by inject()
     private val albumRepository: AlbumRepository by inject()
     private val localPlaylistRepository: LocalPlaylistRepository by inject()
@@ -53,6 +55,9 @@ internal class LibraryDownloader : KoinComponent {
         val whole = dataStoreManager.keepLibraryDownloaded.first() == DataStoreManager.TRUE
         val picked = if (whole) emptyList() else downloadedPlaylistIds().filter { dataStoreManager.getString(keepUpdatedKey(it)).first() == DataStoreManager.TRUE }
         if (!whole && picked.isEmpty()) return
+        // At launch the client gets its sign-in a moment after this starts; before that YouTube answers
+        // as to a guest, with no library.
+        do delay(GAP_MS) while (accountRepository.getYouTubeCookie().orEmpty() != dataStoreManager.cookie.first())
         // Recorded only when every library list was read, so a run cut short tries again next launch.
         // Picked playlists alone always count, as the ones outside the library do below.
         val complete =
