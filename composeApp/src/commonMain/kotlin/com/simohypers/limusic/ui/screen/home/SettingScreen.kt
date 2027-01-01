@@ -183,6 +183,7 @@ import multiplatform.network.cmptoast.ToastGravity
 import multiplatform.network.cmptoast.showToast
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
+import com.simohypers.limusic.domain.mediaservice.SKIP_OFFTOPIC_KEY
 import com.simohypers.limusic.domain.mediaservice.queue.PREVENT_DUPLICATES_KEY
 import com.simohypers.limusic.domain.mediaservice.queue.SHUFFLE_WHOLE_QUEUE_KEY
 import com.simohypers.limusic.domain.mediaservice.queue.STICKY_SHUFFLE_KEY
@@ -383,6 +384,8 @@ import limusic.composeapp.generated.resources.settings_playback_hint
 import limusic.composeapp.generated.resources.skip_no_music_part
 import limusic.composeapp.generated.resources.pause_at_zero_volume
 import limusic.composeapp.generated.resources.pause_at_zero_volume_hint
+import limusic.composeapp.generated.resources.skip_offtopic
+import limusic.composeapp.generated.resources.skip_offtopic_hint
 import limusic.composeapp.generated.resources.skip_silent
 import limusic.composeapp.generated.resources.socks
 import limusic.composeapp.generated.resources.spotify_canvas_cache
@@ -527,6 +530,7 @@ fun SettingScreen(
     val preventDuplicates by remember { viewModel.queueSetting(PREVENT_DUPLICATES_KEY) }.collectAsStateWithLifecycle(initialValue = false)
     val stickyShuffle by remember { viewModel.queueSetting(STICKY_SHUFFLE_KEY) }.collectAsStateWithLifecycle(initialValue = false)
     val shuffleWholeQueue by remember { viewModel.queueSetting(SHUFFLE_WHOLE_QUEUE_KEY) }.collectAsStateWithLifecycle(initialValue = false)
+    val skipOfftopic by remember { viewModel.queueSetting(SKIP_OFFTOPIC_KEY) }.collectAsStateWithLifecycle(initialValue = false)
     val lyricsOffsetMs by viewModel.lyricsOffsetMs.collectAsStateWithLifecycle()
     val preferredAudioLanguage by viewModel.preferredAudioLanguage.collectAsStateWithLifecycle()
     val amAnimatedArtwork by viewModel.amAnimatedArtwork.collectAsStateWithLifecycle()
@@ -1176,6 +1180,12 @@ fun SettingScreen(
                                 subtitle = stringResource(Res.string.radio_audio_only_description),
                                 smallSubtitle = true,
                                 switch = (radioAudioOnly to { viewModel.setRadioAudioOnly(it) }),
+                            )
+                            SettingItem(
+                                title = stringResource(Res.string.skip_offtopic),
+                                subtitle = stringResource(Res.string.skip_offtopic_hint),
+                                smallSubtitle = true,
+                                switch = (skipOfftopic to { viewModel.setQueueSetting(SKIP_OFFTOPIC_KEY, it) }),
                             )
                         }
                         // Desktop's AI-generated music, between Videos and Blocked artists. Off by default; a

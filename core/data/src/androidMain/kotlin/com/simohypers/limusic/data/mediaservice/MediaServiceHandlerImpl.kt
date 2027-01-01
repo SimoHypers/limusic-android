@@ -5,6 +5,8 @@ import com.simohypers.limusic.domain.mediaservice.queue.twinPositionMs
 import com.simohypers.limusic.domain.mediaservice.queue.switchVersion
 import com.simohypers.limusic.domain.mediaservice.queue.learnTwin
 import com.simohypers.limusic.domain.mediaservice.Listen
+import com.simohypers.limusic.domain.mediaservice.Offtopic
+import com.simohypers.limusic.domain.mediaservice.SKIP_OFFTOPIC_KEY
 import com.simohypers.limusic.domain.mediaservice.WatchTime
 import kotlin.math.roundToInt
 import android.annotation.SuppressLint
@@ -22,6 +24,7 @@ import com.simohypers.limusic.common.AppVisible
 import com.simohypers.limusic.common.LOCAL_PLAYLIST_ID
 import com.simohypers.limusic.common.MERGING_DATA_TYPE
 import com.simohypers.limusic.data.lastfm.LastfmScrobbler
+import com.simohypers.limusic.data.offtopic.SponsorBlock
 import com.simohypers.limusic.domain.data.entities.NewFormatEntity
 import com.simohypers.limusic.domain.data.entities.SongEntity
 import com.simohypers.limusic.domain.data.model.browse.album.Track
@@ -257,6 +260,9 @@ internal class MediaServiceHandlerImpl(
 
     private var sleepTimerJob: Job? = null
 
+    /** The play an "end of this song" timer waits out. */
+    private var sleepPlay: Listen? = null
+
     /** How long the sleep timer spends ramping the volume down before it stops playback. */
     private val sleepFadeDurationMs = 5_000L
 
@@ -279,6 +285,10 @@ internal class MediaServiceHandlerImpl(
     /** The play being heard, for its watch time. */
     private var watch: WatchTime? = null
     private var listen: Listen? = null
+
+    /** What is skipped in music videos ([skipOfftopic]). Main thread only, like everything that moves the player. */
+    private val offtopic = Offtopic()
+    private var skipsOfftopic = false
     private var registerJob: Job? = null
 
     private var progressJob: Job? = null
@@ -439,6 +449,13 @@ internal class MediaServiceHandlerImpl(
         backgroundScope.launch { dataStoreManager.getString(STICKY_SHUFFLE_KEY).collect { stickyShuffle = it == "true" } }
         backgroundScope.launch { dataStoreManager.getString(SHUFFLE_WHOLE_QUEUE_KEY).collect { shuffleWhole = it == "true" } }
         backgroundScope.launch { dataStoreManager.getString(PREVENT_DUPLICATES_KEY).collect { preventDuplicates = it == "true" } }
+        // Main: it is read and asked about there, and the switch counts for what already plays.
+        coroutineScope.launch {
+            dataStoreManager.getString(SKIP_OFFTOPIC_KEY).map { it == "true" }.distinctUntilChanged().collect {
+                skipsOfftopic = it
+                if (player.isPlaying) askOfftopic()
+            }
+        }
         backgroundScope.launch {
             var written = -1
             for (snapshot in persistQueue) {
@@ -655,6 +672,7 @@ internal class MediaServiceHandlerImpl(
     private fun newPlay(videoId: String) {
         listen?.let { saveListen(it, it.flush()) }
         listen = Listen(videoId)
+        offtopic.newPlay()
         val now = SystemClock.elapsedRealtime()
         sendWatchTime(watch?.close(now))
         val w = WatchTime(now)
@@ -671,6 +689,43 @@ internal class MediaServiceHandlerImpl(
                 // Still this play: the ping can take long enough for the next one to have started.
                 if (status in 200..299 && watch === w) ping.watchtimeUrl?.let { w.arm(it, ping.cpn) }
             }
+    }
+
+    /**
+     * Asks for the parts that are not music of the video playing, and of the one up next: one that
+     * opens on talk then opens on the music. Only while playing, so a queue restored at launch asks
+     * nothing. A room's guest has nothing to ask for, the host's timeline is theirs.
+     */
+    private fun askOfftopic() {
+        if (!skipsOfftopic || followingRoom) return
+        for (i in listOfNotNull(q.current, nextIndex(q.items.size, q.current, _controlState.value.repeatState))) {
+            val id = q.items.getOrNull(i)?.takeIf { MusicVideoType.isMusicVideo(it.videoType) }?.videoId ?: continue
+            if (offtopic.toAsk(id)) coroutineScope.launch { offtopic.answered(id, SponsorBlock.parts(id)) }
+        }
+    }
+
+    /** The track being heard, where its talk is to be skipped. Known by its play: the queue moves on before the sound does. */
+    private fun offtopicId(): String? = listen?.videoId?.takeIf { skipsOfftopic && !followingRoom }
+
+    /** Playback runs into a part of a music video that is not music: on past it, once. */
+    private fun skipOfftopic() {
+        val id = offtopicId() ?: return
+        val pos = player.livePosition ?: return
+        val length = player.duration.takeIf { it > 0 } ?: return
+        val to = offtopic.skip(id, pos / 1000.0, length / 1000.0) ?: return
+        Logger.i("Playback", "skipping a part that is not music, ${pos / 1000} s -> ${to.toLong()} s")
+        player.seekOn((to * 1000).toLong())
+    }
+
+    /**
+     * How long the progress loop rests while no screen shows it: a second, and less when a part to
+     * skip comes sooner. Otherwise up to a second of the talk would be heard first.
+     */
+    private fun quietRestMs(): Long {
+        val id = offtopicId() ?: return 1_000
+        val pos = player.livePosition ?: return 1_000
+        val ahead = offtopic.ahead(id, pos / 1000.0) ?: return 1_000
+        return (ahead * 1000 / player.playbackParameters.speed).toLong().coerceIn(50, 1_000)
     }
 
     /** Writes [secs] heard to [l]'s row in the listening log, when a call on it returned some. */
@@ -754,6 +809,7 @@ internal class MediaServiceHandlerImpl(
         // (crossfade swap, rebuffer→ready, resume-on-focus-gain) and a leaked loop would
         // otherwise multiply both the UI updates and the periodic position writes (#2152).
         progressJob?.cancel()
+        askOfftopic()
         progressJob =
             coroutineScope.launch {
                 // Persist the playback position to DataStore on this interval so a sudden
@@ -768,7 +824,8 @@ internal class MediaServiceHandlerImpl(
                 while (true) {
                     // 20 a second for a visible seek bar, once a second for everything else, which
                     // is all the screen-off consumers need (issue #7). Coming back wakes it at once.
-                    if (AppVisible.state.value) delay(50) else withTimeoutOrNull(1_000) { AppVisible.state.first { it } }
+                    if (AppVisible.state.value) delay(50) else withTimeoutOrNull(quietRestMs()) { AppVisible.state.first { it } }
+                    skipOfftopic()
                     val tickIntervalMs = lastTick.elapsedNow().inWholeMilliseconds
                     lastTick = TimeSource.Monotonic.markNow()
                     _simpleMediaState.value = SimpleMediaState.Progress(player.currentPosition)
@@ -791,8 +848,8 @@ internal class MediaServiceHandlerImpl(
                         // half the track or four minutes, so five seconds of granularity is plenty
                         // and the 100ms loop stays as cheap as it was.
                         // Launched: the scrobble itself is a network round trip, and this loop drives the
-                        // seek bar.
-                        val pos = player.currentPosition
+                        // seek bar. What was jumped over was not heard, here and in the length below.
+                        val pos = player.currentPosition - (offtopic.skipped * 1000).toLong()
                         coroutineScope.launch { lastfmScrobbler.onProgress(pos) }
                     }
                     // Once a second, like desktop: Discord's seek check catches a stall that put
@@ -807,7 +864,7 @@ internal class MediaServiceHandlerImpl(
                         // Not mid-crossfade, where the length is still the outgoing track's.
                         player.duration.takeIf { it > 0 && !_controlState.value.isCrossfading }?.let {
                             discord.setDuration(it)
-                            lastfmScrobbler.onDuration(it)
+                            lastfmScrobbler.onDuration(it - (offtopic.skipped * 1000).toLong())
                         }
                     }
                 }
@@ -961,6 +1018,7 @@ internal class MediaServiceHandlerImpl(
 
     override fun sleepStart(minutes: Int) {
         sleepTimerJob?.cancel()
+        sleepPlay = listen
         sleepTimerJob =
             coroutineScope.launch(Dispatchers.Main) {
                 var stoppedPlayback = false
@@ -976,7 +1034,7 @@ internal class MediaServiceHandlerImpl(
                             delay(500)
                             duration = player.duration
                         }
-                        val remaining = (duration - player.currentPosition).coerceAtLeast(0L)
+                        val remaining = (duration - (player.livePosition ?: player.currentPosition)).coerceAtLeast(0L)
                         // Fade over the tail of the track rather than after it, so the song is
                         // already silent by the time it ends. A track with less time left than the
                         // fade gets a shorter one instead of bleeding into whatever plays next.
@@ -1978,6 +2036,12 @@ internal class MediaServiceHandlerImpl(
 
     override fun onSeeked(positionMs: Long) {
         discord.setPosition(positionMs)
+        // A track being loaded (buffering) seeks to where it starts: nobody went there by hand.
+        if (player.playbackState != PlayerConstants.STATE_BUFFERING) {
+            offtopic.wentTo(positionMs / 1000.0)
+            // "End of this song" is a wait counted from where the song was: count again, or it stops the next one.
+            if (_sleepTimerState.value.timeRemaining == -1 && sleepPlay === listen) sleepStart(Int.MAX_VALUE)
+        }
         if (!player.isPlaying) {
             // Paused, the progress ticker is stopped, so nothing else tells the UI the position
             // moved: every seek bar, clock and lyric line would wait for play to catch up (#2480).
@@ -2026,6 +2090,8 @@ internal class MediaServiceHandlerImpl(
         if (q.current == 0) {
             resetCrossfade()
         }
+        // Joined or faded in, it plays already and the loop may be resting: start it over for this one.
+        if (player.isPlaying) startProgressUpdate()
         // Autoplay's early trigger: tops the queue up while two or fewer tracks are left. Dynamic
         // shuffle's top-up rides along, at the same near-zero cost.
         coroutineScope.launch {
