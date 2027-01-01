@@ -1,6 +1,7 @@
 package com.simohypers.limusic.ui.screen.player.content.immersive
 
 import com.simohypers.limusic.ui.component.AiBadge
+import com.simohypers.limusic.ui.component.skipParts
 import com.simohypers.limusic.ui.theme.rounded
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
@@ -449,6 +450,7 @@ internal fun ImmersiveThinSlider(
     activeColor: Color,
     onValueChange: (Float) -> Unit,
     modifier: Modifier = Modifier,
+    trackModifier: Modifier = Modifier,
     onValueChangeFinished: (() -> Unit)? = null,
 ) {
     // The slider's "phồng" is a track that thickens while touched/dragged — same spring feel as
@@ -486,7 +488,8 @@ internal fun ImmersiveThinSlider(
                             .fillMaxWidth()
                             .height(trackHeight)
                             .clip(RoundedCornerShape(percent = 50))
-                            .background(ImmersiveTrackInactive),
+                            .background(ImmersiveTrackInactive)
+                            .then(trackModifier),
                 ) {
                     Box(
                         modifier =
@@ -944,6 +947,7 @@ internal fun ColumnScope.ImmersivePlaybackControls(
             onValueChange = { actions.onSliderChange(it * 100f) },
             onValueChangeFinished = actions.onSliderChangeFinished,
             modifier = Modifier.fillMaxWidth(),
+            trackModifier = Modifier.skipParts(state.sliderValue / 100f),
         )
     }
     ImmersiveTimesRow(state = state, typography = typography, modifier = Modifier.padding(top = 8.dp))

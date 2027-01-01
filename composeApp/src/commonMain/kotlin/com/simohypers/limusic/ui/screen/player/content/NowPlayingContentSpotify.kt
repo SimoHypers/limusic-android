@@ -2,6 +2,7 @@
 
 package com.simohypers.limusic.ui.screen.player.content
 
+import com.simohypers.limusic.ui.component.skipParts
 import com.simohypers.limusic.ui.theme.rounded
 import androidx.compose.animation.Animatable
 import androidx.compose.animation.AnimatedVisibility
@@ -1905,7 +1906,8 @@ internal fun ColumnScope.SpotifyPlaybackControls(
                     SliderDefaults.Track(
                         modifier =
                             Modifier
-                                .height(5.dp),
+                                .height(5.dp)
+                                .skipParts(state.sliderValue / 100f),
                         enabled = true,
                         sliderState = sliderState,
                         colors =

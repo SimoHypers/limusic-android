@@ -7,6 +7,7 @@ import com.simohypers.limusic.domain.data.player.GenericCastState
 import com.simohypers.limusic.domain.data.player.GenericCommandButton
 import com.simohypers.limusic.domain.data.player.GenericMediaItem
 import com.simohypers.limusic.domain.data.player.PlayerError
+import com.simohypers.limusic.domain.mediaservice.Skips
 import com.simohypers.limusic.domain.mediaservice.player.MediaPlayerInterface
 import com.simohypers.limusic.domain.utils.BlockList
 import kotlinx.coroutines.flow.StateFlow
@@ -29,6 +30,12 @@ interface MediaPlayerHandler {
     val currentSongIndex: StateFlow<Int>
     val castState: StateFlow<GenericCastState>
 
+    /** The parts of what plays that will be skipped ([Skips]), as shares of its length, in order. */
+    val skipParts: StateFlow<List<ClosedFloatingPointRange<Float>>>
+
+    /** The skip just made, for as long as there is something to say about it. */
+    val skippedPart: StateFlow<Skips.Skipped?>
+
     // Listeners
     var onUpdateNotification: (List<GenericCommandButton>) -> Unit
     var pushPlayerError: (PlayerError) -> Unit
@@ -38,6 +45,9 @@ interface MediaPlayerHandler {
     suspend fun onPlayerEvent(playerEvent: PlayerEvent)
 
     fun toggleRadio()
+
+    /** Back to the part of [skippedPart], which plays this time. */
+    fun playSkipped()
 
     /** The Song/Video switch: the playing track on its other version, from the same moment. */
     fun switchVersion()

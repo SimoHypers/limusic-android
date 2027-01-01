@@ -5,8 +5,11 @@ import com.simohypers.limusic.domain.mediaservice.queue.twinPositionMs
 import com.simohypers.limusic.domain.mediaservice.queue.switchVersion
 import com.simohypers.limusic.domain.mediaservice.queue.learnTwin
 import com.simohypers.limusic.domain.mediaservice.Listen
-import com.simohypers.limusic.domain.mediaservice.Offtopic
-import com.simohypers.limusic.domain.mediaservice.SKIP_OFFTOPIC_KEY
+import com.simohypers.limusic.domain.mediaservice.SPONSORBLOCK_BAR_KEY
+import com.simohypers.limusic.domain.mediaservice.SPONSORBLOCK_KEY
+import com.simohypers.limusic.domain.mediaservice.SPONSORBLOCK_SAY_KEY
+import com.simohypers.limusic.domain.mediaservice.SkipKind
+import com.simohypers.limusic.domain.mediaservice.Skips
 import com.simohypers.limusic.domain.mediaservice.WatchTime
 import kotlin.math.roundToInt
 import android.annotation.SuppressLint
@@ -24,7 +27,7 @@ import com.simohypers.limusic.common.AppVisible
 import com.simohypers.limusic.common.LOCAL_PLAYLIST_ID
 import com.simohypers.limusic.common.MERGING_DATA_TYPE
 import com.simohypers.limusic.data.lastfm.LastfmScrobbler
-import com.simohypers.limusic.data.offtopic.SponsorBlock
+import com.simohypers.limusic.data.sponsorblock.SponsorBlock
 import com.simohypers.limusic.domain.data.entities.NewFormatEntity
 import com.simohypers.limusic.domain.data.entities.SongEntity
 import com.simohypers.limusic.domain.data.model.browse.album.Track
@@ -146,6 +149,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.koin.mp.KoinPlatform.getKoin
 import kotlin.math.PI
+import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.pow
 
@@ -153,6 +157,9 @@ private val TAG = "Media3ServiceHandlerImpl"
 
 /** How far into a track Previous stops meaning "go back" and starts meaning "start over". */
 private const val PREV_REWIND_MS = 3_000L
+
+/** How long a skipped part is told of. */
+private const val SKIP_TOLD_MS = 6_000L
 
 /** How long a shuffle waits for the songs it opens on before it opens on ones it has. */
 private const val OPENER_WAIT_MS = 1_000L
@@ -286,9 +293,17 @@ internal class MediaServiceHandlerImpl(
     private var watch: WatchTime? = null
     private var listen: Listen? = null
 
-    /** What is skipped in music videos ([skipOfftopic]). Main thread only, like everything that moves the player. */
-    private val offtopic = Offtopic()
-    private var skipsOfftopic = false
+    /** What is skipped in music videos and episodes ([skipPart]). Main thread only, like everything that moves the player. */
+    private val skips = Skips()
+
+    /** The switches of Settings' SponsorBlock: the section itself, a word after a skip, the parts on the seek bar. */
+    private var sponsorblock = false
+    private var tellsSkips = true
+    private var showsParts = true
+    private val _skipParts = MutableStateFlow<List<ClosedFloatingPointRange<Float>>>(emptyList())
+    override val skipParts = _skipParts.asStateFlow()
+    private val _skippedPart = MutableStateFlow<Skips.Skipped?>(null)
+    override val skippedPart = _skippedPart.asStateFlow()
     private var registerJob: Job? = null
 
     private var progressJob: Job? = null
@@ -451,10 +466,19 @@ internal class MediaServiceHandlerImpl(
         backgroundScope.launch { dataStoreManager.getString(PREVENT_DUPLICATES_KEY).collect { preventDuplicates = it == "true" } }
         // Main: it is read and asked about there, and the switch counts for what already plays.
         coroutineScope.launch {
-            dataStoreManager.getString(SKIP_OFFTOPIC_KEY).map { it == "true" }.distinctUntilChanged().collect {
-                skipsOfftopic = it
-                if (player.isPlaying) askOfftopic()
-            }
+            val switches =
+                listOf(SPONSORBLOCK_KEY to false, SPONSORBLOCK_SAY_KEY to true, SPONSORBLOCK_BAR_KEY to true) +
+                    SkipKind.entries.map { it.key to it.default }
+            combine(switches.map { (key, default) -> dataStoreManager.getString(key).map { it?.equals("true") ?: default } }) { it.toList() }
+                .distinctUntilChanged()
+                .collect { on ->
+                    sponsorblock = on[0]
+                    tellsSkips = on[1]
+                    showsParts = on[2]
+                    skips.kinds = SkipKind.entries.filterIndexed { i, _ -> on[3 + i] }.toSet()
+                    if (player.isPlaying) askSkips()
+                    showParts()
+                }
         }
         backgroundScope.launch {
             var written = -1
@@ -672,7 +696,9 @@ internal class MediaServiceHandlerImpl(
     private fun newPlay(videoId: String) {
         listen?.let { saveListen(it, it.flush()) }
         listen = Listen(videoId)
-        offtopic.newPlay()
+        skips.newPlay()
+        _skippedPart.value = null
+        showParts()
         val now = SystemClock.elapsedRealtime()
         sendWatchTime(watch?.close(now))
         val w = WatchTime(now)
@@ -692,39 +718,67 @@ internal class MediaServiceHandlerImpl(
     }
 
     /**
-     * Asks for the parts that are not music of the video playing, and of the one up next: one that
+     * Asks for the parts to skip of the video or episode playing, and of the one up next: one that
      * opens on talk then opens on the music. Only while playing, so a queue restored at launch asks
      * nothing. A room's guest has nothing to ask for, the host's timeline is theirs.
      */
-    private fun askOfftopic() {
-        if (!skipsOfftopic || followingRoom) return
+    private fun askSkips() {
+        if (!sponsorblock || followingRoom) return
         for (i in listOfNotNull(q.current, nextIndex(q.items.size, q.current, _controlState.value.repeatState))) {
-            val id = q.items.getOrNull(i)?.takeIf { MusicVideoType.isMusicVideo(it.videoType) }?.videoId ?: continue
-            if (offtopic.toAsk(id)) coroutineScope.launch { offtopic.answered(id, SponsorBlock.parts(id)) }
+            val row = q.items.getOrNull(i) ?: continue
+            val episode = MusicVideoType.isPodcast(row.videoType)
+            if (!episode && !MusicVideoType.isMusicVideo(row.videoType)) continue
+            if (skips.toAsk(row.videoId, episode)) {
+                coroutineScope.launch {
+                    skips.answered(row.videoId, SponsorBlock.parts(row.videoId))
+                    showParts()
+                }
+            }
         }
     }
 
-    /** The track being heard, where its talk is to be skipped. Known by its play: the queue moves on before the sound does. */
-    private fun offtopicId(): String? = listen?.videoId?.takeIf { skipsOfftopic && !followingRoom }
+    /** The track being heard, where parts of it are to be skipped. Known by its play: the queue moves on before the sound does. */
+    private fun skipsId(): String? = listen?.videoId?.takeIf { sponsorblock && !followingRoom }
 
-    /** Playback runs into a part of a music video that is not music: on past it, once. */
-    private fun skipOfftopic() {
-        val id = offtopicId() ?: return
+    /** Puts the parts that will be skipped on the seek bars, as shares of the track. */
+    private fun showParts() {
+        val secs = player.duration / 1000.0
+        val id = skipsId()?.takeIf { showsParts && secs > 0 }
+        _skipParts.value =
+            id?.let { skips.shown(it, secs) }.orEmpty().map { (it.start / secs).toFloat()..minOf(it.end / secs, 1.0).toFloat() }
+    }
+
+    /** Playback runs into a part to skip: on past it, once. */
+    private fun skipPart() {
+        val id = skipsId() ?: return
         val pos = player.livePosition ?: return
         val length = player.duration.takeIf { it > 0 } ?: return
-        val to = offtopic.skip(id, pos / 1000.0, length / 1000.0) ?: return
-        Logger.i("Playback", "skipping a part that is not music, ${pos / 1000} s -> ${to.toLong()} s")
-        player.seekOn((to * 1000).toLong())
+        val skip = skips.skip(id, pos / 1000.0, length / 1000.0) ?: return
+        Logger.i("Playback", "skipping a part (${skip.kind}), ${pos / 1000} s -> ${skip.to.toLong()} s")
+        player.seekOn((skip.to * 1000).toLong())
+        if (!tellsSkips || !skip.told) return
+        _skippedPart.value = skip
+        coroutineScope.launch {
+            delay(SKIP_TOLD_MS)
+            _skippedPart.compareAndSet(skip, null)
+        }
+    }
+
+    override fun playSkipped() {
+        val skip = _skippedPart.value ?: return
+        _skippedPart.value = null
+        // Rounded up: a millisecond before the part is not in it, and would be skipped again.
+        if (listen?.videoId == skip.id) player.seekTo(ceil(skip.from * 1000).toLong())
     }
 
     /**
      * How long the progress loop rests while no screen shows it: a second, and less when a part to
-     * skip comes sooner. Otherwise up to a second of the talk would be heard first.
+     * skip comes sooner. Otherwise up to a second of it would be heard first.
      */
     private fun quietRestMs(): Long {
-        val id = offtopicId() ?: return 1_000
+        val id = skipsId() ?: return 1_000
         val pos = player.livePosition ?: return 1_000
-        val ahead = offtopic.ahead(id, pos / 1000.0) ?: return 1_000
+        val ahead = skips.ahead(id, pos / 1000.0) ?: return 1_000
         return (ahead * 1000 / player.playbackParameters.speed).toLong().coerceIn(50, 1_000)
     }
 
@@ -809,7 +863,7 @@ internal class MediaServiceHandlerImpl(
         // (crossfade swap, rebuffer→ready, resume-on-focus-gain) and a leaked loop would
         // otherwise multiply both the UI updates and the periodic position writes (#2152).
         progressJob?.cancel()
-        askOfftopic()
+        askSkips()
         progressJob =
             coroutineScope.launch {
                 // Persist the playback position to DataStore on this interval so a sudden
@@ -825,7 +879,8 @@ internal class MediaServiceHandlerImpl(
                     // 20 a second for a visible seek bar, once a second for everything else, which
                     // is all the screen-off consumers need (issue #7). Coming back wakes it at once.
                     if (AppVisible.state.value) delay(50) else withTimeoutOrNull(quietRestMs()) { AppVisible.state.first { it } }
-                    skipOfftopic()
+                    skipPart()
+                    showParts()
                     val tickIntervalMs = lastTick.elapsedNow().inWholeMilliseconds
                     lastTick = TimeSource.Monotonic.markNow()
                     _simpleMediaState.value = SimpleMediaState.Progress(player.currentPosition)
@@ -849,7 +904,7 @@ internal class MediaServiceHandlerImpl(
                         // and the 100ms loop stays as cheap as it was.
                         // Launched: the scrobble itself is a network round trip, and this loop drives the
                         // seek bar. What was jumped over was not heard, here and in the length below.
-                        val pos = player.currentPosition - (offtopic.skipped * 1000).toLong()
+                        val pos = player.currentPosition - (skips.skipped * 1000).toLong()
                         coroutineScope.launch { lastfmScrobbler.onProgress(pos) }
                     }
                     // Once a second, like desktop: Discord's seek check catches a stall that put
@@ -864,7 +919,7 @@ internal class MediaServiceHandlerImpl(
                         // Not mid-crossfade, where the length is still the outgoing track's.
                         player.duration.takeIf { it > 0 && !_controlState.value.isCrossfading }?.let {
                             discord.setDuration(it)
-                            lastfmScrobbler.onDuration(it - (offtopic.skipped * 1000).toLong())
+                            lastfmScrobbler.onDuration(it - (skips.skipped * 1000).toLong())
                         }
                     }
                 }
@@ -2038,7 +2093,8 @@ internal class MediaServiceHandlerImpl(
         discord.setPosition(positionMs)
         // A track being loaded (buffering) seeks to where it starts: nobody went there by hand.
         if (player.playbackState != PlayerConstants.STATE_BUFFERING) {
-            offtopic.wentTo(positionMs / 1000.0)
+            val from = (_simpleMediaState.value as? SimpleMediaState.Progress)?.progress ?: positionMs
+            skips.wentTo(skipsId(), from / 1000.0, positionMs / 1000.0)
             // "End of this song" is a wait counted from where the song was: count again, or it stops the next one.
             if (_sleepTimerState.value.timeRemaining == -1 && sleepPlay === listen) sleepStart(Int.MAX_VALUE)
         }

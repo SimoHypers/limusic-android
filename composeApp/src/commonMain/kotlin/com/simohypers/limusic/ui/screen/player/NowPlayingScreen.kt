@@ -4,6 +4,7 @@ package com.simohypers.limusic.ui.screen.player
 
 import com.simohypers.limusic.common.isLocalSong
 import com.simohypers.limusic.domain.utils.Ai
+import com.simohypers.limusic.ui.component.SkippedPill
 import com.simohypers.limusic.ui.component.aiFilter
 import androidx.compose.animation.Animatable
 import androidx.compose.animation.core.Animatable
@@ -248,6 +249,7 @@ fun NowPlayingScreen(
                     currentHideSheet()
                 },
             )
+            SkippedPill(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 16.dp))
             BusyPill(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 16.dp))
         }
     }

@@ -1182,8 +1182,11 @@ class SettingsViewModel(
         }
     }
 
-    /** Desktop's queue settings: DataStore keys holding "true" or "false", off by default. */
-    fun queueSetting(key: String) = dataStoreManager.getString(key).map { it == "true" }
+    /** Desktop's queue and SponsorBlock settings: DataStore keys holding "true" or "false", [default] until touched. */
+    fun queueSetting(
+        key: String,
+        default: Boolean = false,
+    ) = dataStoreManager.getString(key).map { it?.equals("true") ?: default }
 
     fun setQueueSetting(
         key: String,

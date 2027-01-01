@@ -173,6 +173,19 @@ import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.format
 import kotlinx.datetime.format.FormatStringsInDatetimeFormats
 import kotlinx.datetime.format.byUnicodePattern
+import limusic.composeapp.generated.resources.skip_intro
+import limusic.composeapp.generated.resources.skip_intro_hint
+import limusic.composeapp.generated.resources.skip_promo
+import limusic.composeapp.generated.resources.skip_promo_hint
+import limusic.composeapp.generated.resources.skip_sponsor
+import limusic.composeapp.generated.resources.skip_sponsor_hint
+import limusic.composeapp.generated.resources.sponsorblock
+import limusic.composeapp.generated.resources.sponsorblock_bar
+import limusic.composeapp.generated.resources.sponsorblock_bar_hint
+import limusic.composeapp.generated.resources.sponsorblock_hint
+import limusic.composeapp.generated.resources.sponsorblock_say
+import limusic.composeapp.generated.resources.sponsorblock_say_hint
+import limusic.composeapp.generated.resources.sponsorblock_title
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import com.simohypers.limusic.expect.copyToClipboard
@@ -183,7 +196,10 @@ import multiplatform.network.cmptoast.ToastGravity
 import multiplatform.network.cmptoast.showToast
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
-import com.simohypers.limusic.domain.mediaservice.SKIP_OFFTOPIC_KEY
+import com.simohypers.limusic.domain.mediaservice.SPONSORBLOCK_BAR_KEY
+import com.simohypers.limusic.domain.mediaservice.SPONSORBLOCK_KEY
+import com.simohypers.limusic.domain.mediaservice.SPONSORBLOCK_SAY_KEY
+import com.simohypers.limusic.domain.mediaservice.SkipKind
 import com.simohypers.limusic.domain.mediaservice.queue.PREVENT_DUPLICATES_KEY
 import com.simohypers.limusic.domain.mediaservice.queue.SHUFFLE_WHOLE_QUEUE_KEY
 import com.simohypers.limusic.domain.mediaservice.queue.STICKY_SHUFFLE_KEY
@@ -529,7 +545,6 @@ fun SettingScreen(
     val preventDuplicates by remember { viewModel.queueSetting(PREVENT_DUPLICATES_KEY) }.collectAsStateWithLifecycle(initialValue = false)
     val stickyShuffle by remember { viewModel.queueSetting(STICKY_SHUFFLE_KEY) }.collectAsStateWithLifecycle(initialValue = false)
     val shuffleWholeQueue by remember { viewModel.queueSetting(SHUFFLE_WHOLE_QUEUE_KEY) }.collectAsStateWithLifecycle(initialValue = false)
-    val skipOfftopic by remember { viewModel.queueSetting(SKIP_OFFTOPIC_KEY) }.collectAsStateWithLifecycle(initialValue = false)
     val lyricsOffsetMs by viewModel.lyricsOffsetMs.collectAsStateWithLifecycle()
     val preferredAudioLanguage by viewModel.preferredAudioLanguage.collectAsStateWithLifecycle()
     val amAnimatedArtwork by viewModel.amAnimatedArtwork.collectAsStateWithLifecycle()
@@ -1179,13 +1194,8 @@ fun SettingScreen(
                                 smallSubtitle = true,
                                 switch = (radioAudioOnly to { viewModel.setRadioAudioOnly(it) }),
                             )
-                            SettingItem(
-                                title = stringResource(Res.string.skip_offtopic),
-                                subtitle = stringResource(Res.string.skip_offtopic_hint),
-                                smallSubtitle = true,
-                                switch = (skipOfftopic to { viewModel.setQueueSetting(SKIP_OFFTOPIC_KEY, it) }),
-                            )
                         }
+                        SponsorBlockGroup(viewModel)
                         // Desktop's AI-generated music, between Videos and Blocked artists. Off by default; a
                         // correction row goes back to what the lists say on tap.
                         val aiOn by viewModel.aiFilterOn.collectAsStateWithLifecycle()
@@ -2600,3 +2610,39 @@ private fun AiListsStatus() {
     }
 }
 
+/** The parts of videos and podcasts to skip, after desktop: the switch, then while it is on one for each kind, and for what is said and shown. */
+@Composable
+private fun SponsorBlockGroup(viewModel: SettingsViewModel) {
+    @Composable
+    fun row(
+        key: String,
+        default: Boolean,
+        title: StringResource,
+        hint: StringResource,
+    ): Boolean {
+        val on by remember { viewModel.queueSetting(key, default) }.collectAsStateWithLifecycle(initialValue = default)
+        SettingItem(
+            title = stringResource(title),
+            subtitle = stringResource(hint),
+            smallSubtitle = true,
+            switch = (on to { viewModel.setQueueSetting(key, it) }),
+        )
+        return on
+    }
+    SettingGroup(title = stringResource(Res.string.sponsorblock_title)) {
+        if (row(SPONSORBLOCK_KEY, false, Res.string.sponsorblock, Res.string.sponsorblock_hint)) {
+            SkipKind.entries.forEach {
+                val (title, hint) =
+                    when (it) {
+                        SkipKind.OFFTOPIC -> Res.string.skip_offtopic to Res.string.skip_offtopic_hint
+                        SkipKind.SPONSOR -> Res.string.skip_sponsor to Res.string.skip_sponsor_hint
+                        SkipKind.PROMO -> Res.string.skip_promo to Res.string.skip_promo_hint
+                        SkipKind.INTRO -> Res.string.skip_intro to Res.string.skip_intro_hint
+                    }
+                row(it.key, it.default, title, hint)
+            }
+            row(SPONSORBLOCK_SAY_KEY, true, Res.string.sponsorblock_say, Res.string.sponsorblock_say_hint)
+            row(SPONSORBLOCK_BAR_KEY, true, Res.string.sponsorblock_bar, Res.string.sponsorblock_bar_hint)
+        }
+    }
+}

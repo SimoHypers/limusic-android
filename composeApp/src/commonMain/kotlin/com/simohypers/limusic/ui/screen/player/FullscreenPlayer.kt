@@ -1,5 +1,6 @@
 package com.simohypers.limusic.ui.screen.player
 
+import com.simohypers.limusic.ui.component.skipParts
 import com.simohypers.limusic.ui.theme.rounded
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.MarqueeAnimationMode
@@ -603,7 +604,8 @@ fun FullscreenPlayer(
                                             SliderDefaults.Track(
                                                 modifier =
                                                     Modifier
-                                                        .height(5.dp),
+                                                        .height(5.dp)
+                                                        .skipParts(sliderValue / 100f),
                                                 enabled = true,
                                                 sliderState = sliderState,
                                                 colors =

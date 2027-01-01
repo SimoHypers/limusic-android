@@ -561,10 +561,48 @@
     <string name="radio_audio_only">Audio versions in radio</string>
     <!-- Settings > Playback. Explanation under "Audio versions in radio". -->
     <string name="radio_audio_only_description">Radio plays a song's audio version instead of its music video, and skips remixes and mashups that only exist as videos. Playlists and albums are not affected.</string>
-    <!-- Settings > Playback. Name of a setting. Switch. -->
+    <!-- Settings > Playback. Heading of a group. The name of a website: leave it as it is. -->
+    <string name="sponsorblock_title">SponsorBlock</string>
+    <!-- Settings > Playback > SponsorBlock. Name of a setting. Switch. The switches under it pick which parts. -->
+    <string name="sponsorblock">Skip parts of videos and podcasts</string>
+    <!-- Settings > Playback > SponsorBlock. Explanation under "Skip parts of videos and podcasts". SponsorBlock is a website where people mark these parts: leave its name and address as they are. -->
+    <string name="sponsorblock_hint">Listeners mark the parts on SponsorBlock (sponsor.ajay.app). It is sent a short code that many videos share, not the video itself.</string>
+    <!-- Settings > Playback > SponsorBlock. Name of a setting. Switch. -->
     <string name="skip_offtopic">Skip parts that are not music</string>
-    <!-- Settings > Playback. Explanation under "Skip parts that are not music". SponsorBlock is a website where people mark these parts: leave its name and address as they are. -->
-    <string name="skip_offtopic_hint">Jumps over talk and scenes in music videos. The parts come from SponsorBlock (sponsor.ajay.app), which is sent a short code that many videos share, not the video itself.</string>
+    <!-- Settings > Playback > SponsorBlock. Explanation under "Skip parts that are not music". -->
+    <string name="skip_offtopic_hint">Talk, scenes and credits in music videos.</string>
+    <!-- Settings > Playback > SponsorBlock. Name of a setting. Switch. Sponsors are companies that paid for an ad inside the video. -->
+    <string name="skip_sponsor">Skip sponsors</string>
+    <!-- Settings > Playback > SponsorBlock. Explanation under "Skip sponsors". -->
+    <string name="skip_sponsor_hint">Paid ads that are part of the video or podcast itself.</string>
+    <!-- Settings > Playback > SponsorBlock. Name of a setting. Switch. Self-promotion: people advertise their own things. -->
+    <string name="skip_promo">Skip self-promotion</string>
+    <!-- Settings > Playback > SponsorBlock. Explanation under "Skip self-promotion". "Their" is the people in the video or podcast. -->
+    <string name="skip_promo_hint">Their own merch and channels, and reminders to like and subscribe.</string>
+    <!-- Settings > Playback > SponsorBlock. Name of a setting. Switch. Intro and outro: the opening and the ending of an episode. -->
+    <string name="skip_intro">Skip intros and outros</string>
+    <!-- Settings > Playback > SponsorBlock. Explanation under "Skip intros and outros". -->
+    <string name="skip_intro_hint">Only in podcasts. In a music video they can be part of the song.</string>
+    <!-- Settings > Playback > SponsorBlock. Name of a setting. Switch. -->
+    <string name="sponsorblock_say">Say when a part was skipped</string>
+    <!-- Settings > Playback > SponsorBlock. Explanation under "Say when a part was skipped". -->
+    <string name="sponsorblock_say_hint">A short message with a button to play the part after all. Nothing is said for less than 5 seconds.</string>
+    <!-- Settings > Playback > SponsorBlock. Name of a setting. Switch. The seek bar is the line in the player that shows how far the song is. -->
+    <string name="sponsorblock_bar">Show the parts on the seek bar</string>
+    <!-- Settings > Playback > SponsorBlock. Explanation under "Show the parts on the seek bar". -->
+    <string name="sponsorblock_bar_hint">In their own colour.</string>
+    <!-- Player. Message after a part of a video or podcast was skipped. %1$s is what it was ("Sponsor", "Not music"), %2$s its length, like 01:30. -->
+    <string name="part_skipped">Skipped: %1$s · %2$s</string>
+    <!-- Player. Button beside "Skipped: Sponsor". Goes back and plays the part that was skipped. Verb. -->
+    <string name="part_play">Play it</string>
+    <!-- Player. What was skipped, in "Skipped: Not music": talk or a scene in a music video. -->
+    <string name="part_offtopic">Not music</string>
+    <!-- Player. What was skipped, in "Skipped: Sponsor": a paid ad inside the video or podcast. -->
+    <string name="part_sponsor">Sponsor</string>
+    <!-- Player. What was skipped, in "Skipped: Self-promotion": people advertising their own things. -->
+    <string name="part_promo">Self-promotion</string>
+    <!-- Player. What was skipped, in "Skipped: Intro or outro": the opening or ending of a podcast episode. -->
+    <string name="part_intro">Intro or outro</string>
     <!-- Settings > Playback. Name of a setting. -->
     <string name="video_quality">Video quality</string>
     <!-- Rows of songs and playlists. Item in a menu. Puts the song at the end of the queue. Verb. -->
