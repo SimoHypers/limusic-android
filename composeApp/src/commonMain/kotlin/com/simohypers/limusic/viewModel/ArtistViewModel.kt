@@ -220,7 +220,7 @@ class ArtistViewModel(
                     }
 
                     else -> {
-                        makeToast(res.message)
+                        makeErrorToast(res.message)
                     }
                 }
             }
@@ -252,7 +252,7 @@ class ArtistViewModel(
                     }
 
                     else -> {
-                        makeToast(res.message)
+                        makeErrorToast(res.message)
                     }
                 }
             }

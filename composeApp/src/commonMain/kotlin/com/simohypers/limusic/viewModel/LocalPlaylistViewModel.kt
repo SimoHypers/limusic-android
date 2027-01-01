@@ -25,7 +25,6 @@ import com.simohypers.limusic.domain.utils.collectResource
 import com.simohypers.limusic.domain.utils.toArrayListTrack
 import com.simohypers.limusic.domain.utils.toSongEntity
 import com.simohypers.limusic.domain.utils.toTrack
-import com.simohypers.limusic.logger.LogLevel
 import com.simohypers.limusic.logger.Logger
 import com.simohypers.limusic.viewModel.base.BaseViewModel
 import kotlinx.coroutines.Dispatchers
@@ -512,8 +511,7 @@ class LocalPlaylistViewModel(
                         hideLoadingDialog()
                     },
                     onError = { message ->
-                        log("changeLocalPlaylistItemPosition (synced): error $message", LogLevel.WARN)
-                        makeToast(message ?: getString(Res.string.error))
+                        makeErrorToast(message)
                         hideLoadingDialog()
                     },
                 )
@@ -532,8 +530,7 @@ class LocalPlaylistViewModel(
                         log("changeLocalPlaylistItemPosition (local): success $it")
                     },
                     onError = { message ->
-                        log("changeLocalPlaylistItemPosition (local): error $message", LogLevel.WARN)
-                        makeToast(message)
+                        makeErrorToast(message)
                     },
                 )
         }

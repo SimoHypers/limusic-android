@@ -790,8 +790,10 @@ fun PlaylistScreen(
             }
 
             is PlaylistUIState.Error -> {
-                viewModel.makeToast("Error: ${state.message}")
-                navController.navigateUp()
+                LaunchedEffect(state) {
+                    viewModel.makeErrorToast(state.message)
+                    navController.navigateUp()
+                }
             }
         }
     }

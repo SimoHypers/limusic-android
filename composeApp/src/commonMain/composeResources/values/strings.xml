@@ -955,6 +955,12 @@
     <string name="pitch">Pitch</string>
     <!-- Search. Error message. -->
     <string name="error_occurred">Error occurred</string>
+    <!-- Anywhere in the app. Short message that pops up when a page doesn't open: the album, playlist or artist was taken down. %1$s is an error number, like 404. -->
+    <string name="youtube_error_gone">This isn't on YouTube Music anymore (%1$s).</string>
+    <!-- Anywhere in the app. Short message that pops up when something doesn't load. %1$s is an error number, like 500. -->
+    <string name="youtube_error_down">YouTube Music has a problem right now (%1$s). Try again in a moment.</string>
+    <!-- Anywhere in the app. Short message that pops up when something doesn't load. %1$s is an error number, like 429. -->
+    <string name="youtube_error_refused">YouTube Music refused this request (%1$s). Try again in a moment.</string>
     <!-- Import playlists, dialog (Settings > Data). Button. Closes a dialog. -->
     <string name="ok">OK</string>
     <!-- Album, playlist and artist pages. Plays songs in random order. Name of the button and of the mode. -->

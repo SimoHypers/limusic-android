@@ -221,7 +221,7 @@ fun PodcastScreen(
 
             is PodcastUIState.Error -> {
                 LaunchedEffect(state) {
-                    viewModel.makeToast("Error: ${state.message}")
+                    viewModel.makeErrorToast(state.message)
                     navController.navigateUp()
                 }
             }

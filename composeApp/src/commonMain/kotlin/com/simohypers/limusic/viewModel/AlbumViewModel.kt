@@ -19,7 +19,6 @@ import com.simohypers.limusic.domain.utils.Resource
 import com.simohypers.limusic.domain.utils.toAlbumEntity
 import com.simohypers.limusic.domain.utils.toArrayListTrack
 import com.simohypers.limusic.domain.utils.toSongEntity
-import com.simohypers.limusic.logger.LogLevel
 import com.simohypers.limusic.viewModel.base.BaseViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -134,7 +133,7 @@ class AlbumViewModel(
                             data.inLibrary?.let { albumRepository.mirrorAlbumSaved(browseId, it) }
                             getAlbumFlow(browseId)
                         } else {
-                            makeToast(getString(Res.string.error) + ": Null data")
+                            makeErrorToast("Null data")
                             _uiState.update {
                                 it.copy(
                                     loadState = LocalPlaylistState.PlaylistLoadState.Error,
@@ -171,8 +170,7 @@ class AlbumViewModel(
                                     )
                                 }
                             } else {
-                                log("Error: ${res.message}", LogLevel.ERROR)
-                                makeToast(getString(Res.string.error) + ": ${res.message}")
+                                makeErrorToast(res.message)
                                 _uiState.update {
                                     it.copy(
                                         loadState = LocalPlaylistState.PlaylistLoadState.Error,

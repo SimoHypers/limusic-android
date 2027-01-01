@@ -387,7 +387,7 @@ class NowPlayingBottomSheetViewModel(
                                 }
 
                                 else -> {
-                                    makeToast(res.message ?: getString(Res.string.error))
+                                    makeErrorToast(res.message)
                                 }
                             }
                         }
