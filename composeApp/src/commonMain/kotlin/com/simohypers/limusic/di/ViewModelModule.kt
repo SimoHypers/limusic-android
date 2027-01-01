@@ -26,17 +26,29 @@ import com.simohypers.limusic.viewModel.SettingsViewModel
 import com.simohypers.limusic.viewModel.SharedViewModel
 import com.simohypers.limusic.viewModel.SongSelectionViewModel
 import com.simohypers.limusic.viewModel.CommentsViewModel
-import com.simohypers.limusic.viewModel.YouTubeAccounts
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.cancel
+import org.koin.core.definition.Definition
+import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
+import org.koin.dsl.onClose
+
+/**
+ * A view model that asks for things by itself. MainActivity makes a new one whenever it starts over (the
+ * app opened again while it plays, another theme), and the one before has to stop: each that stayed asked
+ * YouTube and every lyrics source for each song once more. The other singles here do only what they are
+ * told, and what they were told before that is to be finished.
+ */
+private inline fun <reified T : ViewModel> Module.stoppedWhenReplaced(noinline make: Definition<T>) = single(definition = make) onClose { it?.viewModelScope?.cancel() }
 
 val viewModelModule =
     module {
-        single { YouTubeAccounts(get(), get(), get()) }
         // One for the app, like the store desktop keeps: reopening the sheet on the same track sends nothing.
         single { CommentsViewModel(get()) }
         single { FriendsViewModel(get(), get(), get(), get()) }
-        single {
+        stoppedWhenReplaced {
             SharedViewModel(
                 get(),
                 get(),
@@ -48,7 +60,7 @@ val viewModelModule =
                 get(),
             )
         }
-        single {
+        stoppedWhenReplaced {
             SearchViewModel(
                 get(),
                 get(),

@@ -96,6 +96,7 @@ import io.ktor.client.plugins.ResponseException
 import io.ktor.client.plugins.ClientRequestException
 import io.ktor.client.engine.ProxyBuilder
 import io.ktor.client.engine.http
+import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.URLBuilder
@@ -132,6 +133,7 @@ import kotlin.jvm.JvmInline
 import kotlin.random.Random
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import kotlin.time.TimeSource
@@ -1181,17 +1183,8 @@ class YouTube {
         runCatching {
             // Asked with "" at startup before the queue is restored; that was a request for nothing.
             require(videoId.isNotBlank()) { "No video to check" }
-            val response =
-                ytMusic
-                    .next(
-                        WEB_REMIX,
-                        videoId,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                    ).body<NextAndroidMusicResponse>()
+            // Always a new one: a like may have changed since the last.
+            val response = watchPages.get(videoId, fresh = true).body<NextAndroidMusicResponse>()
             // The player bar's like button, which YouTube Music's own player draws from. Searched
             // for, not read off one path: by 2026-11 it had moved from actions[].likeButtonRenderer
             // into videoActionBar's segmentedLikeDislikeButtonViewModel, and the old path read null.
@@ -1353,6 +1346,12 @@ class YouTube {
     private val playerScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val playerLock = Mutex()
     private val playerJobs = mutableMapOf<String, Deferred<Triple<String?, PlayerResponse, MediaType>>>()
+
+    /**
+     * The watch page of the song asked about last. [getWatchInfo] fetches it as a song starts, and the
+     * lyrics and the song's automix read the same one a moment later.
+     */
+    private val watchPages = LastAnswer<String, HttpResponse>(playerScope) { ytMusic.next(WEB_REMIX, it, null, null, null, null, null) }
 
     /** Video id to when a stream of it failed in the player; see [markStreamFailed]. */
     private val webRemixFailedAt = mutableMapOf<String, TimeSource.Monotonic.ValueTimeMark>()
@@ -1787,9 +1786,12 @@ class YouTube {
         continuation: String? = null,
     ): Result<NextResult> =
         runCatching {
-            val response =
-                ytMusic
-                    .next(
+            val videoId = endpoint.videoId
+            val page =
+                if (videoId != null && continuation == null && endpoint == WatchEndpoint(videoId = videoId)) {
+                    watchPages.get(videoId)
+                } else {
+                    ytMusic.next(
                         WEB_REMIX,
                         endpoint.videoId,
                         endpoint.playlistId,
@@ -1797,7 +1799,9 @@ class YouTube {
                         endpoint.index,
                         endpoint.params,
                         continuation,
-                    ).body<NextResponse>()
+                    )
+                }
+            val response = page.body<NextResponse>()
             val playlistPanelRenderer =
                 response.continuationContents?.playlistPanelContinuation
                     ?: response.contents.singleColumnMusicWatchNextResultsRenderer
@@ -1927,13 +1931,13 @@ class YouTube {
 
     /**
      * YouTube Music's plain lyrics for a video: its watch page's lyrics tab, then that tab's text.
-     * Two requests; [next] can cost a third when the queue it reads ends in an automix.
+     * Two requests, or one when the page was just read for the like; [next] can cost one more when the queue it reads ends in an automix.
      */
     suspend fun plainLyrics(videoId: String): Result<String?> =
         runCatching {
             val endpoint =
-                ytMusic
-                    .next(WEB_REMIX, videoId, null, null, null, null, null)
+                watchPages
+                    .get(videoId)
                     .body<NextResponse>()
                     .contents.singleColumnMusicWatchNextResultsRenderer
                     ?.tabbedRenderer
@@ -2355,6 +2359,30 @@ class YouTube {
         const val DEFAULT_VISITOR_DATA = "CgtsZG1ySnZiQWtSbyiMjuGSBg%3D%3D"
 
     }
+}
+
+/**
+ * What [ask] said about the last key, for everyone who wants to know it within [keep]: also for who
+ * comes while it is still being asked. A failure is not kept.
+ */
+internal class LastAnswer<K, T>(
+    private val scope: CoroutineScope,
+    private val keep: Duration = 1.minutes,
+    private val ask: suspend (K) -> T,
+) {
+    private val lock = Mutex()
+    private var last: Triple<K, Deferred<T>, TimeSource.Monotonic.ValueTimeMark>? = null
+
+    /** [fresh] asks anew, and leaves that answer for the others. */
+    suspend fun get(
+        key: K,
+        fresh: Boolean = false,
+    ): T =
+        lock
+            .withLock {
+                last?.takeIf { (of, answer, asked) -> !fresh && of == key && !answer.isCancelled && asked.elapsedNow() < keep }?.second
+                    ?: scope.async { ask(key) }.also { last = Triple(key, it, TimeSource.Monotonic.markNow()) }
+            }.await()
 }
 
 /**
