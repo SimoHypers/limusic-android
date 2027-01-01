@@ -4,6 +4,7 @@ import com.simohypers.limusic.common.LOCAL_PLAYLIST_ID
 import com.simohypers.limusic.domain.data.model.browse.album.Track
 import com.simohypers.limusic.domain.data.model.browse.album.TwinSegment
 import com.simohypers.limusic.domain.data.model.searchResult.songs.Thumbnail
+import com.simohypers.limusic.domain.mediaservice.handler.QueueData
 import com.simohypers.limusic.domain.mediaservice.handler.RepeatState
 import com.simohypers.limusic.domain.mediaservice.handler.ShuffleMode
 import kotlin.test.Test
@@ -117,6 +118,18 @@ class QueueStateTest {
         assertEquals("now", q.items[0].videoId)
         assertEquals(51, q.shuffleOrig!!.size)
         assertEquals(ids(q.shuffleOrig!!).sorted(), ids(q.items).sorted())
+    }
+
+    @Test
+    fun autoplayEndsTheListButCarriesARadioOn() {
+        val list = QueueData.Data(listTracks = listOf(song("a"), added("b"), auto("c")), playlistId = "PL1")
+        assertTrue(list.inOwnList(0))
+        assertTrue(list.inOwnList(1), "a song added by hand plays within it")
+        assertFalse(list.inOwnList(2))
+        assertTrue(list.copy(playlistId = "RDTMAK5uy_x").inOwnList(2))
+        assertFalse(list.copy(playlistId = "RDCLAK5uy_x").inOwnList(2), "an editors' playlist ends")
+        assertFalse(list.inOwnList(3))
+        assertFalse(QueueData.Data().inOwnList(0), "nothing plays")
     }
 
     @Test

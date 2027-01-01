@@ -10,6 +10,7 @@ import org.jetbrains.compose.resources.pluralStringResource
 import com.simohypers.limusic.ui.component.CollectionAuthorLine
 import com.simohypers.limusic.ui.component.CollectionHero
 import com.simohypers.limusic.ui.component.CollectionTitle
+import com.simohypers.limusic.ui.component.pagePlay
 import limusic.composeapp.generated.resources.liked_songs_count
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -121,7 +122,6 @@ import com.simohypers.limusic.viewModel.PlaylistUIEvent
 import com.simohypers.limusic.viewModel.PlaylistUIState
 import com.simohypers.limusic.viewModel.PlaylistViewModel
 import com.simohypers.limusic.viewModel.SharedViewModel
-import com.simohypers.limusic.viewModel.UIEvent
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.blur.hazeBlur
 import dev.chrisbanes.haze.hazeSource
@@ -240,13 +240,6 @@ fun PlaylistScreen(
         }
     }
 
-    val queueData by sharedViewModel.getQueueDataState().collectAsStateWithLifecycle()
-    val playingPlaylistId by remember {
-        derivedStateOf {
-            queueData?.data?.playlistId
-        }
-    }
-
     val playingTrack by sharedViewModel.nowPlayingState
         .mapLatest {
             it?.songEntity
@@ -317,7 +310,7 @@ fun PlaylistScreen(
                 if (data == null) return@Crossfade
                 val hazeState =
                     rememberHazeState()
-                val isThisPlaying = isPlaying && playingPlaylistId == data.id
+                val play = sharedViewModel.pagePlay({ it.playlistId == data.id }) { viewModel.onUIEvent(PlaylistUIEvent.PlayAll) }
                 val shuffleMode by remember(data.id) { viewModel.shuffleModeFor(data.id) }.collectAsState(initial = null)
                 val playlistBody: @Composable () -> Unit = {
                     LazyColumn(
@@ -393,14 +386,8 @@ fun PlaylistScreen(
                                             ).joinToString(" • "),
                                         kickerBadge = stringResource(Res.string.collab).takeIf { data.collaborative },
                                         title = data.title,
-                                        playing = isThisPlaying,
-                                        onPlay = {
-                                            if (isThisPlaying) {
-                                                sharedViewModel.onUIEvent(UIEvent.PlayPause)
-                                            } else {
-                                                viewModel.onUIEvent(PlaylistUIEvent.PlayAll)
-                                            }
-                                        },
+                                        playing = play.playing,
+                                        onPlay = play.press,
                                         onShuffle = if (data.isRadio) null else ({ viewModel.onUIEvent(PlaylistUIEvent.Shuffle) }),
                                         shuffleMode = shuffleMode,
                                         onShuffleIn =

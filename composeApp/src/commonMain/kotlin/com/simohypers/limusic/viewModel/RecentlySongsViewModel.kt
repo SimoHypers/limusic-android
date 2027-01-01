@@ -21,6 +21,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import limusic.composeapp.generated.resources.Res
 import limusic.composeapp.generated.resources.history
+import limusic.composeapp.generated.resources.history_source_phone
+import limusic.composeapp.generated.resources.history_source_youtube
 import org.koin.core.component.inject
 
 enum class HistorySource { YOUTUBE, PHONE }
@@ -128,6 +130,12 @@ class RecentlySongsViewModel(
         }
     }
 
+    /** What the queue is called while it plays [source]'s list, by which the page knows it as its own. */
+    fun queueName(source: HistorySource?): String {
+        val from = if (source == HistorySource.YOUTUBE) Res.string.history_source_youtube else Res.string.history_source_phone
+        return "${getString(Res.string.history)} · ${getString(from)}"
+    }
+
     /** Desktop's rule: the whole history in order from [start], never the filtered view. */
     fun play(
         tracks: List<Track>,
@@ -139,7 +147,7 @@ class RecentlySongsViewModel(
                 listTracks = ArrayList(tracks),
                 firstPlayedTrack = first,
                 playlistId = null,
-                playlistName = getString(Res.string.history),
+                playlistName = queueName(_source.value),
                 playlistType = PlaylistType.RADIO,
                 continuation = null,
             ),
@@ -153,7 +161,7 @@ class RecentlySongsViewModel(
             QueueData.Data(
                 listTracks = ArrayList(tracks),
                 playlistId = null,
-                playlistName = getString(Res.string.history),
+                playlistName = queueName(_source.value),
                 playlistType = PlaylistType.RADIO,
                 shuffle = true,
             ),

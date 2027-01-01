@@ -191,6 +191,11 @@ class SharedViewModel(
 
     fun getQueueDataState() = mediaPlayerHandler.queueData
 
+    val currentSongIndex: StateFlow<Int> get() = mediaPlayerHandler.currentSongIndex
+
+    /** The queue played its last song to the end and nothing followed. */
+    fun queueRanOut(): Boolean = mediaPlayerHandler.simpleMediaState.value == SimpleMediaState.Ended
+
     val castState: StateFlow<GenericCastState> get() = mediaPlayerHandler.castState
 
     private var _controllerState =

@@ -3,8 +3,10 @@ package com.simohypers.limusic.domain.mediaservice.queue
 import com.simohypers.limusic.common.LOCAL_PLAYLIST_ID
 import com.simohypers.limusic.domain.data.model.browse.album.Track
 import com.simohypers.limusic.domain.data.model.browse.album.TwinSegment
+import com.simohypers.limusic.domain.mediaservice.handler.QueueData
 import com.simohypers.limusic.domain.mediaservice.handler.RepeatState
 import com.simohypers.limusic.domain.mediaservice.handler.ShuffleMode
+import com.simohypers.limusic.domain.utils.isRadioPlaylistId
 import com.simohypers.limusic.domain.utils.MusicVideoType
 
 /**
@@ -951,6 +953,13 @@ fun shuffleAddedRuns(items: MutableList<Track>) {
 
 /** A mix is an endless generated feed: autoplay tops it up, so its pages aren't walked. */
 fun isMix(sourceId: String?): Boolean = sourceId?.removePrefix("VL")?.startsWith("RD") == true
+
+/**
+ * Whether the row at [current] still belongs to the list the queue was started from. Autoplay's
+ * first track ends that list; a radio, which has no end, it only carries on.
+ */
+fun QueueData.Data.inOwnList(current: Int): Boolean =
+    listTracks.getOrNull(current)?.let { !it.autoplay || playlistId?.removePrefix("VL")?.isRadioPlaylistId() == true } == true
 
 /** A fresh queue shuffled around the clicked track: it plays first. Returns the new index, 0. */
 fun shuffleNewQueue(

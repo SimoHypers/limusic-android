@@ -13,6 +13,7 @@ import com.simohypers.limusic.domain.mediaservice.handler.MediaPlayerHandler
 import com.simohypers.limusic.domain.mediaservice.handler.PlaylistType
 import com.simohypers.limusic.domain.mediaservice.handler.QueueData
 import com.simohypers.limusic.domain.mediaservice.handler.ShuffleMode
+import com.simohypers.limusic.domain.mediaservice.queue.inOwnList
 import kotlinx.coroutines.flow.distinctUntilChanged
 import com.simohypers.limusic.domain.repository.SongRepository
 import com.simohypers.limusic.domain.utils.Resource
@@ -276,9 +277,8 @@ abstract class BaseViewModel :
         sourceId: String?,
     ): ShuffleMode? {
         val data = queue?.data ?: return null
-        val row = data.listTracks.getOrNull(index)
         return when {
-            sourceId == null || row == null || row.autoplay || data.playlistId != sourceId -> null
+            sourceId == null || data.playlistId != sourceId || !data.inOwnList(index) -> null
             !control.isShuffle -> ShuffleMode.Off
             control.isDynamicShuffle -> ShuffleMode.Dynamic
             else -> ShuffleMode.On

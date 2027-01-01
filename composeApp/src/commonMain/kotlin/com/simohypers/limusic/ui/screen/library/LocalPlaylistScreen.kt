@@ -8,6 +8,7 @@ import org.jetbrains.compose.resources.pluralStringResource
 import com.simohypers.limusic.ui.component.CollectionAuthorLine
 import com.simohypers.limusic.ui.component.CollectionHero
 import com.simohypers.limusic.ui.component.CollectionTitle
+import com.simohypers.limusic.ui.component.pagePlay
 import limusic.composeapp.generated.resources.liked_songs_count
 import limusic.composeapp.generated.resources.playlist
 import limusic.composeapp.generated.resources.new_playlist_where_device
@@ -121,7 +122,6 @@ import com.simohypers.limusic.viewModel.ListSort
 import com.simohypers.limusic.viewModel.LocalPlaylistUIEvent
 import com.simohypers.limusic.viewModel.LocalPlaylistViewModel
 import com.simohypers.limusic.viewModel.SharedViewModel
-import com.simohypers.limusic.viewModel.UIEvent
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.blur.hazeBlur
 import dev.chrisbanes.haze.hazeSource
@@ -182,13 +182,6 @@ fun LocalPlaylistScreen(
             it?.songEntity
         }.collectAsState(initial = null)
     val isPlaying by sharedViewModel.controllerState.map { it.isPlaying }.collectAsState(initial = false)
-
-    val queueData by sharedViewModel.getQueueDataState().collectAsStateWithLifecycle()
-    val playingPlaylistId by remember {
-        derivedStateOf {
-            queueData?.data?.playlistId
-        }
-    }
 
     var firstTimeGetLocalPlaylist by rememberSaveable {
         mutableStateOf(false)
@@ -255,7 +248,7 @@ fun LocalPlaylistScreen(
     }
     val hazeState = rememberHazeState()
     val background = MaterialTheme.colorScheme.background
-    val isThisPlaying = isPlaying && playingPlaylistId == LOCAL_PLAYLIST_ID + uiState.id
+    val play = sharedViewModel.pagePlay({ it.playlistId == LOCAL_PLAYLIST_ID + uiState.id }) { viewModel.onUIEvent(LocalPlaylistUIEvent.PlayClick) }
 
     // Loading dialog
     val showLoadingDialog by viewModel.showLoadingDialog.collectAsStateWithLifecycle()
@@ -434,14 +427,8 @@ fun LocalPlaylistScreen(
                     CollectionTitle(
                         kicker = stringResource(Res.string.playlist) + " • " + stringResource(Res.string.new_playlist_where_device),
                         title = uiState.title,
-                        playing = isThisPlaying,
-                        onPlay = {
-                            if (isThisPlaying) {
-                                sharedViewModel.onUIEvent(UIEvent.PlayPause)
-                            } else {
-                                viewModel.onUIEvent(LocalPlaylistUIEvent.PlayClick)
-                            }
-                        },
+                        playing = play.playing,
+                        onPlay = play.press,
                         onShuffle = { viewModel.onUIEvent(LocalPlaylistUIEvent.ShuffleClick) },
                     )
                     CollectionAuthorLine(
