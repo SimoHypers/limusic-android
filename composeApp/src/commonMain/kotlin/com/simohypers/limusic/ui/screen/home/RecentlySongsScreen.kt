@@ -44,11 +44,8 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
@@ -60,6 +57,7 @@ import com.simohypers.limusic.domain.extension.now
 import com.simohypers.limusic.domain.utils.toSongEntity
 import com.simohypers.limusic.expect.ui.PlatformBackHandler
 import com.simohypers.limusic.expect.ui.isLyricsBlurSupported
+import com.simohypers.limusic.ui.component.pagePlay
 import com.simohypers.limusic.ui.component.CenterLoadingBox
 import com.simohypers.limusic.ui.component.Chip
 import com.simohypers.limusic.ui.component.CollectionSearchRow
@@ -83,12 +81,10 @@ import com.simohypers.limusic.ui.icon.Search
 import com.simohypers.limusic.ui.icon.Shuffle
 import com.simohypers.limusic.ui.theme.rounded
 import com.simohypers.limusic.ui.theme.typo
-import com.simohypers.limusic.viewModel.HistoryGroup
 import com.simohypers.limusic.viewModel.HistorySource
 import com.simohypers.limusic.viewModel.HistoryState
 import com.simohypers.limusic.viewModel.RecentlySongsViewModel
 import com.simohypers.limusic.viewModel.SharedViewModel
-import com.simohypers.limusic.viewModel.UIEvent
 import kotlinx.coroutines.flow.map
 import limusic.composeapp.generated.resources.Res
 import limusic.composeapp.generated.resources.history
@@ -167,8 +163,8 @@ fun RecentlySongsScreen(
     val listState = rememberLazyListState()
     val today = remember { now().date }
     val historyTitle = stringResource(Res.string.history)
-    val queueData by sharedViewModel.getQueueDataState().collectAsStateWithLifecycle()
-    val historyPlaying = isPlaying && queueData?.data?.playlistId == null && queueData?.data?.playlistName == historyTitle
+    val queueName = remember(source) { viewModel.queueName(source) }
+    val play = sharedViewModel.pagePlay({ it.playlistId == null && it.playlistName == queueName }) { viewModel.play(tracks, 0) }
 
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Box(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).height(64.dp)) {
@@ -208,9 +204,9 @@ fun RecentlySongsScreen(
                                 if (source == HistorySource.YOUTUBE) Res.string.history_subtitle_youtube else Res.string.history_subtitle_phone,
                             ),
                         enabled = tracks.isNotEmpty(),
-                        playing = historyPlaying,
+                        playing = play.playing,
                         onShuffle = { viewModel.shuffle(tracks) },
-                        onPlay = { if (historyPlaying) sharedViewModel.onUIEvent(UIEvent.PlayPause) else viewModel.play(tracks, 0) },
+                        onPlay = play.press,
                     )
                 }
             }

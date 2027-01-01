@@ -5,6 +5,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
@@ -69,17 +71,23 @@ fun Modifier.skipParts(
     }
 }
 
+/** The short messages over the bottom of a page, one above the other when there are two. */
+@Composable
+fun BottomPills(modifier: Modifier = Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        SkippedPill()
+        BusyPill()
+    }
+}
+
 /** A part was just skipped: says so, with the way back. The handler takes it away again. */
 @Composable
-fun SkippedPill(
-    modifier: Modifier = Modifier,
-    handler: MediaPlayerHandler = koinInject(),
-) {
+private fun SkippedPill(handler: MediaPlayerHandler = koinInject()) {
     val now by handler.skippedPart.collectAsStateWithLifecycle()
     // Kept while the pill fades out.
     var skip by remember { mutableStateOf(now) }
     LaunchedEffect(now) { if (now != null) skip = now }
-    AnimatedVisibility(now != null, modifier, enter = fadeIn() + slideInVertically { it / 2 }, exit = fadeOut()) {
+    AnimatedVisibility(now != null, enter = fadeIn() + slideInVertically { it / 2 }, exit = fadeOut()) {
         val it = now ?: skip ?: return@AnimatedVisibility
         Row(
             Modifier

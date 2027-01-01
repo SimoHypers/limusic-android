@@ -447,7 +447,7 @@ class PlaylistViewModel(
                             }
 
                             else -> {
-                                getPlaylistEntity(id)
+                                getPlaylistEntity(id, error = res.message)
                             }
                         }
                     }
@@ -587,6 +587,7 @@ class PlaylistViewModel(
     private fun getPlaylistEntity(
         id: String,
         playlistBrowse: PlaylistBrowse? = null,
+        error: String? = null,
     ) {
         playlistEntityJob?.cancel()
         playlistEntityJob =
@@ -667,7 +668,7 @@ class PlaylistViewModel(
                     }
                     _tracksListState.value = ListState.PAGINATION_EXHAUST
                 } else {
-                    _uiState.value = Error("Empty response")
+                    _uiState.value = Error(error ?: "Empty response")
                     reloadWhenOnline({ playlistId == id && _uiState.value is Error }) { getData(id) }
                 }
             }
@@ -969,7 +970,7 @@ class PlaylistViewModel(
                     }
 
                     is Resource.Error -> {
-                        makeToast("${getString(Res.string.error)}: ${it.message}")
+                        makeErrorToast(it.message)
                         onResult(false)
                     }
                 }
@@ -1099,7 +1100,7 @@ class PlaylistViewModel(
                         onDeleted()
                     }
 
-                    is Resource.Error -> makeToast("${getString(Res.string.error)}: ${it.message}")
+                    is Resource.Error -> makeErrorToast(it.message)
                 }
             }
         }

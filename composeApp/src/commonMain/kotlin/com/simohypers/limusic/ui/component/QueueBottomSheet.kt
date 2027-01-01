@@ -23,6 +23,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -263,41 +266,57 @@ internal fun QueueTopBar(
     val autoplay = remoteAutoplay ?: ownAutoplay
     val items = queueData?.data?.listTracks.orEmpty()
     val view = remember(items, current) { queueView(items, current) }
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = modifier.padding(start = 4.dp, end = 8.dp)) {
-        IconButton(onClick = onClose) {
-            NamedIcon(LimusicIcons.KeyboardArrowDown, tint = colors.content)
-        }
-        Column(Modifier.weight(1f)) {
-            Text(stringResource(Res.string.queue), style = typo().titleMedium, color = colors.content)
-            val summary = queueSummary(queueData?.data?.playlistName?.ifBlank { null }, view.leftCount, view.leftSecs)
-            if (summary.isNotEmpty()) {
-                Text(summary, style = typo().bodySmall, color = colors.subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    val title = stringResource(Res.string.queue)
+    val titleWidth = with(LocalDensity.current) { rememberTextMeasurer().measure(title, typo().titleMedium, maxLines = 1).size.width.toDp() }
+    BoxWithConstraints(modifier.padding(start = 4.dp, end = 8.dp)) {
+        // What the chevron, the title and a gap leave. The word at the switch is the first to be cut, in a
+        // longer language or with large text, then the title: the lock, the switch and the menu take 132.
+        val controlsWidth = (maxWidth - 48.dp - titleWidth - 4.dp).coerceAtLeast(132.dp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onClose) {
+                NamedIcon(LimusicIcons.KeyboardArrowDown, tint = colors.content)
+            }
+            Column(Modifier.weight(1f)) {
+                Text(title, style = typo().titleMedium, color = colors.content, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val summary = queueSummary(queueData?.data?.playlistName?.ifBlank { null }, view.leftCount, view.leftSecs)
+                if (summary.isNotEmpty()) {
+                    Text(summary, style = typo().bodySmall, color = colors.subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            Row(Modifier.widthIn(max = controlsWidth), verticalAlignment = Alignment.CenterVertically) {
+                // A guest follows the host: no switch, no clearing, no reordering of its own.
+                if (!musicServiceHandler.followingRoom && items.isNotEmpty()) {
+                    IconToggleButton(
+                        checked = reordering,
+                        onCheckedChange = onReorderingChange,
+                        colors =
+                            IconButtonDefaults.iconToggleButtonColors(
+                                contentColor = colors.subtitle,
+                                checkedContentColor = MaterialTheme.colorScheme.primary,
+                                checkedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                            ),
+                    ) {
+                        QueueLockIcon(open = reordering, contentDescription = stringResource(Res.string.drag_to_reorder))
+                    }
+                    Text(
+                        stringResource(Res.string.endless_queue),
+                        style = typo().labelSmall,
+                        color = colors.subtitle,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    Switch(
+                        checked = autoplay,
+                        onCheckedChange = { on ->
+                            if (remoteAutoplay != null) deviceLink.remote(LinkRemote.SetAutoplay(on)) else scope.launch { dataStoreManager.setEndlessQueue(on) }
+                        },
+                        modifier = Modifier.scale(0.75f),
+                    )
+                }
+                QueueMenu(selection)
             }
         }
-        // A guest follows the host: no switch, no clearing, no reordering of its own.
-        if (!musicServiceHandler.followingRoom && items.isNotEmpty()) {
-            IconToggleButton(
-                checked = reordering,
-                onCheckedChange = onReorderingChange,
-                colors =
-                    IconButtonDefaults.iconToggleButtonColors(
-                        contentColor = colors.subtitle,
-                        checkedContentColor = MaterialTheme.colorScheme.primary,
-                        checkedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
-                    ),
-            ) {
-                QueueLockIcon(open = reordering, contentDescription = stringResource(Res.string.drag_to_reorder))
-            }
-            Text(stringResource(Res.string.endless_queue), style = typo().labelSmall, color = colors.subtitle)
-            Switch(
-                checked = autoplay,
-                onCheckedChange = { on ->
-                    if (remoteAutoplay != null) deviceLink.remote(LinkRemote.SetAutoplay(on)) else scope.launch { dataStoreManager.setEndlessQueue(on) }
-                },
-                modifier = Modifier.scale(0.75f),
-            )
-        }
-        QueueMenu(selection)
     }
 }
 

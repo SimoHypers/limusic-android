@@ -682,8 +682,10 @@ fun ArtistScreen(
             }
 
             is ArtistScreenState.Error -> {
-                viewModel.makeToast(state.message ?: stringResource(Res.string.error))
-                navController.navigateUp()
+                LaunchedEffect(state) {
+                    viewModel.makeErrorToast(state.message)
+                    navController.navigateUp()
+                }
             }
         }
     }

@@ -13,12 +13,14 @@ import com.simohypers.limusic.domain.mediaservice.handler.MediaPlayerHandler
 import com.simohypers.limusic.domain.mediaservice.handler.PlaylistType
 import com.simohypers.limusic.domain.mediaservice.handler.QueueData
 import com.simohypers.limusic.domain.mediaservice.handler.ShuffleMode
+import com.simohypers.limusic.domain.mediaservice.queue.inOwnList
 import kotlinx.coroutines.flow.distinctUntilChanged
 import com.simohypers.limusic.domain.repository.SongRepository
 import com.simohypers.limusic.domain.utils.Resource
 import com.simohypers.limusic.domain.utils.isRadioQueueId
 import com.simohypers.limusic.logger.LogLevel
 import com.simohypers.limusic.logger.Logger
+import com.simohypers.limusic.utils.requestError
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -209,6 +211,17 @@ abstract class BaseViewModel :
         )
     }
 
+    /** A failed request, said in the listener's language. Its own message ([raw]) goes to the log. */
+    fun makeErrorToast(raw: String?) {
+        log("Request failed: $raw", LogLevel.WARN)
+        val (words, status) = requestError(raw)
+        showToast(
+            message = runBlocking { org.jetbrains.compose.resources.getString(words, *listOfNotNull(status).toTypedArray()) },
+            duration = ToastDuration.Long,
+            gravity = ToastGravity.Bottom,
+        )
+    }
+
     protected fun getString(resId: StringResource): String =
         runBlocking {
             org.jetbrains.compose.resources
@@ -276,9 +289,8 @@ abstract class BaseViewModel :
         sourceId: String?,
     ): ShuffleMode? {
         val data = queue?.data ?: return null
-        val row = data.listTracks.getOrNull(index)
         return when {
-            sourceId == null || row == null || row.autoplay || data.playlistId != sourceId -> null
+            sourceId == null || data.playlistId != sourceId || !data.inOwnList(index) -> null
             !control.isShuffle -> ShuffleMode.Off
             control.isDynamicShuffle -> ShuffleMode.Dynamic
             else -> ShuffleMode.On
@@ -336,7 +348,7 @@ abstract class BaseViewModel :
                     )
                     loadMediaItem(tracks.first(), if (isRadio) Config.RADIO_CLICK else Config.PLAYLIST_CLICK, 0)
                 } else {
-                    makeToast(res.message ?: getString(Res.string.error))
+                    makeErrorToast(res.message)
                 }
             }
         }

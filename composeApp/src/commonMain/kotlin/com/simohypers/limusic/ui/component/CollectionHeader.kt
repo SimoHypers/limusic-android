@@ -62,7 +62,12 @@ import com.simohypers.limusic.ui.icon.DynamicShuffle
 import com.simohypers.limusic.ui.icon.LimusicIcons
 import com.simohypers.limusic.ui.theme.rounded
 import com.simohypers.limusic.ui.theme.typo
+import com.simohypers.limusic.domain.mediaservice.handler.QueueData
 import com.simohypers.limusic.domain.mediaservice.handler.ShuffleMode
+import com.simohypers.limusic.domain.mediaservice.queue.inOwnList
+import com.simohypers.limusic.viewModel.SharedViewModel
+import com.simohypers.limusic.viewModel.UIEvent
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.runtime.getValue
@@ -137,6 +142,31 @@ fun CollectionHero(
             Spacer(Modifier.weight(1f))
             actions()
         }
+    }
+}
+
+/** What a page's Play button shows ([playing]: Pause) and does; see [pagePlay]. */
+class PagePlay(
+    val playing: Boolean,
+    val press: () -> Unit,
+)
+
+/**
+ * The Play button of the page whose list the queue came from when [plays] says so. While the queue is
+ * in that list it pauses and goes on where it was; otherwise it [start]s the page, also once the list
+ * has run out, where going on would only play its last song again.
+ */
+@Composable
+fun SharedViewModel.pagePlay(
+    plays: (QueueData.Data) -> Boolean,
+    start: () -> Unit,
+): PagePlay {
+    val queue by getQueueDataState().collectAsStateWithLifecycle()
+    val current by currentSongIndex.collectAsStateWithLifecycle()
+    val control by controllerState.collectAsStateWithLifecycle()
+    val here = queue?.data?.let { plays(it) && it.inOwnList(current) } == true
+    return PagePlay(playing = here && control.isPlaying) {
+        if (here && !queueRanOut()) onUIEvent(UIEvent.PlayPause) else start()
     }
 }
 

@@ -195,6 +195,7 @@ fun SearchScreen(
 
     var searchUIType by rememberSaveable { mutableStateOf(SearchUIType.EMPTY) }
     var searchText by rememberSaveable { mutableStateOf("") }
+    var chip by rememberSaveable { mutableStateOf(fetchedState.searchType) }
     // Songs and videos from AI artists folded away until Show, which lasts until the next search.
     var showAi by remember(searchText) { mutableStateOf(false) }
     val ai = aiFilter()
@@ -309,6 +310,7 @@ fun SearchScreen(
     }
     // A chip or a "See all": the list starts at its top, like desktop's pickCat.
     val showChip: (SearchType) -> Unit = { type ->
+        chip = type
         searchViewModel.setSearchType(type)
         resultsState.requestScrollToItem(0)
     }
@@ -345,6 +347,16 @@ fun SearchScreen(
             } else {
                 SearchUIType.SEARCH_RESULTS
             }
+    }
+
+    // Turning the phone, and Android putting the app away, keep the words here but start a new view
+    // model, which never searched for them.
+    LaunchedEffect(searchUIType, uiState) {
+        val words = searchText.trim()
+        if (searchUIType == SearchUIType.SEARCH_RESULTS && words.isNotEmpty() && searchViewModel.searchScreenUIState.value == SearchScreenUIState.Empty) {
+            searchViewModel.setSearchType(chip)
+            searchViewModel.search(words)
+        }
     }
 
     // Tapping the Search tab again starts a new search: clear the bar, focus it, open the keyboard.
@@ -607,6 +619,9 @@ fun SearchScreen(
                                         items(10) { ShimmerSearchItem() }
                                     }
                                 }
+
+                                // Nothing was asked yet, so nothing was not found either.
+                                uiState is SearchScreenUIState.Empty -> Unit
 
                                 uiState is SearchScreenUIState.Error -> {
                                     Column(

@@ -621,7 +621,7 @@ internal fun ExpressiveBelowTheFold(
                         Text(
                             text = stringResource(Res.string.lyrics),
                             style = typo().labelMedium,
-                            color = Color.White,
+                            color = colorScheme.onSurface,
                         )
                         Spacer(modifier = Modifier.weight(1f))
                         // Vote button — only when the lyrics or the translation come from SimpMusic
@@ -813,71 +813,74 @@ internal fun ExpressiveBelowTheFold(
                         Text(
                             text = state.screenData.songInfoData?.author ?: "",
                             style = typo().titleMedium,
-                            color = Color.White,
+                            color = colorScheme.onSurface,
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = state.screenData.songInfoData?.subscribers ?: "",
                             style = typo().bodySmall,
-                            color = Color.White.copy(alpha = 0.7f),
+                            color = colorScheme.onSurfaceVariant,
                         )
                     }
                 }
             }
         }
         Spacer(modifier = Modifier.height(10.dp))
-        // Description card
-        AnimatedVisibility(visible = state.screenData.songInfoData != null) {
+        // Description card: a line for each thing YouTube sent, and no card for nothing.
+        val info = state.screenData.songInfoData
+        val uploaded = info?.uploadDate?.takeIf { it.isNotBlank() }
+        val views = info?.viewCount
+        val description = info?.description?.takeIf { it.isNotBlank() }
+        AnimatedVisibility(visible = uploaded != null || views != null || description != null) {
             Surface(
                 shape = ExpressiveCardShape,
                 color = colorScheme.surfaceContainer,
             ) {
                 Column(
                     Modifier
-                        .padding(15.dp)
+                        .padding(start = 15.dp, top = 20.dp, end = 15.dp, bottom = 15.dp)
                         .fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Spacer(modifier = Modifier.height(5.dp))
-                    Text(
-                        text = stringResource(Res.string.published_at, state.screenData.songInfoData?.uploadDate ?: ""),
-                        style = typo().labelSmall,
-                        color = Color.White,
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        text =
-                            stringResource(
-                                Res.string.view_count,
-                                "%,d".format(state.screenData.songInfoData?.viewCount),
-                            ),
-                        style = typo().labelMedium,
-                        color = Color.White,
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        text = stringResource(Res.string.description),
-                        style = typo().labelSmall,
-                        color = Color.White,
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    DescriptionView(
-                        text = state.screenData.songInfoData?.description ?: "",
-                        onTimeClicked = { raw ->
-                            val timestamp = parseTimestampToMilliseconds(raw)
-                            if (timestamp != 0.0 && timestamp < state.timelineState.total) {
-                                actions.onUIEvent(
-                                    UIEvent.UpdateProgress(
-                                        ((timestamp * 100) / state.timelineState.total).toFloat(),
-                                    ),
+                    uploaded?.let {
+                        Text(
+                            text = stringResource(Res.string.published_at, it),
+                            style = typo().labelSmall,
+                            color = colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    views?.let {
+                        Text(
+                            text = stringResource(Res.string.view_count, "%,d".format(it)),
+                            style = typo().labelMedium,
+                            color = colorScheme.onSurface,
+                        )
+                    }
+                    description?.let {
+                        Text(
+                            text = stringResource(Res.string.description),
+                            style = typo().labelSmall,
+                            color = colorScheme.onSurfaceVariant,
+                        )
+                        DescriptionView(
+                            text = it,
+                            onTimeClicked = { raw ->
+                                val timestamp = parseTimestampToMilliseconds(raw)
+                                if (timestamp != 0.0 && timestamp < state.timelineState.total) {
+                                    actions.onUIEvent(
+                                        UIEvent.UpdateProgress(
+                                            ((timestamp * 100) / state.timelineState.total).toFloat(),
+                                        ),
+                                    )
+                                }
+                            },
+                            onURLClicked = { url ->
+                                uriHandler.openUri(
+                                    url,
                                 )
-                            }
-                        },
-                        onURLClicked = { url ->
-                            uriHandler.openUri(
-                                url,
-                            )
-                        },
-                    )
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -958,11 +961,11 @@ internal fun ExpressiveCollapsedToolbar(
                             Modifier
                                 .wrapContentHeight(),
                         ) {
-                            TitleWithSuggestedMark(state.suggested, Modifier.fillMaxWidth(), size = 12.dp, tint = Color.White) { weight ->
+                            TitleWithSuggestedMark(state.suggested, Modifier.fillMaxWidth(), size = 12.dp, tint = colorScheme.onSurface) { weight ->
                                 Text(
                                     text = state.screenData.nowPlayingTitle,
                                     style = typo().bodyMedium,
-                                    color = Color.White,
+                                    color = colorScheme.onSurface,
                                     maxLines = 1,
                                     modifier =
                                         weight
@@ -985,7 +988,7 @@ internal fun ExpressiveCollapsedToolbar(
                                         )
                                     }
                                 }
-                                if (state.isAi) item { AiBadge(Modifier.padding(end = 4.dp), color = Color.White) }
+                                if (state.isAi) item { AiBadge(Modifier.padding(end = 4.dp), color = colorScheme.onSurface) }
                                 item(
                                     key = state.screenData.artistName,
                                 ) {

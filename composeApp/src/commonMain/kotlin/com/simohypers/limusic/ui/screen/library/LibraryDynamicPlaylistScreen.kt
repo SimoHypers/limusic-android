@@ -8,7 +8,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -43,15 +42,11 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SearchBar
-import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
@@ -65,8 +60,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
@@ -101,6 +94,7 @@ import com.simohypers.limusic.ui.component.CollectionSearchRow
 import com.simohypers.limusic.ui.component.dateBucket
 import com.simohypers.limusic.ui.component.label
 import com.simohypers.limusic.ui.component.CollectionTitle
+import com.simohypers.limusic.ui.component.pagePlay
 import com.simohypers.limusic.ui.component.EndOfPage
 import com.simohypers.limusic.ui.component.NowPlayingBottomSheet
 import com.simohypers.limusic.ui.component.PlaylistBottomSheet
@@ -117,7 +111,6 @@ import com.simohypers.limusic.ui.component.selection.TrackSelectionBar
 import com.simohypers.limusic.ui.component.selection.keyedRows
 import com.simohypers.limusic.ui.component.selection.rememberTrackSelection
 import com.simohypers.limusic.ui.icon.ArrowBackIosNew
-import com.simohypers.limusic.ui.icon.Close
 import com.simohypers.limusic.ui.icon.DownloadForOffline
 import com.simohypers.limusic.ui.icon.Favorite
 import com.simohypers.limusic.ui.icon.LimusicIcons
@@ -136,7 +129,6 @@ import com.simohypers.limusic.utils.LocalAlbumCard
 import com.simohypers.limusic.viewModel.DOWNLOAD_SORTS
 import com.simohypers.limusic.viewModel.LibraryDynamicPlaylistViewModel
 import com.simohypers.limusic.viewModel.SharedViewModel
-import com.simohypers.limusic.viewModel.UIEvent
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.blur.hazeBlur
@@ -235,7 +227,6 @@ private fun SongsPage(
     val sort by viewModel.downloadSort.collectAsStateWithLifecycle()
     val nowPlayingVideoId by viewModel.nowPlayingVideoId.collectAsStateWithLifecycle()
     val isPlaying by remember { sharedViewModel.controllerState.map { it.isPlaying } }.collectAsStateWithLifecycle(false)
-    val queueData by sharedViewModel.getQueueDataState().collectAsStateWithLifecycle()
 
     val list = songs.orEmpty()
     val rows =
@@ -254,7 +245,7 @@ private fun SongsPage(
 
     val title = type.title(artist)
     val queueName = remember(type, artist?.name) { viewModel.queueName(type) }
-    val thisPlaying = isPlaying && queueData?.data?.playlistId == null && queueData?.data?.playlistName == queueName
+    val playButton = sharedViewModel.pagePlay({ it.playlistId == null && it.playlistName == queueName }) { viewModel.playAll(type) }
     var chosen by remember { mutableStateOf<SongEntity?>(null) }
     var menu by remember { mutableIntStateOf(0) }
     var sorting by remember { mutableStateOf(false) }
@@ -342,13 +333,8 @@ private fun SongsPage(
                             CollectionTitle(
                                 kicker = stringResource(type.kicker()),
                                 title = title,
-                                playing = thisPlaying,
-                                onPlay =
-                                    if (list.isEmpty()) {
-                                        null
-                                    } else {
-                                        { if (thisPlaying) sharedViewModel.onUIEvent(UIEvent.PlayPause) else viewModel.playAll(type) }
-                                    },
+                                playing = playButton.playing,
+                                onPlay = playButton.press.takeIf { list.isNotEmpty() },
                                 onShuffle = { viewModel.shuffle(type) },
                             )
                             if (allowed) {

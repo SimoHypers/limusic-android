@@ -4,7 +4,6 @@ package com.simohypers.limusic.ui.screen.player
 
 import com.simohypers.limusic.common.isLocalSong
 import com.simohypers.limusic.domain.utils.Ai
-import com.simohypers.limusic.ui.component.SkippedPill
 import com.simohypers.limusic.ui.component.aiFilter
 import androidx.compose.animation.Animatable
 import androidx.compose.animation.core.Animatable
@@ -76,7 +75,7 @@ import com.simohypers.limusic.extension.getColorFromPalette
 import com.simohypers.limusic.extension.getScreenSizeInfo
 import com.simohypers.limusic.extension.rememberIsInPipMode
 import com.simohypers.limusic.ui.component.AddToPlaylistModalBottomSheet
-import com.simohypers.limusic.ui.component.BusyPill
+import com.simohypers.limusic.ui.component.BottomPills
 import com.simohypers.limusic.ui.component.FullscreenLyricsSheet
 import com.simohypers.limusic.ui.component.InfoPlayerBottomSheet
 import com.simohypers.limusic.ui.component.comments.CommentsSheet
@@ -249,8 +248,7 @@ fun NowPlayingScreen(
                     currentHideSheet()
                 },
             )
-            SkippedPill(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 16.dp))
-            BusyPill(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 16.dp))
+            BottomPills(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 16.dp))
         }
     }
 }

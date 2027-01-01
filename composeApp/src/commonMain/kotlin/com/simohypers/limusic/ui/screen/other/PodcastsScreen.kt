@@ -51,6 +51,7 @@ import com.simohypers.limusic.ui.component.CenterLoadingBox
 import com.simohypers.limusic.ui.component.CollectionAuthorLine
 import com.simohypers.limusic.ui.component.CollectionHero
 import com.simohypers.limusic.ui.component.CollectionTitle
+import com.simohypers.limusic.ui.component.pagePlay
 import com.simohypers.limusic.ui.component.DescriptionView
 import com.simohypers.limusic.ui.component.EndOfPage
 import com.simohypers.limusic.ui.component.HeartCheckBox
@@ -69,7 +70,6 @@ import com.simohypers.limusic.viewModel.PodcastUIEvent
 import com.simohypers.limusic.viewModel.PodcastUIState
 import com.simohypers.limusic.viewModel.PodcastViewModel
 import com.simohypers.limusic.viewModel.SharedViewModel
-import com.simohypers.limusic.viewModel.UIEvent
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.blur.hazeBlur
 import dev.chrisbanes.haze.hazeSource
@@ -97,7 +97,6 @@ fun PodcastScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val isFavorite by viewModel.isFavorite.collectAsStateWithLifecycle()
     val playingVideoId by viewModel.nowPlayingVideoId.collectAsStateWithLifecycle()
-    val queueData by sharedViewModel.getQueueDataState().collectAsStateWithLifecycle()
     val uriHandler = LocalUriHandler.current
 
     val lazyState = rememberLazyListState()
@@ -119,7 +118,7 @@ fun PodcastScreen(
             is PodcastUIState.Success -> {
                 val data = state.data
                 val id = state.id
-                val isThisPlaying = playingVideoId.isNotEmpty() && queueData?.data?.playlistId == id
+                val play = sharedViewModel.pagePlay({ it.playlistId == id }) { viewModel.onUIEvent(PodcastUIEvent.PlayAll(id)) }
                 LazyColumn(
                     modifier = Modifier.fillMaxSize().background(background).hazeSource(hazeState),
                     state = lazyState,
@@ -150,19 +149,8 @@ fun PodcastScreen(
                                 CollectionTitle(
                                     kicker = stringResource(Res.string.podcast),
                                     title = data.title,
-                                    playing = isThisPlaying,
-                                    onPlay =
-                                        if (data.listEpisode.isEmpty()) {
-                                            null
-                                        } else {
-                                            {
-                                                if (isThisPlaying) {
-                                                    sharedViewModel.onUIEvent(UIEvent.PlayPause)
-                                                } else {
-                                                    viewModel.onUIEvent(PodcastUIEvent.PlayAll(id))
-                                                }
-                                            }
-                                        },
+                                    playing = play.playing,
+                                    onPlay = play.press.takeIf { data.listEpisode.isNotEmpty() },
                                     onShuffle = null,
                                 )
                                 CollectionAuthorLine(
@@ -233,7 +221,7 @@ fun PodcastScreen(
 
             is PodcastUIState.Error -> {
                 LaunchedEffect(state) {
-                    viewModel.makeToast("Error: ${state.message}")
+                    viewModel.makeErrorToast(state.message)
                     navController.navigateUp()
                 }
             }
