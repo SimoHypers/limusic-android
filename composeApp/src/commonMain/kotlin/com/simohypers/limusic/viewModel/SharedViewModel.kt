@@ -117,6 +117,7 @@ import limusic.composeapp.generated.resources.lastfm_scrobbling_as
 import limusic.composeapp.generated.resources.login_success
 import limusic.composeapp.generated.resources.play_next
 import limusic.composeapp.generated.resources.youtube_write_failed
+import kotlin.math.abs
 import kotlin.reflect.KClass
 
 
@@ -164,6 +165,10 @@ class SharedViewModel(
     val canvas: StateFlow<CanvasResult?> = _canvas
 
     private var canvasJob: Job? = null
+
+    // The lyrics being looked for, and the song and length they are for.
+    private var lyricsJob: Job? = null
+    private var lyricsFor: Pair<String, Int>? = null
 
     private val _intent: MutableStateFlow<GenericIntent?> = MutableStateFlow(null)
     val intent: StateFlow<GenericIntent?> = _intent
@@ -306,9 +311,10 @@ class SharedViewModel(
                                     getCanvas(nowPlaying.mediaItem.mediaId, (timeline.total / 1000).toInt())
                                 }
                                 nowPlaying.songEntity?.let { song ->
-                                    if (nowPlayingScreenData.value.lyricsData == null) {
-                                        loadLyrics(song, ((timeline.total + 500) / 1000).toInt())
-                                    }
+                                    val seconds = ((timeline.total + 500) / 1000).toInt()
+                                    // The length comes twice: cut to whole seconds off the song's row, then from the player.
+                                    val coming = lyricsJob?.isActive == true && lyricsFor?.let { (id, length) -> id == song.videoId && abs(length - seconds) <= 1 } == true
+                                    if (nowPlayingScreenData.value.lyricsData == null && !coming) loadLyrics(song, seconds)
                                 }
                             }
                         }
@@ -419,14 +425,16 @@ class SharedViewModel(
                     state.mediaItem.let { now ->
                         _canvas.value = null
                         getLikeStatus(now.mediaId)
-                        getSongInfo(now.mediaId)
+                        songInfoJob?.cancel()
                         getFormat(now.mediaId)
                         _nowPlayingScreenData.update {
                             it.copy(
                                 thumbnailURL = now.metadata.artworkUri,
                                 isVideo = now.isVideo(),
+                                songInfoData = null,
                             )
                         }
+                        if (openPlayers > 0) getSongInfo(now.mediaId)
                     }
                     state.songEntity?.let { song ->
                         _liked.value = song.liked == true
@@ -732,20 +740,22 @@ class SharedViewModel(
             _lyricsMissFor.value = song.videoId
             return
         }
-        viewModelScope.launch {
-            val order = LyricsSource.order(dataStoreManager.lyricsProviders.first())
-            val artist = lyricsArtist(song)
-            val twin = songOfVideo(song.videoId)
-            suspend fun fetch() = lyricsCanvasRepository.getLyrics(song.videoId, song.title, artist, song.albumName, durationSeconds, order, twin)
-            val entity = fetch()
-            if (_nowPlayingState.value?.songEntity?.videoId != song.videoId) return@launch
-            showLyrics(song.videoId, entity)
-            // A cached lyric is shown at once and brought up to date behind it (Limusic Lyrics).
-            if (entity != null && lyricsCanvasRepository.recheckLyrics(song.videoId, song.title, artist, durationSeconds, order, twin)) {
-                val fresh = fetch()
-                if (_nowPlayingState.value?.songEntity?.videoId == song.videoId) showLyrics(song.videoId, fresh)
+        lyricsFor = song.videoId to durationSeconds
+        lyricsJob =
+            viewModelScope.launch {
+                val order = LyricsSource.order(dataStoreManager.lyricsProviders.first())
+                val artist = lyricsArtist(song)
+                val twin = songOfVideo(song.videoId)
+                suspend fun fetch() = lyricsCanvasRepository.getLyrics(song.videoId, song.title, artist, song.albumName, durationSeconds, order, twin)
+                val entity = fetch()
+                if (_nowPlayingState.value?.songEntity?.videoId != song.videoId) return@launch
+                showLyrics(song.videoId, entity)
+                // A cached lyric is shown at once and brought up to date behind it (Limusic Lyrics).
+                if (entity != null && lyricsCanvasRepository.recheckLyrics(song.videoId, song.title, artist, durationSeconds, order, twin)) {
+                    val fresh = fetch()
+                    if (_nowPlayingState.value?.songEntity?.videoId == song.videoId) showLyrics(song.videoId, fresh)
+                }
             }
-        }
     }
 
     private fun showLyrics(
@@ -1240,7 +1250,22 @@ class SharedViewModel(
 
     private var songInfoJob: Job? = null
 
-    fun getSongInfo(mediaId: String?) {
+    // The players on the screen. Two for a moment, when a tablet is turned.
+    private var openPlayers = 0
+
+    /** Nothing but the player shows what YouTube's page says about a song, so it is asked for only while one is open. */
+    fun playerShown() {
+        openPlayers++
+        if (songInfoJob?.isActive != true && _nowPlayingScreenData.value.songInfoData == null) {
+            getSongInfo(_nowPlayingState.value?.mediaItem?.mediaId)
+        }
+    }
+
+    fun playerHidden() {
+        openPlayers--
+    }
+
+    private fun getSongInfo(mediaId: String?) {
         songInfoJob?.cancel()
         songInfoJob =
             viewModelScope.launch {
