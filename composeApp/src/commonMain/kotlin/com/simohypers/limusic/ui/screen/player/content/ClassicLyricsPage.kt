@@ -1,5 +1,7 @@
 package com.simohypers.limusic.ui.screen.player.content
 
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.simohypers.limusic.ui.component.credit
@@ -99,15 +101,13 @@ internal fun ClassicLyricsBody(
 ) {
     val screenData by sharedViewModel.nowPlayingScreenData.collectAsStateWithLifecycle()
     val nowPlaying by sharedViewModel.nowPlayingState.collectAsStateWithLifecycle()
-    val missFor by sharedViewModel.lyricsMissFor.collectAsStateWithLifecycle()
     val textScale by sharedViewModel.getLyricsTextSize().collectAsStateWithLifecycle(1f)
     val romanizedOn by sharedViewModel.getLyricsRomanized().collectAsStateWithLifecycle(true)
     val translation by sharedViewModel.lyricsTranslation.collectAsStateWithLifecycle()
     val controls by sharedViewModel.controllerState.collectAsStateWithLifecycle()
     val videoId = nowPlaying?.songEntity?.videoId
     val lyricsData = screenData.lyricsData
-    // Null lyrics mean "still looking" until the chain has come back empty for this very song.
-    val missing = lyricsData == null && videoId != null && missFor == videoId
+    val missing = lyricsMissing(sharedViewModel)
 
     // A new song closes the picker, like desktop's.
     var picker by remember(videoId) { mutableStateOf(false) }
@@ -307,10 +307,23 @@ private fun Chip(
     )
 }
 
+/** Null lyrics mean "still looking" until the chain has come back empty for this very song. */
 @Composable
-private fun NothingFound(onFind: () -> Unit) {
+internal fun lyricsMissing(sharedViewModel: SharedViewModel): Boolean {
+    val screenData by sharedViewModel.nowPlayingScreenData.collectAsStateWithLifecycle()
+    val nowPlaying by sharedViewModel.nowPlayingState.collectAsStateWithLifecycle()
+    val missFor by sharedViewModel.lyricsMissFor.collectAsStateWithLifecycle()
+    val videoId = nowPlaying?.songEntity?.videoId
+    return screenData.lyricsData == null && videoId != null && missFor == videoId
+}
+
+@Composable
+internal fun NothingFound(
+    modifier: Modifier = Modifier.fillMaxSize().padding(bottom = 40.dp),
+    onFind: () -> Unit,
+) {
     Column(
-        Modifier.fillMaxSize().padding(bottom = 40.dp),
+        modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
@@ -321,17 +334,24 @@ private fun NothingFound(onFind: () -> Unit) {
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 6.dp, start = 24.dp, end = 24.dp),
         )
-        OutlinedButton(onClick = onFind, modifier = Modifier.padding(top = 16.dp)) {
+        // Over a cover's colours the button's own outline and grey label all but disappear.
+        val ink = MaterialTheme.colorScheme.onSurface
+        OutlinedButton(
+            onClick = onFind,
+            modifier = Modifier.padding(top = 16.dp),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = ink),
+            border = BorderStroke(1.dp, ink.copy(alpha = 0.4f)),
+        ) {
             Icon(LimusicIcons.Search, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(8.dp))
-            Text(stringResource(Res.string.lyrics_find))
+            Text(stringResource(Res.string.lyrics_find), color = ink)
         }
     }
 }
 
 /** Placeholder lines while the sources are asked, the widths desktop uses. */
 @Composable
-private fun Skeleton() {
+internal fun Skeleton() {
     val pulse by rememberInfiniteTransition(label = "lyricsSkeleton").animateFloat(
         initialValue = 0.05f,
         targetValue = 0.12f,

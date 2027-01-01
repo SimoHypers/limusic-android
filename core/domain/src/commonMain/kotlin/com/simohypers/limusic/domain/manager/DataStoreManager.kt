@@ -3,6 +3,18 @@ package com.simohypers.limusic.domain.manager
 import com.simohypers.limusic.domain.data.model.network.ProxyConfiguration
 import kotlinx.coroutines.flow.Flow
 
+/**
+ * Whether a downloaded YouTube playlist takes the songs added to it, as a DataStore string: TRUE or
+ * FALSE once the user picked, else empty, which follows Keep library downloaded.
+ */
+fun keepUpdatedKey(playlistId: String) = "keep_updated_${playlistId.removePrefix("VL")}"
+
+/** [own] is what [keepUpdatedKey] holds, [library] the Keep library downloaded setting. */
+fun keepsUpdated(
+    own: String?,
+    library: String,
+): Boolean = if (library == DataStoreManager.TRUE) own != DataStoreManager.FALSE else own == DataStoreManager.TRUE
+
 interface DataStoreManager {
     val appVersion: Flow<String>
 

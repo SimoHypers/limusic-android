@@ -42,8 +42,10 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.simohypers.limusic.expect.ui.DeviceVolumeController
 import com.simohypers.limusic.ui.component.LyricsOffsetFloatingControl
+import com.simohypers.limusic.ui.component.LyricsSourceSheet
 import com.simohypers.limusic.ui.component.LyricsView
 import com.simohypers.limusic.ui.component.hasTiming
 import com.simohypers.limusic.ui.component.lyrics.ShareLyricsSheet
@@ -54,20 +56,23 @@ import com.simohypers.limusic.ui.icon.LimusicIcons
 import com.simohypers.limusic.ui.icon.ThumbsUpDown
 import com.simohypers.limusic.ui.screen.player.content.NowPlayingContentActions
 import com.simohypers.limusic.ui.screen.player.content.NowPlayingContentState
+import com.simohypers.limusic.ui.screen.player.content.NothingFound
+import com.simohypers.limusic.ui.screen.player.content.Skeleton
 import com.simohypers.limusic.ui.screen.player.content.canVote
+import com.simohypers.limusic.ui.screen.player.content.lyricsMissing
 import com.simohypers.limusic.viewModel.NowPlayingScreenData
+import com.simohypers.limusic.viewModel.SharedViewModel
 import com.simohypers.limusic.viewModel.UIEvent
 import kotlinx.coroutines.delay
 import org.koin.compose.koinInject
 import com.simohypers.limusic.ui.component.lyrics.TranslationFailed
 import com.simohypers.limusic.ui.component.lyrics.TranslationToggle
 import com.simohypers.limusic.ui.icon.Translate
-import com.simohypers.limusic.viewModel.SharedViewModel
 import androidx.compose.ui.draw.alpha
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.jetbrains.compose.resources.stringResource
 import limusic.composeapp.generated.resources.Res
 import limusic.composeapp.generated.resources.line_synced
+import limusic.composeapp.generated.resources.lyrics_source_title
 import limusic.composeapp.generated.resources.rich_synced
 import limusic.composeapp.generated.resources.unsynced
 
@@ -75,7 +80,7 @@ import limusic.composeapp.generated.resources.unsynced
  * The LYRICS body: compact header, the app's own [LyricsView] — the SAME renderer the other
  * styles' lyrics card embeds (owner's rule: reuse the existing component, never rebuild it) —
  * two floating action buttons, the sync-type and provider caption lines, and the shared bottom cluster.
- * The top-level composable falls back to MAIN when lyrics disappear mid-session.
+ * The provider line opens the source picker, and so does Classic's "nothing found" on a song without lyrics.
  */
 @Composable
 internal fun ImmersiveLyricsView(
@@ -101,13 +106,19 @@ internal fun ImmersiveLyricsView(
     // controls back into view.
     var showCluster by rememberSaveable { mutableStateOf(true) }
     var showShareSheet by rememberSaveable { mutableStateOf(false) }
+    val nowPlaying by sharedViewModel.nowPlayingState.collectAsStateWithLifecycle()
+    // A new song closes the picker, as in Classic.
+    var picker by remember(nowPlaying?.songEntity?.videoId) { mutableStateOf(false) }
     // Bumped on every interaction, and keyed into the timer below, so ANY touch restarts the
     // countdown. Without it a scroll while the cluster is already shown leaves showCluster
     // unchanged, the LaunchedEffect never restarts, and the controls vanish mid-gesture.
     var interactionTick by remember { mutableIntStateOf(0) }
     var offering by remember { mutableStateOf(false) }
-    LaunchedEffect(showCluster, interactionTick, offering) {
-        if (showCluster && !offering) {
+    // No lyrics, nothing to make room for: the controls come back and stay.
+    val missing = lyricsMissing(sharedViewModel)
+    LaunchedEffect(missing) { if (missing) showCluster = true }
+    LaunchedEffect(showCluster, interactionTick, offering, missing) {
+        if (showCluster && !offering && !missing) {
             delay(CLUSTER_AUTO_HIDE_MS)
             showCluster = false
         }
@@ -215,7 +226,11 @@ internal fun ImmersiveLyricsView(
                                     text = provider,
                                     style = typography.footer,
                                     textAlign = TextAlign.End,
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .clickable(onClickLabel = stringResource(Res.string.lyrics_source_title)) { picker = true }
+                                            .padding(vertical = 12.dp),
                                 )
                             }
                         }
@@ -275,7 +290,23 @@ internal fun ImmersiveLyricsView(
                     onOpenSettings = actions.onOpenTranslationSettings,
                     modifier = Modifier.align(Alignment.BottomStart).padding(start = LYRICS_GUTTER, end = 72.dp, bottom = 16.dp),
                 )
+            } else {
+                Box(Modifier.fillMaxSize().padding(horizontal = LYRICS_GUTTER)) {
+                    if (missing) NothingFound { picker = true } else Skeleton()
+                }
             }
+        }
+
+        if (picker) {
+            LyricsSourceSheet(
+                lyricsData = lyricsData,
+                sharedViewModel = sharedViewModel,
+                onOpenSettings = {
+                    picker = false
+                    actions.onOpenLyricsSettings()
+                },
+                onDismiss = { picker = false },
+            )
         }
 
         if (showShareSheet && lyricsData != null) {

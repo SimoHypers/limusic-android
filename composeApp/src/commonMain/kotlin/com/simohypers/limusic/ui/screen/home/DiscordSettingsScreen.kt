@@ -300,8 +300,11 @@ fun DiscordSettingsScreen(
                     title = stringResource(Res.string.discord_enable),
                     subtitle = stringResource(Res.string.discord_enable_hint),
                     smallSubtitle = true,
-                    switch = page.enabled to { on: Boolean -> viewModel.setDiscordRichPresenceEnabled(on) },
-                    isEnable = page.signedIn,
+                    // Signed out it starts the sign-in, which turns it on.
+                    switch =
+                        (page.signedIn && page.enabled) to { on: Boolean ->
+                            if (page.signedIn) viewModel.setDiscordRichPresenceEnabled(on) else uriHandler.openUri(DiscordOAuth.authorizeUrl())
+                        },
                 )
                 SettingItem(
                     title = stringResource(Res.string.discord_show_paused),

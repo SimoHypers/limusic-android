@@ -14,7 +14,6 @@ import com.simohypers.limusic.common.STREAM_QUALITY
 import com.simohypers.limusic.common.SELECTED_LANGUAGE
 import com.simohypers.limusic.common.VIDEO_QUALITY
 import com.simohypers.limusic.domain.data.model.lyrics.RomanizationDictionaryState
-import com.simohypers.limusic.domain.data.player.GenericCastState
 import com.simohypers.limusic.domain.manager.DataStoreManager
 import com.simohypers.limusic.domain.mediaservice.handler.DownloadHandler
 import com.simohypers.limusic.domain.repository.AccountRepository
@@ -103,8 +102,6 @@ class SettingsViewModel(
     private val databasePath: String? = commonRepository.getDatabasePath()
     private val downloadUtils: DownloadHandler by inject()
     private val lyricsCanvasRepository: LyricsCanvasRepository by inject()
-
-    val castState: StateFlow<GenericCastState> get() = mediaPlayerHandler.castState
 
     /** READY everywhere the dictionary is bundled (Desktop), so only Android ever leaves it. */
     val japaneseDictionaryState: StateFlow<RomanizationDictionaryState> =
@@ -536,8 +533,7 @@ class SettingsViewModel(
         viewModelScope.launch {
             dataStoreManager.setDiscordTokens("", "", 0)
             // Turn Rich Presence off on logout: without a token it can't run, and leaving the flag on
-            // would both strand the user (the toggle greys out when logged out) and let the player keep
-            // a dead RPC alive (issue #2157). The existing richPresenceEnabled collector refreshes the UI.
+            // would let the player keep a dead RPC alive (issue #2157). The existing richPresenceEnabled collector refreshes the UI.
             dataStoreManager.setRichPresenceEnabled(false)
             delay(100)
             getDiscordLoggedIn()

@@ -770,7 +770,6 @@ internal fun ImmersiveDockButton(
     activeContentColor: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    enabled: Boolean = true,
 ) {
     Box(
         modifier =
@@ -779,17 +778,12 @@ internal fun ImmersiveDockButton(
                 .size(40.dp)
                 .clip(CircleShape)
                 .background(if (active) activeColor else Color.Transparent)
-                .clickable(enabled = enabled, onClick = onClick),
+                .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         NamedIcon(
             imageVector = icon,
-            tint =
-                when {
-                    !enabled -> Color.White.copy(alpha = 0.4f)
-                    active -> activeContentColor
-                    else -> Color.White.copy(alpha = 0.85f)
-                },
+            tint = if (active) activeContentColor else Color.White.copy(alpha = 0.85f),
             modifier = Modifier.size(22.dp),
         )
     }
@@ -805,7 +799,6 @@ internal fun ImmersiveDockButton(
 internal fun ImmersiveActionRow(
     viewState: ImmersiveView,
     onSelectView: (ImmersiveView) -> Unit,
-    lyricsAvailable: Boolean,
     activeColor: Color,
     activeContentColor: Color,
     onOpenOutput: () -> Unit,
@@ -832,7 +825,6 @@ internal fun ImmersiveActionRow(
                 active = viewState == ImmersiveView.LYRICS,
                 activeColor = activeColor,
                 activeContentColor = activeContentColor,
-                enabled = lyricsAvailable,
                 onClick = {
                     onSelectView(if (viewState == ImmersiveView.LYRICS) ImmersiveView.MAIN else ImmersiveView.LYRICS)
                 },
@@ -1008,7 +1000,6 @@ internal fun ImmersiveBottomCluster(
         ImmersiveActionRow(
             viewState = viewState,
             onSelectView = onSelectView,
-            lyricsAvailable = state.screenData.lyricsData != null,
             activeColor = activePillContainer,
             activeContentColor = activePillContent,
             onOpenOutput = onOpenOutput,

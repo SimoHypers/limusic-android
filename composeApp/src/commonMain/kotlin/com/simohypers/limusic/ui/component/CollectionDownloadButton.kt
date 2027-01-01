@@ -43,7 +43,6 @@ fun CollectionDownloadButton(
     onDownloadMissing: () -> Unit,
     rereadsList: Boolean = false,
     keepUpdated: Boolean? = null,
-    keepUpdatedByLibrary: Boolean = false,
     onKeepUpdated: (Boolean) -> Unit = {},
 ) {
     var sheet by remember { mutableStateOf(false) }
@@ -78,7 +77,6 @@ fun CollectionDownloadButton(
             onRemove = onRemove,
             onDismiss = { sheet = false },
             keepUpdated = keepUpdated,
-            keepUpdatedByLibrary = keepUpdatedByLibrary,
             onKeepUpdated = onKeepUpdated,
         )
     }

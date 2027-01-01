@@ -355,7 +355,6 @@ fun PlaylistScreen(
                                                     )
                                                 }
                                                 val keepUpdated by remember(data.id) { viewModel.keepUpdated(data.id) }.collectAsStateWithLifecycle(false)
-                                                val keepLibrary by remember { viewModel.keepLibraryDownloaded }.collectAsStateWithLifecycle(false)
                                                 CollectionDownloadButton(
                                                     download = download,
                                                     title = data.title,
@@ -365,7 +364,6 @@ fun PlaylistScreen(
                                                     onDownloadMissing = viewModel::downloadMissing,
                                                     rereadsList = true,
                                                     keepUpdated = keepUpdated,
-                                                    keepUpdatedByLibrary = keepLibrary,
                                                     onKeepUpdated = { viewModel.setKeepUpdated(data.id, it) },
                                                 )
                                             }

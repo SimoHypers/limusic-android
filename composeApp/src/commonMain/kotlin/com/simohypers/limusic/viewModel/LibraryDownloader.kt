@@ -5,7 +5,9 @@ import com.simohypers.limusic.domain.data.entities.PlaylistEntity
 import com.simohypers.limusic.domain.data.model.browse.album.Track
 import com.simohypers.limusic.domain.data.player.PlaybackRefusals
 import com.simohypers.limusic.domain.manager.DataStoreManager
+import com.simohypers.limusic.domain.manager.keepUpdatedKey
 import com.simohypers.limusic.domain.mediaservice.handler.DownloadHandler
+import com.simohypers.limusic.domain.repository.AccountRepository
 import com.simohypers.limusic.domain.repository.AlbumRepository
 import com.simohypers.limusic.domain.repository.LocalPlaylistRepository
 import com.simohypers.limusic.domain.repository.PlaylistRepository
@@ -33,10 +35,12 @@ import kotlin.time.Clock
  * out from the phone. Browses go one at a time, a second apart: a library is dozens of requests from
  * the listener's IP, and the songs' own stream lookups come on top. A bot check or rate limit
  * anywhere (PlaybackRefusals.blocked) ends the pass. With the switch off, only the downloaded
- * playlists picked for Keep updated ([keepUpdatedKey]) are read.
+ * playlists picked for Keep updated ([keepUpdatedKey]) are read; with it on, one switched off there is
+ * left as it was downloaded.
  */
 internal class LibraryDownloader : KoinComponent {
     private val dataStoreManager: DataStoreManager by inject()
+    private val accountRepository: AccountRepository by inject()
     private val playlistRepository: PlaylistRepository by inject()
     private val albumRepository: AlbumRepository by inject()
     private val localPlaylistRepository: LocalPlaylistRepository by inject()
@@ -51,6 +55,9 @@ internal class LibraryDownloader : KoinComponent {
         val whole = dataStoreManager.keepLibraryDownloaded.first() == DataStoreManager.TRUE
         val picked = if (whole) emptyList() else downloadedPlaylistIds().filter { dataStoreManager.getString(keepUpdatedKey(it)).first() == DataStoreManager.TRUE }
         if (!whole && picked.isEmpty()) return
+        // At launch the client gets its sign-in a moment after this starts; before that YouTube answers
+        // as to a guest, with no library.
+        do delay(GAP_MS) while (accountRepository.getYouTubeCookie().orEmpty() != dataStoreManager.cookie.first())
         // Recorded only when every library list was read, so a run cut short tries again next launch.
         // Picked playlists alone always count, as the ones outside the library do below.
         val complete =
@@ -127,6 +134,8 @@ internal class LibraryDownloader : KoinComponent {
         id: String,
         onlyIfKept: Boolean = false,
     ): Boolean {
+        val own = dataStoreManager.getString(keepUpdatedKey(id)).first()
+        if (own == DataStoreManager.FALSE && id.removePrefix("VL") in downloadedPlaylistIds()) return true
         delay(GAP_MS)
         if (PlaybackRefusals.blocked.value != null) return false
         val (browse, firstToken) = playlistRepository.getPlaylistData(id, getString(Res.string.view_count)).firstOrNull()?.data ?: return false
@@ -180,6 +189,3 @@ internal class LibraryDownloader : KoinComponent {
         const val MAX_PAGES = 50
     }
 }
-
-/** A downloaded YouTube playlist the daily pass rereads even with Keep library downloaded off. */
-internal fun keepUpdatedKey(playlistId: String) = "keep_updated_${playlistId.removePrefix("VL")}"

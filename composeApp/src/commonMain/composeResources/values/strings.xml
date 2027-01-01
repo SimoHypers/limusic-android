@@ -106,8 +106,6 @@
     <string name="keep_updated">Keep updated</string>
     <!-- Album or playlist page, download sheet. Line under "Keep updated". "It" is the playlist. -->
     <string name="keep_updated_description">Songs added to it download too, checked once a day</string>
-    <!-- Album or playlist page, download sheet. Line under "Keep updated" when it can't be turned off. "Keep library downloaded" is another switch, use the same words as there. -->
-    <string name="keep_updated_by_library">On while Keep library downloaded is on</string>
     <!-- Album or playlist page, download sheet. Button. Downloads the songs that aren't on the phone yet. -->
     <string name="download_missing">Download missing</string>
     <!-- Library > Downloads. %1$d is the song it is at, %2$d is the total. -->
@@ -913,8 +911,6 @@
     <string name="opening_link">Opening link</string>
     <!-- Song menu (the three dots of a song). Item in a menu. Opens the sliders for speed and pitch (how high the sound is). Keep the CDATA part. -->
     <string name="playback_speed_pitch"><![CDATA[Playback speed & pitch]]></string>
-    <!-- Song menu (the three dots of a song). Item in a menu. The same item when it can't be used. Keep the CDATA part. -->
-    <string name="playback_speed_pitch_disabled"><![CDATA[Playback speed & pitch (disabled when crossfade is enabled)]]></string>
     <!-- Playback speed & pitch (song menu). Not visible, read out by screen readers. The slider for speed. -->
     <string name="playback_speed">Playback speed</string>
     <!-- Playback speed & pitch (song menu). Not visible, read out by screen readers. The slider for pitch: how high or low the sound is. -->
@@ -1327,8 +1323,6 @@
     <string name="listen_to_downloaded">Listen to downloaded music</string>
     <!-- Player. The music plays on another device. %1$s is its name. -->
     <string name="playing_on_device">Playing on %1$s</string>
-    <!-- Settings > Playback. Under a setting that is off because music is playing on a Cast device (TV, speaker). -->
-    <string name="not_available_while_casting">Not available while casting</string>
     <!-- Player and other screens, icon buttons. Not visible, read out by screen readers. Where the sound comes out: phone, headphones, speaker. Also a title. -->
     <string name="audio_output">Audio output</string>
     <!-- Audio output sheet (where the sound comes out). State of a device: the sound comes out of it. -->

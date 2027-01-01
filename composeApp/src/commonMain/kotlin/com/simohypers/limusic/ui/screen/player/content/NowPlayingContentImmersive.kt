@@ -173,23 +173,6 @@ fun NowPlayingContentImmersive(
         }
     }
 
-    // Lyrics can disappear mid-session (provider swap gone offline, a track that simply has none)
-    // — fall back to MAIN rather than stranding the user on an empty body, matching the dock's own
-    // disabled-Lyrics-button gate.
-    //
-    // The wait is the whole point. Every track change rebuilds NowPlayingScreenData from scratch
-    // with lyricsData = null and only THEN fetches (SharedViewModel.kt:342), so "null" is the
-    // normal state of every song for as long as the request takes. Reacting to it immediately —
-    // which is what this did — threw the user out of the lyrics tab on every single skip, even
-    // when the incoming track had lyrics arriving a moment later. Lyrics landing restarts this
-    // effect and cancels the wait, so the fallback only ever fires for a track that really has
-    // none.
-    LaunchedEffect(state.screenData.lyricsData, viewState) {
-        if (viewState != ImmersiveView.LYRICS || state.screenData.lyricsData != null) return@LaunchedEffect
-        delay(LYRICS_ABSENCE_GRACE_MS)
-        viewState = ImmersiveView.MAIN
-    }
-
     // This style has no scroll and no collapsed toolbar (unlike Classic/M3E); park the shared
     // toolbar-visibility flag at false so a style switch mid-session can't leave it stuck shown.
     LaunchedEffect(Unit) {
@@ -1823,9 +1806,3 @@ private const val ARTWORK_FADE_IN_MS = 420
 // Where, down the first screen, the animated artwork's page starts fading into the page below the
 // fold — late enough that the mesh still reaches the controls at the bottom of the screen.
 private const val PAGE_COLOR_FADE_START = 0.92f
-
-// How long the LYRICS tab waits for a track's lyrics before deciding the track has none. Long
-// enough to cover a normal fetch on a normal connection, short enough that a song with no lyrics
-// does not leave the user staring at an empty page. Not a fixed budget for the request itself:
-// lyrics arriving at any point cancel the wait outright.
-private const val LYRICS_ABSENCE_GRACE_MS = 2_500L
