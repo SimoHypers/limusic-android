@@ -6,6 +6,7 @@ import com.simohypers.limusic.common.MERGING_DATA_TYPE
 import com.simohypers.limusic.domain.data.model.browse.album.Track
 import com.simohypers.limusic.domain.data.model.searchResult.songs.Artist
 import com.simohypers.limusic.domain.data.model.searchResult.songs.Thumbnail
+import com.simohypers.limusic.domain.data.player.PlayerConstants
 import com.simohypers.limusic.domain.manager.DataStoreManager
 import com.simohypers.limusic.domain.mediaservice.handler.MediaPlayerHandler
 import com.simohypers.limusic.domain.mediaservice.handler.PlayerEvent
@@ -96,6 +97,14 @@ internal fun RepeatState.wire(): String =
         RepeatState.One -> "one"
     }
 
+/** [wire]'s "off", "all" or "one" as the player's own repeat mode. */
+internal fun playerRepeat(wire: String): Int =
+    when (wire) {
+        "one" -> PlayerConstants.REPEAT_MODE_ONE
+        "all" -> PlayerConstants.REPEAT_MODE_ALL
+        else -> PlayerConstants.REPEAT_MODE_OFF
+    }
+
 /**
  * Where a list from the computer starts once its local files (blank ids, which this phone can't
  * play) are left out: the tapped row's place among the playable ones, or, when the tapped row is
@@ -180,6 +189,8 @@ class DeviceLinkBridge(
             // started from the top. The same song, still loaded here from before the other device
             // took it, isn't reloaded: that one is sought and resumed.
             val sameSong = handler.player.currentMediaItem?.mediaId == tracks.first().videoId
+            // Its repeat comes along; a player that hasn't said leaves this phone's own.
+            s.status?.let { handler.player.repeatMode = playerRepeat(it.repeat) }
             handler.playRoomQueue(tracks, playWhenReady = true, positionMs = position)
             if (sameSong) {
                 handler.player.seekTo(position)
