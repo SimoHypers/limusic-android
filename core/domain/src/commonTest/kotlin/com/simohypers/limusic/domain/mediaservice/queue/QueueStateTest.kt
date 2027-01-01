@@ -569,6 +569,47 @@ class QueueStateTest {
         assertFalse(q.move(0, 2), "the playing track stays")
     }
 
+    @Test
+    fun repeatAllLeavesAutoplayOutOfTheList() {
+        val q = queue(song("a"), song("b"), queued("p"), auto("r1"), auto("r2"), current = 1)
+        assertTrue(q.repeatOwn())
+        assertEquals(listOf("a", "b", "p"), ids(q.items))
+        assertFalse(q.repeatOwn(), "nothing left to take away")
+
+        // Turned on while autoplay played: that song ends first, and goes once the list is back at its start.
+        val late = queue(song("a"), song("b"), auto("r1"), auto("r2"), current = 2)
+        assertTrue(late.repeatOwn())
+        assertEquals(listOf("a", "b", "r1"), ids(late.items))
+        late.seekTo(nextIndex(late.items.size, late.current, RepeatState.All)!!)
+        assertTrue(late.repeatOwn())
+        assertEquals(listOf("a", "b"), ids(late.items))
+
+        // A song on its own repeats with its radio, a playlist of one song without.
+        val one = queue(song("a"), auto("r1"), auto("r2"))
+        assertFalse(one.repeatOwn())
+        one.sourceId = "PL1"
+        assertTrue(one.repeatOwn())
+        assertEquals(listOf("a"), ids(one.items))
+
+        // Shuffle off brings the playlist back, not what went.
+        val shuffled = queue(song("b"), song("a"), auto("r1"), current = 1).apply { shuffleOrig = mutableListOf(song("a"), song("b"), auto("r1")) }
+        assertTrue(shuffled.repeatOwn())
+        assertEquals(listOf("a", "b"), ids(shuffled.shuffleOrig!!))
+    }
+
+    @Test
+    fun autoplayForgetsItsOwnTracksNotTheList() {
+        val q = queue(*Array(300) { song("s$it") }, current = 298)
+        repeat(20) { hop ->
+            val playing = q.items[q.current].videoId
+            q.absorbAutoplay(List(20) { song("h$hop-$it") })
+            assertEquals(playing, q.items[q.current].videoId)
+            q.current = q.items.lastIndex - 1
+        }
+        assertEquals(List(300) { "s$it" }, ids(q.items.take(300)))
+        assertTrue(q.items.size <= 300 + KEEP_PLAYED + 41, "grew to ${q.items.size}")
+    }
+
     // Desktop's queue panel checks (ui/src/lib/queue.check.ts).
 
     @Test
