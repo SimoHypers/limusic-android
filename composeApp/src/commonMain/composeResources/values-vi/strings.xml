@@ -56,7 +56,6 @@
     <string name="download_missing_rereads">Cũng tải các bài mới thêm sau này</string>
     <string name="keep_updated">Luôn cập nhật</string>
     <string name="keep_updated_description">Tự tải các bài mới thêm vào, kiểm tra mỗi ngày một lần</string>
-    <string name="keep_updated_by_library">Bật khi đang bật Giữ thư viện ngoại tuyến</string>
     <string name="download_missing">Tải phần còn thiếu</string>
     <string name="downloading_progress">Đang tải %1$d/%2$d</string>
     <string name="download_progress_short">%1$d/%2$d</string>
@@ -257,9 +256,6 @@
     <string name="sleep_minutes">Phút</string>
     <string name="set">Đặt</string>
     <string name="sleep_timer_off_done">Đã tắt hẹn giờ</string>
-    <string name="sleep_timer_set_error">Vui lòng nhập đúng định dạng thời gian</string>
-    <string name="sleep_timer_warning">Hủy hẹn giờ tắt?</string>
-    <string name="yes">Có</string>
     <string name="upload_your_listening_history_to_youtube_music_server_it_will_make_yt_music_recommendation_system_better_working_only_if_logged_in">Các bài bạn nghe được tính vào lịch sử và gợi ý YouTube Music. Chỉ hoạt động khi đã đăng nhập.</string>
     <string name="send_back_listening_data_to_google">Gửi lịch sử nghe lên YouTube</string>
     <string name="your_youtube_playlists">Danh sách phát YouTube của bạn</string>
@@ -311,7 +307,6 @@
     <string name="less">Thu gọn</string>
     <string name="enable_animated_artwork">Ảnh bìa động</string>
     <string name="animated_artwork_info">Phát ảnh bìa động của album ở chế độ Immersive và Material 3 Expressive, cùng video nghệ sĩ trên trang nghệ sĩ. Tìm từ Apple Music, không cần tài khoản.</string>
-    <string name="no_album">Không có album</string>
     <string name="delete">Xóa</string>
     <string name="new_singles">Đĩa đơn mới</string>
     <string name="new_albums">Album mới</string>
@@ -384,7 +379,6 @@
     <string name="focus">Tập trung</string>
     <string name="updated">Đã cập nhật</string>
     <string name="updated_to_youtube_playlist">Đã cập nhật danh sách phát YouTube</string>
-    <string name="can_t_add_to_youtube_playlist">Không thể thêm vào danh sách phát YouTube</string>
     <string name="can_t_delete_from_youtube_playlist">Không thể xóa bài khỏi danh sách phát YouTube</string>
     <string name="loading">Đang tải</string>
     <string name="loading_playlist">Đang tải danh sách phát</string>
@@ -432,9 +426,7 @@
     <string name="sticky_shuffle_hint">Tắt đi thì trộn bài chỉ áp dụng cho danh sách đang phát: mở album hay danh sách phát khác sau đó sẽ phát theo thứ tự.</string>
     <string name="shuffle_whole_queue">Trộn toàn bộ hàng đợi</string>
     <string name="shuffle_whole_queue_hint">Trộn cả các bài bạn thêm bằng Thêm vào hàng đợi lẫn danh sách phát. Tắt đi thì chúng phát sau danh sách theo thứ tự đã thêm. Phát tiếp theo luôn ưu tiên phát ngay sau.</string>
-    <string name="continue_playing">Tiếp tục phát</string>
     <string name="playback_speed_pitch"><![CDATA[Tốc độ &amp; cao độ phát]]></string>
-    <string name="playback_speed_pitch_disabled"><![CDATA[Tốc độ &amp; cao độ phát (tắt khi đang bật chuyển tiếp mượt)]]></string>
     <string name="playback_speed">Tốc độ phát</string>
     <string name="pitch">Cao độ</string>
     <string name="error_occurred">Đã xảy ra lỗi</string>
@@ -473,7 +465,6 @@
     <string name="weekly">Hàng tuần</string>
     <string name="monthly">Hàng tháng</string>
     <string name="keep_backups">Giữ bản sao lưu</string>
-    <string name="keep_backups_format">Giữ %1$s bản gần nhất</string>
     <string name="last_backup">Lần sao lưu cuối</string>
     <string name="never">Chưa bao giờ</string>
     <string name="list_all_cookies_of_this_page">Liệt kê mọi cookie của trang này</string>
@@ -624,7 +615,6 @@
     <string name="home_offline_subtitle">Kiểm tra kết nối mạng rồi thử lại, hoặc nghe nhạc đã tải xuống.</string>
     <string name="listen_to_downloaded">Nghe nhạc đã tải xuống</string>
     <string name="playing_on_device">Đang phát trên %1$s</string>
-    <string name="not_available_while_casting">Không khả dụng khi đang truyền phát</string>
     <string name="audio_output">Đầu ra âm thanh</string>
     <string name="audio_output_playing_here">Đang phát tại đây</string>
     <string name="audio_output_cast">Truyền phát</string>
@@ -1115,7 +1105,6 @@
     <string name="comments_delete_desc">Không thể hoàn tác. Mọi phản hồi đi kèm cũng sẽ bị xóa.</string>
     <string name="comments_held">Bình luận về %1$s</string>
     <string name="comments_follow_current">Hiện bài đang phát</string>
-    <string name="comments_jump_to">Chuyển tới %1$s</string>
     <string name="could_not_load_comments">Không thể tải bình luận</string>
     <string name="comment_action_rejected">YouTube không chấp nhận thao tác này. Bình chọn của bạn chưa đổi.</string>
     <string name="comment_action_failed">Không cập nhật được bình chọn. Hãy thử lại.</string>

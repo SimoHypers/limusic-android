@@ -259,9 +259,6 @@
     <string name="sleep_minutes">Minutos</string>
     <string name="set">Definir</string>
     <string name="sleep_timer_off_done">Temporizador desativado</string>
-    <string name="sleep_timer_set_error">Define um tempo com o formato correto</string>
-    <string name="sleep_timer_warning">Remover o temporizador?</string>
-    <string name="yes">Sim</string>
     <string name="upload_your_listening_history_to_youtube_music_server_it_will_make_yt_music_recommendation_system_better_working_only_if_logged_in">As músicas que reproduzes contam para o teu histórico e recomendações do YouTube Music. Apenas com sessão iniciada.</string>
     <string name="send_back_listening_data_to_google">Enviar histórico de audição para o YouTube</string>
     <string name="your_youtube_playlists">As tuas listas de reprodução do YouTube</string>
@@ -313,7 +310,6 @@
     <string name="less">Menos</string>
     <string name="enable_animated_artwork">Capas animadas</string>
     <string name="animated_artwork_info">Reproduz a capa animada do álbum nos estilos Imersivo e Material 3 Expressive, e o vídeo do artista nas páginas de artista. Procura-os no Apple Music. Não é necessária conta.</string>
-    <string name="no_album">Sem álbum</string>
     <string name="delete">Eliminar</string>
     <string name="new_singles">Novos singles</string>
     <string name="new_albums">Novos álbuns</string>
@@ -386,7 +382,6 @@
     <string name="focus">Concentração</string>
     <string name="updated">Atualizado</string>
     <string name="updated_to_youtube_playlist">Atualizado para a lista de reprodução do YouTube</string>
-    <string name="can_t_add_to_youtube_playlist">Não é possível adicionar à lista de reprodução do YouTube</string>
     <string name="can_t_delete_from_youtube_playlist">Não é possível eliminar a música da lista de reprodução do YouTube</string>
     <string name="loading">A carregar</string>
     <string name="loading_playlist">A carregar a lista de reprodução</string>
@@ -434,9 +429,7 @@
     <string name="sticky_shuffle_hint">Se desativares, o aleatório aplica-se apenas ao que está a tocar: abrir depois um álbum ou uma lista de reprodução reproduz por ordem.</string>
     <string name="shuffle_whole_queue">Baralhar toda a fila</string>
     <string name="shuffle_whole_queue_hint">O aleatório mistura com a lista de reprodução as músicas que adicionaste com Adicionar à fila. Se desativares, tocam depois dela, pela ordem em que as adicionaste. Reproduzir a seguir toca sempre a seguir.</string>
-    <string name="continue_playing">Continuar a reproduzir</string>
     <string name="playback_speed_pitch"><![CDATA[Velocidade e tom de reprodução]]></string>
-    <string name="playback_speed_pitch_disabled"><![CDATA[Velocidade e tom de reprodução (indisponível com o crossfade ativo)]]></string>
     <string name="playback_speed">Velocidade de reprodução</string>
     <string name="pitch">Tom</string>
     <string name="error_occurred">Ocorreu um erro</string>
@@ -475,7 +468,6 @@
     <string name="weekly">Semanal</string>
     <string name="monthly">Mensal</string>
     <string name="keep_backups">Manter cópias de segurança</string>
-    <string name="keep_backups_format">Manter as últimas %1$s cópias de segurança</string>
     <string name="last_backup">Última cópia de segurança</string>
     <string name="never">Nunca</string>
     <string name="list_all_cookies_of_this_page">Listar todos os cookies desta página</string>
@@ -626,7 +618,6 @@
     <string name="home_offline_subtitle">Verifica a tua ligação à Internet e tenta novamente, ou ouve a tua música descarregada.</string>
     <string name="listen_to_downloaded">Ouvir música descarregada</string>
     <string name="playing_on_device">A reproduzir em %1$s</string>
-    <string name="not_available_while_casting">Indisponível durante a transmissão</string>
     <string name="audio_output">Saída de áudio</string>
     <string name="audio_output_playing_here">A reproduzir aqui</string>
     <string name="audio_output_cast">Transmitir</string>
@@ -1135,7 +1126,6 @@
     <string name="comments_delete_desc">Isto não pode ser anulado. As respostas a este comentário também são eliminadas.</string>
     <string name="comments_held">Comentários em %1$s</string>
     <string name="comments_follow_current">Mostrar a faixa atual</string>
-    <string name="comments_jump_to">Ir para %1$s</string>
     <string name="could_not_load_comments">Não foi possível carregar os comentários</string>
     <string name="comment_action_rejected">O YouTube não aceitou isso. O teu voto não foi alterado.</string>
     <string name="comment_action_failed">Não foi possível atualizar o teu voto. Tenta novamente.</string>
@@ -1147,7 +1137,6 @@
     <string name="comment_gone">Esse comentário já não existe.</string>
     <string name="keep_updated">Manter atualizada</string>
     <string name="keep_updated_description">As músicas que lhe forem adicionadas também são descarregadas, com uma verificação por dia</string>
-    <string name="keep_updated_by_library">Ativado enquanto a opção «Manter a biblioteca descarregada» estiver ativa</string>
     <string name="playback_bot_check">O YouTube está a bloquear músicas nesta rede por agora. Tenta novamente dentro de um minuto ou alterna entre Wi-Fi e dados móveis.</string>
     <string name="devices_share">Partilhar histórico e pesquisas</string>
     <string name="devices_share_hint">Funciona quando está ativo nos dois dispositivos. As tuas reproduções e pesquisas recentes passam a ir nos dois sentidos enquanto ambas as aplicações estiverem abertas.</string>
@@ -1185,7 +1174,6 @@
     <string name="stats_top_songs">Músicas mais ouvidas</string>
     <string name="stats_top_artists">Artistas mais ouvidos</string>
     <string name="stats_top_albums">Álbuns mais ouvidos</string>
-    <string name="stats_share">%1$s da tua audição</string>
     <string name="stats_when">Quando ouves</string>
     <string name="stats_daypart_morning">Manhã</string>
     <string name="stats_daypart_afternoon">Tarde</string>
